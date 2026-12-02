@@ -1,0 +1,575 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  LayoutDashboard,
+  FileText,
+  LayoutGrid,
+  ClipboardCheck,
+  Table2,
+  Presentation,
+  BookOpen,
+  Users,
+  GraduationCap,
+  Award,
+  CalendarDays,
+  CheckSquare,
+  Image as ImageIcon,
+  FileUp,
+  Layers,
+  Settings,
+  Sigma,
+  Wand2,
+  Sun,
+  Moon,
+  Save,
+  Menu,
+  X,
+} from 'lucide-react';
+import {
+  DocumentProject,
+  ModuleId,
+  TeacherWorkspace,
+} from './types/studio';
+import { createInitialWorkspace, loadWorkspace, saveWorkspace, uid } from './services/storage';
+import { MathInsertPayload, MathToolsModal } from './components/MathToolsModal';
+import { AiAssistantPanel } from './components/AiAssistantPanel';
+import { DashboardModule } from './modules/DashboardModule';
+import { DocumentEditorModule } from './modules/DocumentEditorModule';
+import { WorksheetDesignerModule } from './modules/WorksheetDesignerModule';
+import { ExamStudioModule } from './modules/ExamStudioModule';
+import { SpreadsheetStudioModule } from './modules/SpreadsheetStudioModule';
+import { PresentationStudioModule } from './modules/PresentationStudioModule';
+import { LessonPlannerModule } from './modules/LessonPlannerModule';
+import { ClassesAndStudentsModule } from './modules/ClassesAndStudentsModule';
+import { GradebookModule } from './modules/GradebookModule';
+import { CalendarAndTasksModule } from './modules/CalendarAndTasksModule';
+import { MediaLibraryModule } from './modules/MediaLibraryModule';
+import { PdfStudioModule } from './modules/PdfStudioModule';
+import { TemplatesModule } from './modules/TemplatesModule';
+import { SettingsModule } from './modules/SettingsModule';
+
+const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'documents', label: 'Dokumente', icon: FileText },
+  { id: 'worksheets', label: 'Arbeitsblätter', icon: LayoutGrid },
+  { id: 'exams', label: 'Prüfungen', icon: ClipboardCheck },
+  { id: 'spreadsheets', label: 'Tabellen', icon: Table2 },
+  { id: 'presentations', label: 'Präsentationen', icon: Presentation },
+  { id: 'lessons', label: 'Unterricht', icon: BookOpen },
+  { id: 'classes', label: 'Klassen', icon: Users },
+  { id: 'students', label: 'Schüler', icon: GraduationCap },
+  { id: 'grades', label: 'Noten', icon: Award },
+  { id: 'calendar', label: 'Kalender', icon: CalendarDays },
+  { id: 'tasks', label: 'Aufgaben', icon: CheckSquare },
+  { id: 'media', label: 'Medien', icon: ImageIcon },
+  { id: 'pdf', label: 'PDF-Werkzeuge', icon: FileUp },
+  { id: 'templates', label: 'Vorlagen', icon: Layers },
+  { id: 'settings', label: 'Einstellungen', icon: Settings },
+];
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(0, 113, 227, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export default function App() {
+  const [workspace, setWorkspace] = useState<TeacherWorkspace | null>(null);
+  const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const [selectedIds, setSelectedIds] = useState<Partial<Record<ModuleId, string>>>({});
+  const [mathOpen, setMathOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<string>('');
+  const [savingNow, setSavingNow] = useState(false);
+
+  const [pendingInsert, setPendingInsert] = useState<{
+    target: ModuleId;
+    kind: string;
+    content: string;
+    latex?: string;
+    nonce: number;
+  } | null>(null);
+
+  const saveTimerRef = useRef<number | null>(null);
+
+  // Load workspace from IndexedDB on startup
+  useEffect(() => {
+    loadWorkspace().then((ws) => {
+      setWorkspace(ws);
+      setLastSavedAt(new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+    });
+  }, []);
+
+  // Sync theme & accent color CSS variables
+  useEffect(() => {
+    if (!workspace) return;
+    const root = document.documentElement;
+    if (workspace.settings.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    const accent = workspace.settings.accentColor || '#0071e3';
+    root.style.setProperty('--accent', accent);
+    root.style.setProperty('--accent-hover', accent);
+    root.style.setProperty('--accent-soft', hexToRgba(accent, 0.12));
+  }, [workspace?.settings.theme, workspace?.settings.accentColor]);
+
+  // Automatic debounced save to IndexedDB
+  useEffect(() => {
+    if (!workspace) return;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(async () => {
+      await saveWorkspace(workspace);
+      setLastSavedAt(new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+    }, 500);
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [workspace]);
+
+  const manualSave = async () => {
+    if (!workspace) return;
+    setSavingNow(true);
+    await saveWorkspace(workspace);
+    setLastSavedAt(new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+    setTimeout(() => setSavingNow(false), 300);
+  };
+
+  const activeNavMeta = useMemo(
+    () => NAV_ITEMS.find((n) => n.id === activeModule) || NAV_ITEMS[0],
+    [activeModule]
+  );
+
+  const aiContextPreview = useMemo(() => {
+    if (!workspace) return '';
+    if (activeModule === 'documents') {
+      const d = workspace.documents.find((x) => x.id === selectedIds.documents) || workspace.documents[0];
+      return d ? `${d.title}\n${d.pages.map((p) => p.html.replace(/<[^>]+>/g, ' ')).join('\n')}` : '';
+    }
+    if (activeModule === 'worksheets') {
+      const w = workspace.worksheets.find((x) => x.id === selectedIds.worksheets) || workspace.worksheets[0];
+      return w ? `${w.title} (${w.subject}, ${w.gradeLevel})\n${w.elements.map((e) => e.content).join('\n')}` : '';
+    }
+    if (activeModule === 'exams') {
+      const ex = workspace.exams.find((x) => x.id === selectedIds.exams) || workspace.exams[0];
+      return ex ? `${ex.title} (${ex.subject})\n${ex.tasks.map((t) => `${t.title}: ${t.prompt}`).join('\n')}` : '';
+    }
+    if (activeModule === 'lessons') {
+      const lp = workspace.lessons.find((x) => x.id === selectedIds.lessons) || workspace.lessons[0];
+      return lp ? `${lp.title} (${lp.subject}, ${lp.topic})` : '';
+    }
+    return '';
+  }, [workspace, activeModule, selectedIds]);
+
+  const handleMathInsert = (payload: MathInsertPayload) => {
+    if (!workspace) return;
+    // Save SVG graphics automatically to Media Library as well
+    if (payload.kind === 'svgImage' && payload.dataUrl) {
+      setWorkspace((prev) =>
+        prev
+          ? {
+              ...prev,
+              media: [
+                {
+                  id: uid('med'),
+                  name: payload.label,
+                  category: 'Grafik',
+                  dataUrl: payload.dataUrl!,
+                  width: 400,
+                  height: 300,
+                  createdAt: new Date().toISOString().slice(0, 10),
+                },
+                ...prev.media,
+              ],
+            }
+          : prev
+      );
+    }
+
+    const insertTarget: ModuleId = ['documents', 'worksheets', 'exams', 'presentations'].includes(activeModule)
+      ? activeModule
+      : 'worksheets';
+
+    if (insertTarget !== activeModule) {
+      setActiveModule(insertTarget);
+    }
+
+    setPendingInsert({
+      target: insertTarget,
+      kind: payload.kind,
+      content: payload.dataUrl || payload.text || payload.latex || '',
+      latex: payload.latex,
+      nonce: Date.now(),
+    });
+  };
+
+  if (!workspace) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-[var(--surface-canvas)] text-sm text-slate-500">
+        Teacher Studio wird geladen…
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen w-screen overflow-hidden bg-[var(--surface-canvas)] text-slate-900 dark:text-slate-100">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileNavOpen && (
+        <div
+          onClick={() => setMobileNavOpen(false)}
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+        />
+      )}
+
+      {/* Left Sidebar Navigation */}
+      <aside
+        className={`no-print fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white/95 backdrop-blur-md transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800 dark:bg-[#141720]/95 ${
+          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex h-14 items-center justify-between border-b border-slate-200 px-5 dark:border-slate-800">
+          <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap dark:text-white">
+            Teacher Studio
+          </span>
+          <button
+            onClick={() => setMobileNavOpen(false)}
+            className="rounded-lg p-1 text-slate-500 lg:hidden"
+            aria-label="Menü schließen"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeModule === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  setActiveModule(item.id);
+                  setMobileNavOpen(false);
+                }}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500 dark:border-slate-800">
+          <div className="truncate font-medium text-slate-800 dark:text-slate-200">
+            {workspace.settings.teacherName}
+          </div>
+          <div className="truncate text-[11px]">{workspace.settings.schoolName}</div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Top Studio Bar */}
+        <header className="no-print flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/85 px-4 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-[#141720]/85">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={() => setMobileNavOpen(true)}
+              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+              aria-label="Menü öffnen"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 truncate dark:text-white">
+              <span>{activeNavMeta.label}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={manualSave}
+              className="hidden sm:flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              title="Jetzt speichern"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {savingNow ? 'Gespeichert' : `Gespeichert ${lastSavedAt}`}
+            </button>
+
+            <button
+              onClick={() => setMathOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] whitespace-nowrap dark:border-slate-700 dark:text-slate-200"
+            >
+              <Sigma className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Mathe-Werkzeuge</span>
+            </button>
+
+            <button
+              onClick={() => setAiOpen((v) => !v)}
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                aiOpen
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'border border-slate-200 text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <Wand2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">KI-Assistent</span>
+            </button>
+
+            <button
+              onClick={() =>
+                setWorkspace((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        settings: {
+                          ...prev.settings,
+                          theme: prev.settings.theme === 'light' ? 'dark' : 'light',
+                        },
+                      }
+                    : prev
+                )
+              }
+              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              title="Hell / Dunkel umschalten"
+            >
+              {workspace.settings.theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+          </div>
+        </header>
+
+        {/* Active Studio Viewport */}
+        <main className="flex-1 overflow-auto">
+          {activeModule === 'dashboard' && (
+            <DashboardModule
+              workspace={workspace}
+              onNavigate={setActiveModule}
+              onUpdateWorkspace={(updater) => setWorkspace((prev) => (prev ? updater(prev) : prev))}
+              onOpenProject={(mod, id) => {
+                setSelectedIds((prev) => ({ ...prev, [mod]: id }));
+                setActiveModule(mod);
+              }}
+            />
+          )}
+
+          {activeModule === 'documents' && (
+            <DocumentEditorModule
+              documents={workspace.documents}
+              folders={workspace.folders}
+              media={workspace.media}
+              selectedId={selectedIds.documents}
+              onSelectId={(id) => setSelectedIds((p) => ({ ...p, documents: id }))}
+              onChangeDocuments={(documents) => setWorkspace((prev) => (prev ? { ...prev, documents } : prev))}
+              pendingInsert={pendingInsert?.target === 'documents' ? pendingInsert : null}
+            />
+          )}
+
+          {activeModule === 'worksheets' && (
+            <WorksheetDesignerModule
+              worksheets={workspace.worksheets}
+              media={workspace.media}
+              selectedId={selectedIds.worksheets}
+              onSelectId={(id) => setSelectedIds((p) => ({ ...p, worksheets: id }))}
+              onChangeWorksheets={(worksheets) => setWorkspace((prev) => (prev ? { ...prev, worksheets } : prev))}
+              pendingInsert={pendingInsert?.target === 'worksheets' ? pendingInsert : null}
+            />
+          )}
+
+          {activeModule === 'exams' && (
+            <ExamStudioModule
+              exams={workspace.exams}
+              settings={workspace.settings}
+              selectedId={selectedIds.exams}
+              onSelectId={(id) => setSelectedIds((p) => ({ ...p, exams: id }))}
+              onChangeExams={(exams) => setWorkspace((prev) => (prev ? { ...prev, exams } : prev))}
+              pendingInsert={pendingInsert?.target === 'exams' ? pendingInsert : null}
+            />
+          )}
+
+          {activeModule === 'spreadsheets' && (
+            <SpreadsheetStudioModule
+              spreadsheets={workspace.spreadsheets}
+              selectedId={selectedIds.spreadsheets}
+              onSelectId={(id) => setSelectedIds((p) => ({ ...p, spreadsheets: id }))}
+              onChangeSpreadsheets={(spreadsheets) =>
+                setWorkspace((prev) => (prev ? { ...prev, spreadsheets } : prev))
+              }
+            />
+          )}
+
+          {activeModule === 'presentations' && (
+            <PresentationStudioModule
+              presentations={workspace.presentations}
+              media={workspace.media}
+              selectedId={selectedIds.presentations}
+              onSelectId={(id) => setSelectedIds((p) => ({ ...p, presentations: id }))}
+              onChangePresentations={(presentations) =>
+                setWorkspace((prev) => (prev ? { ...prev, presentations } : prev))
+              }
+              pendingInsert={pendingInsert?.target === 'presentations' ? pendingInsert : null}
+            />
+          )}
+
+          {activeModule === 'lessons' && (
+            <LessonPlannerModule
+              lessons={workspace.lessons}
+              settings={workspace.settings}
+              selectedId={selectedIds.lessons}
+              onSelectId={(id) => setSelectedIds((p) => ({ ...p, lessons: id }))}
+              onChangeLessons={(lessons) => setWorkspace((prev) => (prev ? { ...prev, lessons } : prev))}
+              onExportAsDocument={(doc: DocumentProject) => {
+                setWorkspace((prev) => (prev ? { ...prev, documents: [doc, ...prev.documents] } : prev));
+                setSelectedIds((p) => ({ ...p, documents: doc.id }));
+                setActiveModule('documents');
+              }}
+              pendingInsert={pendingInsert?.target === 'lessons' ? pendingInsert : null}
+            />
+          )}
+
+          {(activeModule === 'classes' || activeModule === 'students') && (
+            <ClassesAndStudentsModule
+              mode={activeModule}
+              classes={workspace.classes}
+              students={workspace.students}
+              grades={workspace.grades}
+              onChangeClasses={(classes) => setWorkspace((prev) => (prev ? { ...prev, classes } : prev))}
+              onChangeStudents={(students) => setWorkspace((prev) => (prev ? { ...prev, students } : prev))}
+            />
+          )}
+
+          {activeModule === 'grades' && (
+            <GradebookModule
+              classes={workspace.classes}
+              students={workspace.students}
+              grades={workspace.grades}
+              settings={workspace.settings}
+              onChangeGrades={(grades) => setWorkspace((prev) => (prev ? { ...prev, grades } : prev))}
+              onChangeSettings={(settings) => setWorkspace((prev) => (prev ? { ...prev, settings } : prev))}
+            />
+          )}
+
+          {(activeModule === 'calendar' || activeModule === 'tasks') && (
+            <CalendarAndTasksModule
+              mode={activeModule}
+              events={workspace.events}
+              tasks={workspace.tasks}
+              classes={workspace.classes}
+              onChangeEvents={(events) => setWorkspace((prev) => (prev ? { ...prev, events } : prev))}
+              onChangeTasks={(tasks) => setWorkspace((prev) => (prev ? { ...prev, tasks } : prev))}
+            />
+          )}
+
+          {activeModule === 'media' && (
+            <MediaLibraryModule
+              media={workspace.media}
+              onChangeMedia={(media) => setWorkspace((prev) => (prev ? { ...prev, media } : prev))}
+              onInsertIntoModule={(target, dataUrl) => {
+                setActiveModule(target);
+                setPendingInsert({
+                  target,
+                  kind: 'svgImage',
+                  content: dataUrl,
+                  nonce: Date.now(),
+                });
+              }}
+            />
+          )}
+
+          {activeModule === 'pdf' && (
+            <PdfStudioModule
+              pdfs={workspace.pdfs}
+              selectedId={selectedIds.pdf}
+              onSelectId={(id) => setSelectedIds((p) => ({ ...p, pdf: id }))}
+              onChangePdfs={(pdfs) => setWorkspace((prev) => (prev ? { ...prev, pdfs } : prev))}
+              onCreateDocumentFromOcr={(doc) => {
+                setWorkspace((prev) => (prev ? { ...prev, documents: [doc, ...prev.documents] } : prev));
+                setSelectedIds((p) => ({ ...p, documents: doc.id }));
+                setActiveModule('documents');
+              }}
+            />
+          )}
+
+          {activeModule === 'templates' && (
+            <TemplatesModule
+              settings={workspace.settings}
+              onNavigate={setActiveModule}
+              onInstantiateDocument={(doc) => {
+                setWorkspace((prev) => (prev ? { ...prev, documents: [doc, ...prev.documents] } : prev));
+                setSelectedIds((p) => ({ ...p, documents: doc.id }));
+                setActiveModule('documents');
+              }}
+              onInstantiateWorksheet={(ws) => {
+                setWorkspace((prev) => (prev ? { ...prev, worksheets: [ws, ...prev.worksheets] } : prev));
+                setSelectedIds((p) => ({ ...p, worksheets: ws.id }));
+                setActiveModule('worksheets');
+              }}
+              onInstantiateExam={(ex) => {
+                setWorkspace((prev) => (prev ? { ...prev, exams: [ex, ...prev.exams] } : prev));
+                setSelectedIds((p) => ({ ...p, exams: ex.id }));
+                setActiveModule('exams');
+              }}
+              onInstantiateSpreadsheet={(ss) => {
+                setWorkspace((prev) => (prev ? { ...prev, spreadsheets: [ss, ...prev.spreadsheets] } : prev));
+                setSelectedIds((p) => ({ ...p, spreadsheets: ss.id }));
+                setActiveModule('spreadsheets');
+              }}
+              onInstantiatePresentation={(pres) => {
+                setWorkspace((prev) => (prev ? { ...prev, presentations: [pres, ...prev.presentations] } : prev));
+                setSelectedIds((p) => ({ ...p, presentations: pres.id }));
+                setActiveModule('presentations');
+              }}
+              onInstantiateLesson={(lp) => {
+                setWorkspace((prev) => (prev ? { ...prev, lessons: [lp, ...prev.lessons] } : prev));
+                setSelectedIds((p) => ({ ...p, lessons: lp.id }));
+                setActiveModule('lessons');
+              }}
+            />
+          )}
+
+          {activeModule === 'settings' && (
+            <SettingsModule
+              workspace={workspace}
+              onChangeSettings={(settings) => setWorkspace((prev) => (prev ? { ...prev, settings } : prev))}
+              onReplaceWorkspace={(ws) => {
+                setWorkspace(ws);
+                createInitialWorkspace();
+              }}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Mathematical Tools Modal */}
+      <MathToolsModal
+        open={mathOpen}
+        onClose={() => setMathOpen(false)}
+        onInsert={handleMathInsert}
+      />
+
+      {/* Optional AI Assistant Panel */}
+      <AiAssistantPanel
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        activeModule={activeModule}
+        defaultSubject={workspace.settings.defaultSubject}
+        contextPreview={aiContextPreview}
+        onApplySuggestion={(text) => {
+          setPendingInsert({
+            target: activeModule,
+            kind: 'exerciseText',
+            content: text,
+            nonce: Date.now(),
+          });
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,447 @@
+export type ModuleId =
+  | 'dashboard'
+  | 'documents'
+  | 'worksheets'
+  | 'exams'
+  | 'spreadsheets'
+  | 'presentations'
+  | 'lessons'
+  | 'classes'
+  | 'students'
+  | 'grades'
+  | 'calendar'
+  | 'tasks'
+  | 'media'
+  | 'pdf'
+  | 'templates'
+  | 'settings';
+
+export type ThemeMode = 'light' | 'dark';
+
+export interface TeacherSettings {
+  teacherName: string;
+  schoolName: string;
+  defaultSubject: string;
+  theme: ThemeMode;
+  accentColor: string;
+  gradingSystem: '1-6' | '0-15' | 'percent';
+}
+
+export interface StudioFolder {
+  id: string;
+  name: string;
+  module: 'documents' | 'worksheets' | 'exams' | 'spreadsheets' | 'presentations' | 'lessons' | 'all';
+  createdAt: string;
+}
+
+/* ---------- 1. DOCUMENT EDITOR ---------- */
+export type PaperFormat = 'A4' | 'A3' | 'A5' | 'custom';
+
+export interface FloatingDocItem {
+  id: string;
+  pageIndex: number;
+  type: 'textbox' | 'shape' | 'image';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  content: string;
+  shapeKind?: 'rect' | 'circle' | 'line' | 'arrow' | 'triangle';
+  bgColor?: string;
+  borderColor?: string;
+  textColor?: string;
+  imageUrl?: string;
+}
+
+export interface DocumentPage {
+  id: string;
+  html: string;
+}
+
+export interface DocumentProject {
+  id: string;
+  folderId?: string;
+  title: string;
+  paperFormat: PaperFormat;
+  customWidthMm: number;
+  customHeightMm: number;
+  marginsMm: { top: number; right: number; bottom: number; left: number };
+  headerText: string;
+  footerText: string;
+  showPageNumbers: boolean;
+  pageBgColor: string;
+  borderStyle: 'none' | 'thin' | 'double' | 'rounded';
+  pages: DocumentPage[];
+  floatingItems: FloatingDocItem[];
+  updatedAt: string;
+}
+
+/* ---------- 2. WORKSHEET DESIGNER ---------- */
+export type WorksheetElementType =
+  | 'title'
+  | 'subtitle'
+  | 'nameDate'
+  | 'taskBox'
+  | 'text'
+  | 'writingLines'
+  | 'gridBox'
+  | 'table'
+  | 'image'
+  | 'chart'
+  | 'formula'
+  | 'calcBox'
+  | 'multipleChoice'
+  | 'fillBlank'
+  | 'matching'
+  | 'trueFalse'
+  | 'freeAnswer'
+  | 'drawingArea'
+  | 'pointsBox'
+  | 'rubric';
+
+export interface WorksheetElement {
+  id: string;
+  type: WorksheetElementType;
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  title?: string;
+  content: string;
+  taskNumber?: number;
+  points?: number;
+  lineCount?: number;
+  bgColor?: string;
+  borderColor?: string;
+  textColor?: string;
+  fontSize?: number;
+  options?: string[];
+  correctIndex?: number;
+  matchingPairs?: { left: string; right: string }[];
+  trueFalseItems?: { statement: string; isTrue: boolean }[];
+  tableData?: string[][];
+  chartData?: { label: string; value: number }[];
+  imageUrl?: string;
+  latex?: string;
+}
+
+export interface WorksheetProject {
+  id: string;
+  folderId?: string;
+  title: string;
+  subject: string;
+  gradeLevel: string;
+  pageCount: number;
+  elements: WorksheetElement[];
+  updatedAt: string;
+}
+
+/* ---------- 3. EXAM STUDIO ---------- */
+export type ExamType =
+  | 'Klassenarbeit'
+  | 'Kurztest'
+  | 'Vokabeltest'
+  | 'Lernzielkontrolle'
+  | 'Multiple-Choice-Test';
+
+export interface ExamTask {
+  id: string;
+  number: number;
+  title: string;
+  prompt: string;
+  taskFormat: 'offen' | 'multipleChoice' | 'lueckentext' | 'rechnen' | 'zuordnung';
+  points: number;
+  difficulty: 'Leicht' | 'Mittel' | 'Anspruchsvoll';
+  mcOptions?: string[];
+  mcCorrectIndex?: number;
+  sampleSolution: string;
+  expectation: string;
+  answerLines: number;
+  latex?: string;
+}
+
+export interface GradeThreshold {
+  gradeLabel: string;
+  minPercent: number;
+}
+
+export interface ExamProject {
+  id: string;
+  folderId?: string;
+  title: string;
+  examType: ExamType;
+  subject: string;
+  gradeLevel: string;
+  durationMinutes: number;
+  difficulty: 'Leicht' | 'Mittel' | 'Anspruchsvoll';
+  showStudentHeader: boolean;
+  showPageNumbers: boolean;
+  introText: string;
+  tasks: ExamTask[];
+  gradingScale: GradeThreshold[];
+  updatedAt: string;
+}
+
+/* ---------- 4. SPREADSHEET STUDIO ---------- */
+export interface CellStyle {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  align?: 'left' | 'center' | 'right';
+  bgColor?: string;
+  textColor?: string;
+  fontSize?: number;
+  border?: 'none' | 'thin' | 'thick' | 'bottom';
+  numberFormat?: 'general' | 'percent' | 'decimal2';
+}
+
+export interface SpreadsheetCell {
+  raw: string;
+  style?: CellStyle;
+  colSpan?: number;
+  rowSpan?: number;
+  mergedInto?: string; // "r:c"
+}
+
+export interface SpreadsheetChartConfig {
+  enabled: boolean;
+  type: 'bar' | 'line';
+  title: string;
+  labelCol: number;
+  valueCol: number;
+  startRow: number;
+  endRow: number;
+}
+
+export interface SpreadsheetSheet {
+  id: string;
+  name: string;
+  rows: number;
+  cols: number;
+  colWidths: Record<number, number>;
+  rowHeights: Record<number, number>;
+  cells: Record<string, SpreadsheetCell>; // key "r:c"
+  printArea?: string;
+  chart?: SpreadsheetChartConfig;
+}
+
+export interface SpreadsheetProject {
+  id: string;
+  folderId?: string;
+  title: string;
+  activeSheetId: string;
+  sheets: SpreadsheetSheet[];
+  updatedAt: string;
+}
+
+/* ---------- 5. PRESENTATION STUDIO ---------- */
+export interface PresentationElement {
+  id: string;
+  type: 'text' | 'shape' | 'image' | 'table' | 'chart' | 'formula';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  content: string;
+  bgColor?: string;
+  textColor?: string;
+  borderColor?: string;
+  fontSize?: number;
+  fontWeight?: 'normal' | 'bold';
+  align?: 'left' | 'center' | 'right';
+  shapeKind?: 'rect' | 'circle' | 'arrow' | 'badge';
+  tableData?: string[][];
+  chartData?: { label: string; value: number }[];
+  imageUrl?: string;
+  latex?: string;
+}
+
+export interface PresentationSlide {
+  id: string;
+  title: string;
+  background: string;
+  transition: 'none' | 'fade' | 'slide' | 'zoom';
+  animation: 'none' | 'stagger' | 'pop';
+  notes: string;
+  elements: PresentationElement[];
+}
+
+export interface PresentationProject {
+  id: string;
+  folderId?: string;
+  title: string;
+  slides: PresentationSlide[];
+  updatedAt: string;
+}
+
+/* ---------- 6. LESSON PLANNER ---------- */
+export interface LessonPhase {
+  id: string;
+  durationMin: number;
+  phaseName: string;
+  activity: string;
+  socialForm: 'Plenum' | 'Einzelarbeit' | 'Partnerarbeit' | 'Gruppenarbeit' | 'Stationen';
+  materials: string;
+}
+
+export interface LessonPlan {
+  id: string;
+  folderId?: string;
+  title: string;
+  subject: string;
+  gradeLevel: string;
+  topic: string;
+  unitTitle: string;
+  scope: 'Stunde' | 'Woche' | 'Monat' | 'Jahr';
+  date: string;
+  durationMin: number;
+  objectives: string[];
+  phases: LessonPhase[];
+  homework: string;
+  curriculumRef: string;
+  notes: string;
+  updatedAt: string;
+}
+
+/* ---------- 7. CLASSES, STUDENTS, GRADES ---------- */
+export interface StudentGroup {
+  id: string;
+  name: string;
+  color: string;
+  studentIds: string[];
+}
+
+export interface SchoolClass {
+  id: string;
+  name: string;
+  subject: string;
+  gradeLevel: string;
+  room: string;
+  seatCols: number;
+  seatRows: number;
+  seats: Record<string, string>; // "r:c" -> studentId
+  groups: StudentGroup[];
+  attendance: Record<string, Record<string, 'anwesend' | 'fehlend' | 'verspätet' | 'entschuldigt'>>; // date -> studentId -> status
+}
+
+export interface Student {
+  id: string;
+  firstName: string;
+  lastName: string;
+  classId: string;
+  email: string;
+  parentContact: string;
+  learningLevel: 'Förderbedarf' | 'Basis' | 'Fortgeschritten' | 'Exzellent';
+  progressNote: string;
+  remarks: string;
+}
+
+export interface GradeEntry {
+  id: string;
+  studentId: string;
+  classId: string;
+  subject: string;
+  title: string;
+  category: 'Schriftlich' | 'Mündlich' | 'Prüfung' | 'Projekt';
+  weight: number;
+  score: number;
+  maxScore: number;
+  gradeValue: number; // e.g., 1.0 - 6.0 or 0-15
+  date: string;
+  comment: string;
+}
+
+/* ---------- 8. CALENDAR & TASKS ---------- */
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  startTime: string;
+  endTime: string;
+  type: 'Unterricht' | 'Klassenarbeit' | 'Termin' | 'Erinnerung';
+  classId?: string;
+  reminderMinutes: number;
+  notes: string;
+}
+
+export interface TaskChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface TeacherTask {
+  id: string;
+  title: string;
+  completed: boolean;
+  dueDate: string;
+  priority: 'hoch' | 'mittel' | 'niedrig';
+  recurrence: 'keine' | 'täglich' | 'wöchentlich' | 'monatlich';
+  classId?: string;
+  checklist: TaskChecklistItem[];
+}
+
+/* ---------- 9. MEDIA LIBRARY ---------- */
+export interface MediaItem {
+  id: string;
+  name: string;
+  category: 'Bild' | 'Grafik' | 'Diagramm';
+  dataUrl: string;
+  width: number;
+  height: number;
+  createdAt: string;
+}
+
+/* ---------- 10. PDF STUDIO ---------- */
+export interface PdfPageItem {
+  id: string;
+  sourceFileId: string; // references originalPdfFiles key
+  sourcePageIndex: number; // 0-based, -1 for blank page
+  rotation: 0 | 90 | 180 | 270;
+  customBg?: string;
+}
+
+export interface PdfAnnotation {
+  id: string;
+  pageId: string;
+  type: 'text' | 'highlight' | 'underline' | 'comment' | 'draw' | 'image' | 'formField';
+  x: number; // normalized 0..100%
+  y: number; // normalized 0..100%
+  width: number; // normalized 0..100%
+  height: number; // normalized 0..100%
+  content: string;
+  color: string;
+  fontSize?: number;
+  points?: { x: number; y: number }[];
+  imageDataUrl?: string;
+}
+
+export interface PdfProject {
+  id: string;
+  title: string;
+  originalFiles: Record<string, { name: string; base64: string }>;
+  pages: PdfPageItem[];
+  annotations: PdfAnnotation[];
+  ocrTextByPageId: Record<string, string>;
+  updatedAt: string;
+}
+
+/* ---------- FULL WORKSPACE STATE ---------- */
+export interface TeacherWorkspace {
+  settings: TeacherSettings;
+  folders: StudioFolder[];
+  documents: DocumentProject[];
+  worksheets: WorksheetProject[];
+  exams: ExamProject[];
+  spreadsheets: SpreadsheetProject[];
+  presentations: PresentationProject[];
+  lessons: LessonPlan[];
+  classes: SchoolClass[];
+  students: Student[];
+  grades: GradeEntry[];
+  events: CalendarEvent[];
+  tasks: TeacherTask[];
+  media: MediaItem[];
+  pdfs: PdfProject[];
+}

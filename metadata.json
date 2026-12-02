@@ -1,0 +1,6 @@
+{
+  "name": "Teacher Studio",
+  "description": "Professionelle All-in-One Lehrer-Software für Dokumente, Arbeitsblätter, Klassenarbeiten, Tabellen, Präsentationen, PDF-Bearbeitung, Unterrichtsplanung, Klassen- und Notenverwaltung.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
