@@ -7,6 +7,7 @@ import {
   Clock,
   CheckCircle2,
   ArrowRight,
+  BookOpen,
 } from 'lucide-react';
 import { DocumentProject, LessonPhase, LessonPlan, TeacherSettings } from '../types/studio';
 import { uid } from '../services/storage';
@@ -170,6 +171,9 @@ export const LessonPlannerModule: React.FC<LessonPlannerModuleProps> = ({
         </div>
 
         <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {filtered.length === 0 && (
+            <p className="p-3 text-center text-[11px] text-slate-500">Keine Unterrichtsplanung vorhanden.</p>
+          )}
           {filtered.map((lp) => (
             <div
               key={lp.id}
@@ -189,26 +193,24 @@ export const LessonPlannerModule: React.FC<LessonPlannerModuleProps> = ({
                   {lp.scope} · {lp.subject} · {lp.gradeLevel}
                 </div>
               </div>
-              {lessons.length > 1 && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const rem = lessons.filter((x) => x.id !== lp.id);
-                    onChangeLessons(rem);
-                    if (rem[0]) onSelectId(rem[0].id);
-                  }}
-                  className="hidden text-red-500 group-hover:block"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const rem = lessons.filter((x) => x.id !== lp.id);
+                  onChangeLessons(rem);
+                  if (rem[0]) onSelectId(rem[0].id);
+                }}
+                className="hidden text-red-500 group-hover:block"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </div>
           ))}
         </div>
       </div>
 
       {/* Main Content */}
-      {activePlan && (
+      {activePlan ? (
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-5 py-2.5 dark:border-slate-800 dark:bg-[#141720]">
             <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
@@ -616,6 +618,24 @@ export const LessonPlannerModule: React.FC<LessonPlannerModuleProps> = ({
               </div>
             </div>
           )}
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center p-8">
+          <div className="max-w-md rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
+            <BookOpen className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+              Noch keine Unterrichtsplanung vorhanden
+            </h3>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Planen Sie Einzelstunden, Wochen, Einheiten oder ganze Schuljahre mit Lernzielen, Verlaufsphasen und direktem Export als Dokument oder PDF.
+            </p>
+            <button
+              onClick={createPlan}
+              className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+            >
+              <Plus className="h-4 w-4" /> Erste Stunde planen
+            </button>
+          </div>
         </div>
       )}
     </div>

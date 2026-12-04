@@ -50,6 +50,9 @@ export interface FloatingDocItem {
   bgColor?: string;
   borderColor?: string;
   textColor?: string;
+  fontSize?: number;
+  borderWidth?: number;
+  borderRadius?: number;
   imageUrl?: string;
 }
 
@@ -71,6 +74,9 @@ export interface DocumentProject {
   showPageNumbers: boolean;
   pageBgColor: string;
   borderStyle: 'none' | 'thin' | 'double' | 'rounded';
+  defaultFont?: string;
+  defaultFontSizePt?: number;
+  lineHeight?: number;
   pages: DocumentPage[];
   floatingItems: FloatingDocItem[];
   updatedAt: string;
@@ -81,7 +87,9 @@ export type WorksheetElementType =
   | 'title'
   | 'subtitle'
   | 'nameDate'
+  | 'headerBanner'
   | 'taskBox'
+  | 'infoBox'
   | 'text'
   | 'writingLines'
   | 'gridBox'
@@ -96,6 +104,10 @@ export type WorksheetElementType =
   | 'trueFalse'
   | 'freeAnswer'
   | 'drawingArea'
+  | 'checklist'
+  | 'timeline'
+  | 'vocabList'
+  | 'divider'
   | 'pointsBox'
   | 'rubric';
 
@@ -110,16 +122,36 @@ export interface WorksheetElement {
   title?: string;
   content: string;
   taskNumber?: number;
+  showTaskNumber?: boolean;
   points?: number;
+  showPoints?: boolean;
   lineCount?: number;
+  lineSpacingPx?: number;
+  gridSizePx?: number;
   bgColor?: string;
   borderColor?: string;
+  borderWidth?: number;
+  borderStyle?: 'solid' | 'dashed' | 'double' | 'none';
+  borderRadius?: number;
   textColor?: string;
   fontSize?: number;
+  fontFamily?: string;
+  fontWeight?: 'normal' | 'bold';
+  textAlign?: 'left' | 'center' | 'right';
+  paddingPx?: number;
   options?: string[];
   correctIndex?: number;
+  multiSelect?: boolean;
   matchingPairs?: { left: string; right: string }[];
   trueFalseItems?: { statement: string; isTrue: boolean }[];
+  checklistItems?: string[];
+  timelineSteps?: { label: string; detail: string }[];
+  vocabPairs?: { term: string; translation: string }[];
+  clozeWords?: string[];
+  showWordBank?: boolean;
+  shuffleWordBank?: boolean;
+  showGapNumbers?: boolean;
+  gapStyle?: 'line' | 'box';
   tableData?: string[][];
   chartData?: { label: string; value: number }[];
   imageUrl?: string;
@@ -133,6 +165,12 @@ export interface WorksheetProject {
   subject: string;
   gradeLevel: string;
   pageCount: number;
+  showPointsGlobal?: boolean;
+  showHeaderFooter?: boolean;
+  headerText?: string;
+  footerText?: string;
+  pageBgColor?: string;
+  snapToGrid?: boolean;
   elements: WorksheetElement[];
   updatedAt: string;
 }
@@ -150,14 +188,38 @@ export interface ExamTask {
   number: number;
   title: string;
   prompt: string;
-  taskFormat: 'offen' | 'multipleChoice' | 'lueckentext' | 'rechnen' | 'zuordnung';
+  taskFormat:
+    | 'offen'
+    | 'multipleChoice'
+    | 'lueckentext'
+    | 'rechnen'
+    | 'zuordnung'
+    | 'wahrFalsch'
+    | 'vokabeln'
+    | 'zeichnung'
+    | 'quellentext';
   points: number;
+  showPoints?: boolean;
   difficulty: 'Leicht' | 'Mittel' | 'Anspruchsvoll';
+  afbLevel?: 'AFB I' | 'AFB II' | 'AFB III';
   mcOptions?: string[];
   mcCorrectIndex?: number;
+  mcMultiCorrect?: number[];
+  clozeWords?: string[];
+  showWordBank?: boolean;
+  shuffleWordBank?: boolean;
+  showGapNumbers?: boolean;
+  matchingPairs?: { left: string; right: string }[];
+  trueFalseItems?: { statement: string; isTrue: boolean }[];
+  vocabPairs?: { term: string; translation: string }[];
+  useGridLines?: boolean;
+  gridHeightPx?: number;
+  drawingHeightPx?: number;
+  sourceAuthor?: string;
   sampleSolution: string;
   expectation: string;
   answerLines: number;
+  pageBreakAfter?: boolean;
   latex?: string;
 }
 
@@ -173,10 +235,20 @@ export interface ExamProject {
   examType: ExamType;
   subject: string;
   gradeLevel: string;
+  teacherName?: string;
+  examDate?: string;
   durationMinutes: number;
   difficulty: 'Leicht' | 'Mittel' | 'Anspruchsvoll';
   showStudentHeader: boolean;
   showPageNumbers: boolean;
+  showPointsOnTasks?: boolean;
+  showDifficultyOnTasks?: boolean;
+  showAfbOnTasks?: boolean;
+  showGradeBox?: boolean;
+  allowedTools?: string;
+  fontSizePt?: number;
+  lineSpacing?: 'compact' | 'normal' | 'wide';
+  variantLabel?: '' | 'A' | 'B';
   introText: string;
   tasks: ExamTask[];
   gradingScale: GradeThreshold[];
@@ -247,8 +319,13 @@ export interface PresentationElement {
   bgColor?: string;
   textColor?: string;
   borderColor?: string;
+  borderWidth?: number;
+  borderRadius?: number;
+  opacity?: number;
   fontSize?: number;
+  fontFamily?: string;
   fontWeight?: 'normal' | 'bold';
+  fontStyle?: 'normal' | 'italic';
   align?: 'left' | 'center' | 'right';
   shapeKind?: 'rect' | 'circle' | 'arrow' | 'badge';
   tableData?: string[][];

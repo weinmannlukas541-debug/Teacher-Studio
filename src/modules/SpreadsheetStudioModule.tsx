@@ -17,6 +17,7 @@ import {
   Split,
   Printer,
   Filter,
+  Table2,
 } from 'lucide-react';
 import { CellStyle, SpreadsheetCell, SpreadsheetProject, SpreadsheetSheet } from '../types/studio';
 import { uid } from '../services/storage';
@@ -267,6 +268,9 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
           <input ref={importInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportXlsx} className="hidden" />
         </div>
         <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {spreadsheets.length === 0 && (
+            <p className="p-3 text-center text-[11px] text-slate-500">Noch keine Tabelle angelegt.</p>
+          )}
           {spreadsheets.map((p) => (
             <div
               key={p.id}
@@ -278,25 +282,23 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
               }`}
             >
               <span className="truncate">{p.title}</span>
-              {spreadsheets.length > 1 && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const rem = spreadsheets.filter((x) => x.id !== p.id);
-                    onChangeSpreadsheets(rem);
-                    if (rem[0]) onSelectId(rem[0].id);
-                  }}
-                  className="hidden text-slate-400 hover:text-red-600 group-hover:block"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const rem = spreadsheets.filter((x) => x.id !== p.id);
+                  onChangeSpreadsheets(rem);
+                  if (rem[0]) onSelectId(rem[0].id);
+                }}
+                className="hidden text-slate-400 hover:text-red-600 group-hover:block"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </div>
           ))}
         </div>
       </div>
 
-      {activeProj && activeSheet && (
+      {activeProj && activeSheet ? (
         <div className="flex flex-1 flex-col overflow-hidden">
           {/* Toolbar */}
           <div className="no-print flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#141720]">
@@ -329,6 +331,13 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
               title="Zellhintergrund"
               value={currentCellObj.style?.bgColor || '#ffffff'}
               onChange={(e) => updateSelectedStyle({ bgColor: e.target.value })}
+              className="h-6 w-6 cursor-pointer rounded border border-slate-200"
+            />
+            <input
+              type="color"
+              title="Textfarbe"
+              value={currentCellObj.style?.textColor || '#0f172a'}
+              onChange={(e) => updateSelectedStyle({ textColor: e.target.value })}
               className="h-6 w-6 cursor-pointer rounded border border-slate-200"
             />
             <select
@@ -694,6 +703,32 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
             >
               + Tabellenblatt
             </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center p-8">
+          <div className="max-w-md rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
+            <Table2 className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+              Noch keine Tabelle erstellt
+            </h3>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Erstellen Sie Notenlisten, Anwesenheitsübersichten oder Bewertungsbögen mit Formeln (SUMME, MITTELWERT, MIN, MAX, WENN), Diagrammen und XLSX/PDF-Export.
+            </p>
+            <div className="mt-5 flex justify-center gap-2">
+              <button
+                onClick={createProject}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+              >
+                <Plus className="h-4 w-4" /> Neue Tabelle erstellen
+              </button>
+              <button
+                onClick={() => importInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium dark:border-slate-700"
+              >
+                <Upload className="h-4 w-4" /> Importieren
+              </button>
+            </div>
           </div>
         </div>
       )}

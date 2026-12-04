@@ -138,7 +138,7 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <span className="font-display text-xs font-semibold">Schüler ({students.length})</span>
             <button
-              onClick={() => activeClass && addStudent(activeClass.id)}
+              onClick={() => addStudent(activeClass?.id || '')}
               className="flex items-center gap-1 rounded-lg bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white"
             >
               <UserPlus className="h-3.5 w-3.5" /> Neu
@@ -156,6 +156,9 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
             </div>
           </div>
           <div className="flex-1 space-y-1 overflow-y-auto p-2">
+            {filteredStudents.length === 0 && (
+              <p className="p-3 text-center text-[11px] text-slate-500">Noch keine Schüler angelegt.</p>
+            )}
             {filteredStudents.map((st) => {
               const cls = classes.find((c) => c.id === st.classId);
               return (
@@ -182,7 +185,7 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
           </div>
         </div>
 
-        {activeStudent && (
+        {activeStudent ? (
           <div className="flex-1 overflow-y-auto p-6">
             <div className="mx-auto max-w-4xl space-y-6">
               <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#141720]">
@@ -350,6 +353,24 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
               </div>
             </div>
           </div>
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-8">
+            <div className="max-w-md rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
+              <UserPlus className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
+              <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+                Noch keine Schüler eingetragen
+              </h3>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Legen Sie Schülerinnen und Schüler an, um Lernstand, Förderhinweise, Fehlzeiten und Noten übersichtlich zu verwalten.
+              </p>
+              <button
+                onClick={() => addStudent(activeClass?.id || '')}
+                className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white"
+              >
+                <Plus className="h-4 w-4" /> Ersten Schüler hinzufügen
+              </button>
+            </div>
+          </div>
         )}
       </div>
     );
@@ -402,24 +423,22 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
                   {cls.subject} · {students.filter((s) => s.classId === cls.id).length} Schüler
                 </div>
               </div>
-              {classes.length > 1 && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onChangeClasses(classes.filter((c) => c.id !== cls.id));
-                  }}
-                  className="hidden text-red-500 group-hover:block"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChangeClasses(classes.filter((c) => c.id !== cls.id));
+                }}
+                className="hidden text-red-500 group-hover:block"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </div>
           ))}
         </div>
       </div>
 
       {/* Main Class Area */}
-      {activeClass && (
+      {activeClass ? (
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-[#141720]">
             <div>
@@ -745,6 +764,18 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center p-8">
+          <div className="max-w-md rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
+            <Users className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+              Noch keine Klasse angelegt
+            </h3>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Geben Sie links oben eine Klasse (z. B. 8a) und ein Fach ein, um Klassenlisten, Sitzpläne, Anwesenheit und Gruppen zu verwalten.
+            </p>
           </div>
         </div>
       )}

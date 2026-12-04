@@ -26,6 +26,7 @@ import {
   Palette,
   ClipboardCopy,
   Scissors,
+  FileText,
 } from 'lucide-react';
 import { DocumentProject, FloatingDocItem, MediaItem, PaperFormat, StudioFolder } from '../types/studio';
 import { uid } from '../services/storage';
@@ -71,13 +72,6 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const editorRefs = useRef<(HTMLDivElement | null)[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const dragState = useRef<{
-    id: string;
-    startX: number;
-    startY: number;
-    origX: number;
-    origY: number;
-  } | null>(null);
 
   const updateDoc = (updater: (doc: DocumentProject) => DocumentProject) => {
     if (!activeDoc) return;
@@ -117,6 +111,9 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
       showPageNumbers: true,
       pageBgColor: '#ffffff',
       borderStyle: 'none',
+      defaultFont: 'DM Sans',
+      defaultFontSizePt: 11,
+      lineHeight: 1.5,
       pages: [{ id: uid('pg'), html: '<h1>Überschrift</h1><p>Beginnen Sie hier mit Ihrem Text…</p>' }],
       floatingItems: [],
       updatedAt: new Date().toISOString(),
@@ -124,6 +121,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
     onChangeDocuments([newDoc, ...documents]);
     onSelectId(newDoc.id);
     setActivePageIdx(0);
+    setSelectedFloatingId(null);
   };
 
   const duplicateDocument = () => {
@@ -170,17 +168,52 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
       type,
       x: 80,
       y: 120,
-      width: type === 'shape' && shapeKind === 'line' ? 220 : 180,
-      height: type === 'shape' && shapeKind === 'line' ? 24 : 90,
-      content: type === 'textbox' ? 'Freies Textfeld (Doppelklick oder hier tippen)' : '',
+      width: type === 'shape' && shapeKind === 'line' ? 220 : 200,
+      height: type === 'shape' && shapeKind === 'line' ? 24 : 96,
+      content: type === 'textbox' ? 'Freies Textfeld' : type === 'shape' && shapeKind !== 'line' ? 'Hinweis / Kasten' : '',
       shapeKind,
       bgColor: type === 'textbox' ? '#f8fafc' : '#eff6ff',
       borderColor: '#3b82f6',
       textColor: '#0f172a',
+      fontSize: 12,
+      borderWidth: 1.5,
+      borderRadius: shapeKind === 'circle' ? 9999 : 8,
       imageUrl,
     };
     updateDoc((doc) => ({ ...doc, floatingItems: [...doc.floatingItems, item] }));
     setSelectedFloatingId(item.id);
+  };
+
+  const startFloatingDrag = (item: FloatingDocItem, mode: 'move' | 'resize', ev: React.MouseEvent) => {
+    ev.stopPropagation();
+    setSelectedFloatingId(item.id);
+    const sx = ev.clientX;
+    const sy = ev.clientY;
+    const ox = item.x;
+    const oy = item.y;
+    const ow = item.width;
+    const oh = item.height;
+
+    const onMove = (m: MouseEvent) => {
+      const dx = m.clientX - sx;
+      const dy = m.clientY - sy;
+      updateDoc((d) => ({
+        ...d,
+        floatingItems: d.floatingItems.map((fi) => {
+          if (fi.id !== item.id) return fi;
+          if (mode === 'move') {
+            return { ...fi, x: Math.max(0, Math.round(ox + dx)), y: Math.max(0, Math.round(oy + dy)) };
+          }
+          return { ...fi, width: Math.max(60, Math.round(ow + dx)), height: Math.max(24, Math.round(oh + dy)) };
+        }),
+      }));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -208,6 +241,15 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
   };
 
   const filteredDocs = folderFilter === 'all' ? documents : documents.filter((d) => d.folderId === folderFilter);
+  const selectedFloating = activeDoc?.floatingItems.find((fi) => fi.id === selectedFloatingId) || null;
+
+  const updateSelectedFloating = (patch: Partial<FloatingDocItem>) => {
+    if (!selectedFloating) return;
+    updateDoc((d) => ({
+      ...d,
+      floatingItems: d.floatingItems.map((fi) => (fi.id === selectedFloating.id ? { ...fi, ...patch } : fi)),
+    }));
+  };
 
   const dimsMm = activeDoc
     ? activeDoc.paperFormat === 'custom'
@@ -251,6 +293,9 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
         </div>
 
         <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {filteredDocs.length === 0 && (
+            <p className="p-3 text-center text-[11px] text-slate-500">Noch kein Dokument erstellt.</p>
+          )}
           {filteredDocs.map((doc) => {
             const active = doc.id === activeDoc?.id;
             return (
@@ -259,6 +304,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
                 onClick={() => {
                   onSelectId(doc.id);
                   setActivePageIdx(0);
+                  setSelectedFloatingId(null);
                 }}
                 className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-xs transition-colors ${
                   active
@@ -272,18 +318,16 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
                     {doc.paperFormat} · {doc.pages.length} {doc.pages.length === 1 ? 'Seite' : 'Seiten'}
                   </div>
                 </div>
-                {documents.length > 1 && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteDocument(doc.id);
-                    }}
-                    className="hidden rounded p-1 text-slate-400 hover:text-red-600 group-hover:block"
-                    title="Löschen"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteDocument(doc.id);
+                  }}
+                  className="hidden rounded p-1 text-slate-400 hover:text-red-600 group-hover:block"
+                  title="Löschen"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
             );
           })}
@@ -500,7 +544,12 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
 
           {/* Workspace Canvas + Right Inspector */}
           <div className="flex flex-1 overflow-hidden">
-            <div className="flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]">
+            <div
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setSelectedFloatingId(null);
+              }}
+              className="flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
+            >
               <div className="mx-auto flex flex-col items-center gap-8">
                 {activeDoc.pages.map((page, idx) => {
                   const borderCss =
@@ -518,7 +567,10 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
                       ref={(el) => {
                         pageRefs.current[idx] = el;
                       }}
-                      onClick={() => setActivePageIdx(idx)}
+                      onClick={() => {
+                        setActivePageIdx(idx);
+                        setSelectedFloatingId(null);
+                      }}
                       style={{
                         width: `${pageWidthPx}px`,
                         minHeight: `${pageMinHeightPx}px`,
@@ -534,14 +586,12 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
                         activePageIdx === idx ? 'ring-2 ring-[var(--accent)]/40' : ''
                       }`}
                     >
-                      {/* Header */}
                       {activeDoc.headerText && (
                         <div className="mb-4 border-b border-slate-200 pb-2 text-xs text-slate-500">
                           {activeDoc.headerText}
                         </div>
                       )}
 
-                      {/* Editable Content Area */}
                       <div
                         ref={(el) => {
                           editorRefs.current[idx] = el;
@@ -551,6 +601,11 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
                         }}
                         contentEditable
                         suppressContentEditableWarning
+                        style={{
+                          fontFamily: activeDoc.defaultFont || 'DM Sans',
+                          fontSize: `${activeDoc.defaultFontSizePt || 11}pt`,
+                          lineHeight: activeDoc.lineHeight || 1.5,
+                        }}
                         onInput={(e) => {
                           const html = (e.target as HTMLDivElement).innerHTML;
                           updateDoc((d) => ({
@@ -571,89 +626,85 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
                       {/* Floating Elements (Textboxes / Shapes / Images) */}
                       {activeDoc.floatingItems
                         .filter((f) => f.pageIndex === idx)
-                        .map((item) => (
-                          <div
-                            key={item.id}
-                            onMouseDown={(e) => {
-                              e.stopPropagation();
-                              setSelectedFloatingId(item.id);
-                              dragState.current = {
-                                id: item.id,
-                                startX: e.clientX,
-                                startY: e.clientY,
-                                origX: item.x,
-                                origY: item.y,
-                              };
-                              const onMove = (ev: MouseEvent) => {
-                                if (!dragState.current) return;
-                                const dx = ev.clientX - dragState.current.startX;
-                                const dy = ev.clientY - dragState.current.startY;
-                                updateDoc((d) => ({
-                                  ...d,
-                                  floatingItems: d.floatingItems.map((fi) =>
-                                    fi.id === item.id
-                                      ? { ...fi, x: Math.max(0, dragState.current!.origX + dx), y: Math.max(0, dragState.current!.origY + dy) }
-                                      : fi
-                                  ),
-                                }));
-                              };
-                              const onUp = () => {
-                                dragState.current = null;
-                                window.removeEventListener('mousemove', onMove);
-                                window.removeEventListener('mouseup', onUp);
-                              };
-                              window.addEventListener('mousemove', onMove);
-                              window.addEventListener('mouseup', onUp);
-                            }}
-                            style={{
-                              left: `${item.x}px`,
-                              top: `${item.y}px`,
-                              width: `${item.width}px`,
-                              height: `${item.height}px`,
-                              backgroundColor: item.shapeKind === 'line' ? 'transparent' : item.bgColor,
-                              border: item.shapeKind === 'line' ? 'none' : `1.5px solid ${item.borderColor || '#3b82f6'}`,
-                              borderRadius: item.shapeKind === 'circle' ? '9999px' : '8px',
-                              color: item.textColor || '#0f172a',
-                            }}
-                            className={`absolute cursor-move p-2.5 text-xs ${
-                              selectedFloatingId === item.id ? 'ring-2 ring-[var(--accent)]' : ''
-                            }`}
-                          >
-                            {item.shapeKind === 'line' ? (
-                              <div className="mt-2 h-0.5 w-full bg-slate-800" />
-                            ) : (
-                              <textarea
-                                value={item.content}
-                                onMouseDown={(e) => e.stopPropagation()}
-                                onChange={(e) =>
-                                  updateDoc((d) => ({
-                                    ...d,
-                                    floatingItems: d.floatingItems.map((fi) =>
-                                      fi.id === item.id ? { ...fi, content: e.target.value } : fi
-                                    ),
-                                  }))
-                                }
-                                className="h-full w-full resize-none bg-transparent outline-none"
-                              />
-                            )}
-                            {selectedFloatingId === item.id && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  updateDoc((d) => ({
-                                    ...d,
-                                    floatingItems: d.floatingItems.filter((fi) => fi.id !== item.id),
-                                  }));
-                                }}
-                                className="no-print absolute -right-2 -top-2 rounded-full bg-red-600 p-1 text-white shadow"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
-                            )}
-                          </div>
-                        ))}
+                        .map((item) => {
+                          const isSel = selectedFloatingId === item.id;
+                          return (
+                            <div
+                              key={item.id}
+                              onMouseDown={(e) => startFloatingDrag(item, 'move', e)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedFloatingId(item.id);
+                              }}
+                              style={{
+                                left: `${item.x}px`,
+                                top: `${item.y}px`,
+                                width: `${item.width}px`,
+                                height: `${item.height}px`,
+                                backgroundColor: item.shapeKind === 'line' ? 'transparent' : item.bgColor,
+                                border:
+                                  item.shapeKind === 'line'
+                                    ? 'none'
+                                    : `${item.borderWidth ?? 1.5}px solid ${item.borderColor || '#3b82f6'}`,
+                                borderRadius:
+                                  item.shapeKind === 'circle' ? '9999px' : `${item.borderRadius ?? 8}px`,
+                                color: item.textColor || '#0f172a',
+                                fontSize: `${item.fontSize || 12}px`,
+                              }}
+                              className={`absolute cursor-move p-2.5 ${
+                                isSel ? 'ring-2 ring-[var(--accent)]' : ''
+                              }`}
+                            >
+                              {item.shapeKind === 'line' ? (
+                                <div
+                                  style={{ backgroundColor: item.borderColor || '#1e293b' }}
+                                  className="mt-2 h-0.5 w-full"
+                                />
+                              ) : (
+                                <textarea
+                                  value={item.content}
+                                  onMouseDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedFloatingId(item.id);
+                                  }}
+                                  onChange={(e) =>
+                                    updateDoc((d) => ({
+                                      ...d,
+                                      floatingItems: d.floatingItems.map((fi) =>
+                                        fi.id === item.id ? { ...fi, content: e.target.value } : fi
+                                      ),
+                                    }))
+                                  }
+                                  className="h-full w-full resize-none bg-transparent outline-none"
+                                />
+                              )}
+                              {isSel && (
+                                <>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      updateDoc((d) => ({
+                                        ...d,
+                                        floatingItems: d.floatingItems.filter((fi) => fi.id !== item.id),
+                                      }));
+                                      setSelectedFloatingId(null);
+                                    }}
+                                    className="no-print absolute -right-2 -top-2 rounded-full bg-red-600 p-1 text-white shadow"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                  <div
+                                    onMouseDown={(e) => startFloatingDrag(item, 'resize', e)}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="no-print absolute bottom-0 right-0 h-3 w-3 cursor-nwse-resize rounded-tl bg-[var(--accent)]"
+                                  />
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
 
-                      {/* Footer & Page Number */}
                       {(activeDoc.footerText || activeDoc.showPageNumbers) && (
                         <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-2 text-xs text-slate-500">
                           <span>{activeDoc.footerText}</span>
@@ -670,10 +721,108 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
               </div>
             </div>
 
-            {/* Right Page Setup Inspector */}
-            <div className="no-print w-68 shrink-0 space-y-4 overflow-y-auto border-l border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
+            {/* Right Page Setup & Floating Element Inspector */}
+            <div className="no-print w-72 shrink-0 space-y-4 overflow-y-auto border-l border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
+              {selectedFloating && (
+                <div className="space-y-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-xs font-semibold text-[var(--accent)]">
+                      Schwebendes Element
+                    </h3>
+                    <button
+                      onClick={() => {
+                        updateDoc((d) => ({
+                          ...d,
+                          floatingItems: d.floatingItems.filter((fi) => fi.id !== selectedFloating.id),
+                        }));
+                        setSelectedFloatingId(null);
+                      }}
+                      className="text-red-500 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  {selectedFloating.type === 'shape' && (
+                    <div>
+                      <label className="mb-1 block text-[11px] text-slate-500">Form</label>
+                      <select
+                        value={selectedFloating.shapeKind || 'rect'}
+                        onChange={(e) =>
+                          updateSelectedFloating({ shapeKind: e.target.value as FloatingDocItem['shapeKind'] })
+                        }
+                        className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      >
+                        <option value="rect">Rechteck</option>
+                        <option value="circle">Kreis / Ellipse</option>
+                        <option value="line">Linie</option>
+                      </select>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="mb-1 block text-[10px] text-slate-500">Füllung</label>
+                      <input
+                        type="color"
+                        value={selectedFloating.bgColor || '#f8fafc'}
+                        onChange={(e) => updateSelectedFloating({ bgColor: e.target.value })}
+                        className="h-7 w-full rounded border border-slate-200"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] text-slate-500">Rahmen</label>
+                      <input
+                        type="color"
+                        value={selectedFloating.borderColor || '#3b82f6'}
+                        onChange={(e) => updateSelectedFloating({ borderColor: e.target.value })}
+                        className="h-7 w-full rounded border border-slate-200"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] text-slate-500">Text</label>
+                      <input
+                        type="color"
+                        value={selectedFloating.textColor || '#0f172a'}
+                        onChange={(e) => updateSelectedFloating({ textColor: e.target.value })}
+                        className="h-7 w-full rounded border border-slate-200"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <div>
+                      <label className="block text-[10px] text-slate-500">Schrift px</label>
+                      <input
+                        type="number"
+                        min={8}
+                        max={48}
+                        value={selectedFloating.fontSize || 12}
+                        onChange={(e) => updateSelectedFloating({ fontSize: Number(e.target.value) || 12 })}
+                        className="w-full rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-500">Breite</label>
+                      <input
+                        type="number"
+                        value={selectedFloating.width}
+                        onChange={(e) => updateSelectedFloating({ width: Math.max(40, Number(e.target.value) || 80) })}
+                        className="w-full rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-500">Höhe</label>
+                      <input
+                        type="number"
+                        value={selectedFloating.height}
+                        onChange={(e) => updateSelectedFloating({ height: Math.max(20, Number(e.target.value) || 40) })}
+                        className="w-full rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <h3 className="font-display text-xs font-semibold text-slate-900 dark:text-slate-100">
-                Seiteneinrichtung & Design
+                Seiteneinrichtung &amp; Design
               </h3>
 
               <div>
@@ -688,6 +837,34 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
                     <option key={f.id} value={f.id}>{f.name}</option>
                   ))}
                 </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-500">Grundschrift</label>
+                  <select
+                    value={activeDoc.defaultFont || 'DM Sans'}
+                    onChange={(e) => updateDoc((d) => ({ ...d, defaultFont: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    <option value="DM Sans">DM Sans</option>
+                    <option value="Georgia">Georgia</option>
+                    <option value="Arial">Arial</option>
+                    <option value="JetBrains Mono">Mono</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-500">Zeilenabstand</label>
+                  <select
+                    value={activeDoc.lineHeight || 1.5}
+                    onChange={(e) => updateDoc((d) => ({ ...d, lineHeight: Number(e.target.value) }))}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    <option value={1.2}>1,2 (Eng)</option>
+                    <option value={1.5}>1,5 (Standard)</option>
+                    <option value={1.8}>1,8 (Weit)</option>
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -826,8 +1003,22 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
-          Kein Dokument ausgewählt.
+        <div className="flex flex-1 items-center justify-center p-8">
+          <div className="max-w-md rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
+            <FileText className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+              Noch kein Dokument vorhanden
+            </h3>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Erstellen Sie Briefe, Handouts, Protokolle oder mehrseitige Unterrichtstexte mit freier Formatierung, Tabellen, schwebenden Textfeldern und PDF/DOCX-Export.
+            </p>
+            <button
+              onClick={createNewDocument}
+              className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+            >
+              <Plus className="h-4 w-4" /> Neues Dokument erstellen
+            </button>
+          </div>
         </div>
       )}
     </div>

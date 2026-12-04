@@ -154,7 +154,18 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
         </div>
       </div>
 
-      {/* Add Grade Form */}
+      {(!activeClass || classStudents.length === 0) ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            {!activeClass
+              ? 'Noch keine Klasse angelegt.'
+              : `In Klasse ${activeClass.name} sind noch keine Schüler eingetragen.`}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Legen Sie zuerst im Bereich „Klassen“ oder „Schüler“ Ihre Lerngruppen und Schülerinnen/Schüler an, um Noten einzutragen.
+          </p>
+        </div>
+      ) : (
       <form
         onSubmit={addGrade}
         className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-6 dark:border-slate-800 dark:bg-[#141720]"
@@ -243,6 +254,7 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
           </button>
         </div>
       </form>
+      )}
 
       {/* Printable Gradebook Overview */}
       <div ref={printRef} className="space-y-6">

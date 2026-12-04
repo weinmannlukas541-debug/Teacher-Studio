@@ -10,10 +10,15 @@ import {
   FileText,
   ArrowUp,
   ArrowDown,
+  Copy,
+  Shuffle,
+  SlidersHorizontal,
+  ClipboardCheck,
 } from 'lucide-react';
 import { ExamProject, ExamTask, ExamType, TeacherSettings } from '../types/studio';
 import { uid } from '../services/storage';
 import { MathFormula } from '../components/MathFormula';
+import { ClozeRenderer, ClozeTextBuilder } from '../components/ClozeTextBuilder';
 import { exportElementsToPdf, exportStructuredDocx } from '../services/exportService';
 
 interface ExamStudioModuleProps {
@@ -36,6 +41,8 @@ const SUBJECTS = [
   'Geschichte',
   'Sachunterricht',
   'Informatik',
+  'Französisch',
+  'Politik / Wirtschaft',
 ];
 
 const EXAM_TYPES: ExamType[] = [
@@ -45,6 +52,45 @@ const EXAM_TYPES: ExamType[] = [
   'Lernzielkontrolle',
   'Multiple-Choice-Test',
 ];
+
+const TASK_FORMAT_LABELS: Record<ExamTask['taskFormat'], string> = {
+  offen: 'Offene Aufgabe',
+  rechnen: 'Rechenaufgabe',
+  multipleChoice: 'Multiple Choice',
+  lueckentext: 'Lückentext',
+  zuordnung: 'Zuordnung',
+  wahrFalsch: 'Wahr / Falsch',
+  vokabeln: 'Vokabeltabelle',
+  zeichnung: 'Zeichnung / Skizze',
+  quellentext: 'Quellentext',
+};
+
+const SCALE_PRESETS: Record<string, { gradeLabel: string; minPercent: number }[]> = {
+  sek1: [
+    { gradeLabel: 'Note 1 (Sehr gut)', minPercent: 87 },
+    { gradeLabel: 'Note 2 (Gut)', minPercent: 75 },
+    { gradeLabel: 'Note 3 (Befriedigend)', minPercent: 60 },
+    { gradeLabel: 'Note 4 (Ausreichend)', minPercent: 45 },
+    { gradeLabel: 'Note 5 (Mangelhaft)', minPercent: 25 },
+    { gradeLabel: 'Note 6 (Ungenügend)', minPercent: 0 },
+  ],
+  sek1Strict: [
+    { gradeLabel: 'Note 1 (Sehr gut)', minPercent: 92 },
+    { gradeLabel: 'Note 2 (Gut)', minPercent: 81 },
+    { gradeLabel: 'Note 3 (Befriedigend)', minPercent: 67 },
+    { gradeLabel: 'Note 4 (Ausreichend)', minPercent: 50 },
+    { gradeLabel: 'Note 5 (Mangelhaft)', minPercent: 30 },
+    { gradeLabel: 'Note 6 (Ungenügend)', minPercent: 0 },
+  ],
+  oberstufe: [
+    { gradeLabel: '15–13 Pkt (Sehr gut)', minPercent: 85 },
+    { gradeLabel: '12–10 Pkt (Gut)', minPercent: 70 },
+    { gradeLabel: '9–7 Pkt (Befriedigend)', minPercent: 55 },
+    { gradeLabel: '6–4 Pkt (Ausreichend)', minPercent: 40 },
+    { gradeLabel: '3–1 Pkt (Mangelhaft)', minPercent: 20 },
+    { gradeLabel: '0 Pkt (Ungenügend)', minPercent: 0 },
+  ],
+};
 
 export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
   exams,
@@ -57,6 +103,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
   const activeExam = exams.find((e) => e.id === selectedId) || exams[0];
   const [viewMode, setViewMode] = useState<'editor' | 'student' | 'teacher' | 'solutions' | 'overview'>('editor');
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [showExamSettings, setShowExamSettings] = useState(true);
   const [exporting, setExporting] = useState(false);
 
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -77,10 +124,14 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
       prompt: pendingInsert.content || 'Löse die folgende Aufgabe:',
       taskFormat: pendingInsert.kind === 'latex' ? 'rechnen' : 'offen',
       points: 4,
+      showPoints: true,
       difficulty: 'Mittel',
+      afbLevel: 'AFB II',
       sampleSolution: 'Musterlösung hier ergänzen.',
       expectation: 'Vollständiger Rechenweg bzw. nachvollziehbare Begründung.',
       answerLines: 4,
+      useGridLines: pendingInsert.kind === 'latex',
+      gridHeightPx: 140,
       latex: pendingInsert.latex,
     };
     updateExam((ex) => ({ ...ex, tasks: [...ex.tasks, newTask] }));
@@ -88,65 +139,146 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingInsert?.nonce]);
 
-  const createExam = () => {
+  const createExam = (presetType: ExamType = 'Klassenarbeit') => {
+    const defaultFormat: ExamTask['taskFormat'] =
+      presetType === 'Multiple-Choice-Test'
+        ? 'multipleChoice'
+        : presetType === 'Vokabeltest'
+        ? 'vokabeln'
+        : 'offen';
+
     const newEx: ExamProject = {
       id: uid('ex'),
-      title: 'Neue Klassenarbeit',
-      examType: 'Klassenarbeit',
+      title: `Neue ${presetType === 'Kurztest' ? 'Kurzprüfung' : presetType}`,
+      examType: presetType,
       subject: settings.defaultSubject || 'Mathematik',
       gradeLevel: 'Klasse 8',
-      durationMinutes: 45,
+      teacherName: settings.teacherName,
+      examDate: new Date().toISOString().slice(0, 10),
+      durationMinutes: presetType === 'Kurztest' || presetType === 'Vokabeltest' ? 20 : 45,
       difficulty: 'Mittel',
       showStudentHeader: true,
       showPageNumbers: true,
-      introText: 'Bearbeite alle Aufgaben sorgfältig. Viel Erfolg!',
+      showPointsOnTasks: true,
+      showDifficultyOnTasks: false,
+      showAfbOnTasks: false,
+      showGradeBox: true,
+      allowedTools: 'Dokumentenechter Stift',
+      fontSizePt: 11,
+      lineSpacing: 'normal',
+      variantLabel: '',
+      introText: 'Lies jede Aufgabe aufmerksam durch und achte auf eine saubere Darstellung.',
       tasks: [
         {
           id: uid('ext'),
           number: 1,
           title: 'Aufgabe 1',
-          prompt: 'Aufgabenstellung formulieren…',
-          taskFormat: 'offen',
+          prompt:
+            defaultFormat === 'vokabeln'
+              ? 'Übersetze die folgenden Vokabeln:'
+              : defaultFormat === 'multipleChoice'
+              ? 'Kreuze die richtige Antwort an:'
+              : 'Aufgabenstellung formulieren…',
+          taskFormat: defaultFormat,
           points: 5,
+          showPoints: true,
           difficulty: 'Leicht',
+          afbLevel: 'AFB I',
+          mcOptions: ['Antwortmöglichkeit A', 'Antwortmöglichkeit B', 'Antwortmöglichkeit C'],
+          mcCorrectIndex: 0,
+          vocabPairs: [
+            { term: 'Begriff 1', translation: 'Übersetzung 1' },
+            { term: 'Begriff 2', translation: 'Übersetzung 2' },
+          ],
           sampleSolution: 'Musterlösung zu Aufgabe 1',
           expectation: 'Erwartungshorizont zu Aufgabe 1',
           answerLines: 4,
         },
       ],
-      gradingScale: [
-        { gradeLabel: 'Note 1 (Sehr gut)', minPercent: 87 },
-        { gradeLabel: 'Note 2 (Gut)', minPercent: 75 },
-        { gradeLabel: 'Note 3 (Befriedigend)', minPercent: 60 },
-        { gradeLabel: 'Note 4 (Ausreichend)', minPercent: 45 },
-        { gradeLabel: 'Note 5 (Mangelhaft)', minPercent: 25 },
-        { gradeLabel: 'Note 6 (Ungenügend)', minPercent: 0 },
-      ],
+      gradingScale: SCALE_PRESETS.sek1,
       updatedAt: new Date().toISOString(),
     };
     onChangeExams([newEx, ...exams]);
     onSelectId(newEx.id);
+    setSelectedTaskId(newEx.tasks[0].id);
     setViewMode('editor');
+  };
+
+  const duplicateExamAsVariantB = () => {
+    if (!activeExam) return;
+    const shuffledTasks = [...activeExam.tasks]
+      .reverse()
+      .map((t, i) => ({ ...JSON.parse(JSON.stringify(t)), id: uid('ext'), number: i + 1 }));
+    const variantB: ExamProject = {
+      ...JSON.parse(JSON.stringify(activeExam)),
+      id: uid('ex'),
+      title: `${activeExam.title} (Gruppe B)`,
+      variantLabel: 'B',
+      tasks: shuffledTasks,
+      updatedAt: new Date().toISOString(),
+    };
+    onChangeExams([variantB, ...exams]);
+    onSelectId(variantB.id);
   };
 
   const totalPoints = activeExam ? activeExam.tasks.reduce((acc, t) => acc + (Number(t.points) || 0), 0) : 0;
 
-  const addTask = () => {
+  const createDefaultTask = (format: ExamTask['taskFormat'], nextNum: number): ExamTask => ({
+    id: uid('ext'),
+    number: nextNum,
+    title: `${TASK_FORMAT_LABELS[format]}`,
+    prompt:
+      format === 'lueckentext'
+        ? 'Füge unten vorgegebene Wörter hinzu und setze mit „+ Lücke“ passende Lücken in deinen Text.'
+        : format === 'zuordnung'
+        ? 'Ordne die passenden Begriffe einander zu:'
+        : format === 'wahrFalsch'
+        ? 'Entscheide, ob die folgenden Aussagen wahr oder falsch sind:'
+        : format === 'vokabeln'
+        ? 'Übersetze die folgenden Begriffe:'
+        : format === 'quellentext'
+        ? 'Lies die Quelle aufmerksam und beantworte die Leitfrage:'
+        : format === 'zeichnung'
+        ? 'Erstelle eine beschriftete Skizze / Zeichnung:'
+        : 'Neue Aufgabenstellung…',
+    taskFormat: format,
+    points: 4,
+    showPoints: true,
+    difficulty: 'Mittel',
+    afbLevel: 'AFB II',
+    mcOptions: ['Option A', 'Option B', 'Option C', 'Option D'],
+    mcCorrectIndex: 0,
+    mcMultiCorrect: [0],
+    clozeWords: ['Beispielwort', 'Begriff'],
+    showWordBank: true,
+    shuffleWordBank: true,
+    showGapNumbers: true,
+    matchingPairs: [
+      { left: 'Begriff 1', right: 'Erklärung A' },
+      { left: 'Begriff 2', right: 'Erklärung B' },
+    ],
+    trueFalseItems: [
+      { statement: 'Aussage 1 formulieren…', isTrue: true },
+      { statement: 'Aussage 2 formulieren…', isTrue: false },
+    ],
+    vocabPairs: [
+      { term: 'Vokabel 1', translation: 'Bedeutung 1' },
+      { term: 'Vokabel 2', translation: 'Bedeutung 2' },
+    ],
+    useGridLines: format === 'rechnen',
+    gridHeightPx: 140,
+    drawingHeightPx: 180,
+    sourceAuthor: 'Quelle / Autor, Jahr',
+    sampleSolution: 'Musterlösung…',
+    expectation: 'Bewertungskriterien…',
+    answerLines: format === 'offen' || format === 'quellentext' ? 4 : 0,
+  });
+
+  const addTask = (format?: ExamTask['taskFormat']) => {
     if (!activeExam) return;
-    const t: ExamTask = {
-      id: uid('ext'),
-      number: activeExam.tasks.length + 1,
-      title: `Aufgabe ${activeExam.tasks.length + 1}`,
-      prompt: 'Neue Aufgabenstellung…',
-      taskFormat: activeExam.examType === 'Multiple-Choice-Test' ? 'multipleChoice' : 'offen',
-      points: 4,
-      difficulty: 'Mittel',
-      mcOptions: ['Option A', 'Option B', 'Option C', 'Option D'],
-      mcCorrectIndex: 0,
-      sampleSolution: 'Musterlösung…',
-      expectation: 'Bewertungskriterien…',
-      answerLines: 4,
-    };
+    const chosenFormat: ExamTask['taskFormat'] =
+      format || (activeExam.examType === 'Multiple-Choice-Test' ? 'multipleChoice' : 'offen');
+    const t = createDefaultTask(chosenFormat, activeExam.tasks.length + 1);
     updateExam((ex) => ({ ...ex, tasks: [...ex.tasks, t] }));
     setSelectedTaskId(t.id);
   };
@@ -205,7 +337,12 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
           heading: `Aufgabe ${t.number}: ${t.title} (${t.points} Punkte)`,
           paragraphs: [
             t.prompt,
-            ...(t.mcOptions && t.taskFormat === 'multipleChoice' ? t.mcOptions.map((o, i) => `  [ ] ${String.fromCharCode(65 + i)}) ${o}`) : []),
+            ...(t.mcOptions && t.taskFormat === 'multipleChoice'
+              ? t.mcOptions.map((o, i) => `  [ ] ${String.fromCharCode(65 + i)}) ${o}`)
+              : []),
+            ...(t.vocabPairs && t.taskFormat === 'vokabeln'
+              ? t.vocabPairs.map((vp) => `  ${vp.term} — ${includeSolutions ? vp.translation : '________________'}`)
+              : []),
             ...(includeSolutions ? [`Musterlösung: ${t.sampleSolution}`, `Erwartungshorizont: ${t.expectation}`] : []),
           ],
         })),
@@ -216,6 +353,17 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
 
   const selectedTask = activeExam?.tasks.find((t) => t.id === selectedTaskId) || activeExam?.tasks[0] || null;
 
+  const updateSelectedTask = (patch: Partial<ExamTask>) => {
+    if (!selectedTask) return;
+    updateExam((ex) => ({
+      ...ex,
+      tasks: ex.tasks.map((t) => (t.id === selectedTask.id ? { ...t, ...patch } : t)),
+    }));
+  };
+
+  const shouldShowTaskPoints = (task: ExamTask) =>
+    activeExam?.showPointsOnTasks !== false && task.showPoints !== false;
+
   return (
     <div className="flex h-full overflow-hidden">
       {/* Left Exam List */}
@@ -225,19 +373,24 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
             Prüfungen ({exams.length})
           </span>
           <button
-            onClick={createExam}
+            onClick={() => createExam('Klassenarbeit')}
             className="flex items-center gap-1 rounded-lg bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
           >
             <Plus className="h-3.5 w-3.5" /> Neu
           </button>
         </div>
         <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {exams.length === 0 && (
+            <p className="p-3 text-center text-[11px] text-slate-500">
+              Noch keine Prüfung erstellt.
+            </p>
+          )}
           {exams.map((ex) => (
             <div
               key={ex.id}
               onClick={() => {
                 onSelectId(ex.id);
-                setSelectedTaskId(null);
+                setSelectedTaskId(ex.tasks[0]?.id || null);
               }}
               className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-xs ${
                 ex.id === activeExam?.id
@@ -251,26 +404,25 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                   {ex.examType} · {ex.subject} · {ex.tasks.reduce((s, t) => s + t.points, 0)} P.
                 </div>
               </div>
-              {exams.length > 1 && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const rem = exams.filter((x) => x.id !== ex.id);
-                    onChangeExams(rem);
-                    if (rem[0]) onSelectId(rem[0].id);
-                  }}
-                  className="hidden text-slate-400 hover:text-red-600 group-hover:block"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const rem = exams.filter((x) => x.id !== ex.id);
+                  onChangeExams(rem);
+                  if (rem[0]) onSelectId(rem[0].id);
+                }}
+                className="hidden text-slate-400 hover:text-red-600 group-hover:block"
+                title="Prüfung löschen"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </div>
           ))}
         </div>
       </div>
 
       {/* Main Exam Area */}
-      {activeExam && (
+      {activeExam ? (
         <div className="flex flex-1 flex-col overflow-hidden">
           {/* Top Controls */}
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-[#141720]">
@@ -305,6 +457,13 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                 Gesamt: {totalPoints} Punkte · {activeExam.durationMinutes} Min.
               </span>
               <button
+                onClick={duplicateExamAsVariantB}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                title="Kopie als Gruppe B mit gemischter Aufgabenreihenfolge erstellen"
+              >
+                <Shuffle className="h-3.5 w-3.5" /> Gruppe B
+              </button>
+              <button
                 onClick={handleExportPdf}
                 disabled={exporting}
                 className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
@@ -331,119 +490,246 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
           {viewMode === 'editor' && (
             <div className="flex flex-1 overflow-hidden">
               {/* Tasks & Metadata Editor */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="flex-1 space-y-6 overflow-y-auto p-6">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#141720]">
-                  <h3 className="font-display mb-4 text-sm font-semibold text-slate-900 dark:text-white">
-                    Prüfungsrahmen
-                  </h3>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs text-slate-500">Titel</label>
-                      <input
-                        value={activeExam.title}
-                        onChange={(e) => updateExam((ex) => ({ ...ex, title: e.target.value }))}
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-slate-500">Prüfungsart</label>
-                      <select
-                        value={activeExam.examType}
-                        onChange={(e) => updateExam((ex) => ({ ...ex, examType: e.target.value as ExamType }))}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                      >
-                        {EXAM_TYPES.map((t) => (
-                          <option key={t} value={t}>{t}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-slate-500">Fach</label>
-                      <select
-                        value={activeExam.subject}
-                        onChange={(e) => updateExam((ex) => ({ ...ex, subject: e.target.value }))}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                      >
-                        {SUBJECTS.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-slate-500">Klasse / Kurs</label>
-                      <input
-                        value={activeExam.gradeLevel}
-                        onChange={(e) => updateExam((ex) => ({ ...ex, gradeLevel: e.target.value }))}
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="mb-1 block text-xs text-slate-500">Zeit (Min.)</label>
-                        <input
-                          type="number"
-                          value={activeExam.durationMinutes}
-                          onChange={(e) => updateExam((ex) => ({ ...ex, durationMinutes: Number(e.target.value) || 45 }))}
-                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                        />
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+                      Prüfungsrahmen & Einstellungen
+                    </h3>
+                    <button
+                      onClick={() => setShowExamSettings((v) => !v)}
+                      className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      {showExamSettings ? 'Einklappen' : 'Aufklappen'}
+                    </button>
+                  </div>
+
+                  {showExamSettings && (
+                    <>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="sm:col-span-2">
+                          <label className="mb-1 block text-xs text-slate-500">Titel</label>
+                          <input
+                            value={activeExam.title}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, title: e.target.value }))}
+                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs text-slate-500">Prüfungsart</label>
+                          <select
+                            value={activeExam.examType}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, examType: e.target.value as ExamType }))}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          >
+                            {EXAM_TYPES.map((t) => (
+                              <option key={t} value={t}>{t}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs text-slate-500">Fach</label>
+                          <select
+                            value={activeExam.subject}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, subject: e.target.value }))}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          >
+                            {SUBJECTS.map((s) => (
+                              <option key={s} value={s}>{s}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs text-slate-500">Klasse / Kurs</label>
+                          <input
+                            value={activeExam.gradeLevel}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, gradeLevel: e.target.value }))}
+                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-1 block text-xs text-slate-500">Zeit (Min.)</label>
+                            <input
+                              type="number"
+                              value={activeExam.durationMinutes}
+                              onChange={(e) => updateExam((ex) => ({ ...ex, durationMinutes: Number(e.target.value) || 45 }))}
+                              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs text-slate-500">Niveau</label>
+                            <select
+                              value={activeExam.difficulty}
+                              onChange={(e) => updateExam((ex) => ({ ...ex, difficulty: e.target.value as ExamProject['difficulty'] }))}
+                              className="w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            >
+                              <option value="Leicht">Leicht</option>
+                              <option value="Mittel">Mittel</option>
+                              <option value="Anspruchsvoll">Anspruchsvoll</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-xs text-slate-500">Lehrkraft</label>
+                          <input
+                            value={activeExam.teacherName ?? settings.teacherName}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, teacherName: e.target.value }))}
+                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs text-slate-500">Prüfungsdatum</label>
+                          <input
+                            type="date"
+                            value={activeExam.examDate || ''}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, examDate: e.target.value }))}
+                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-1 block text-xs text-slate-500">Variante</label>
+                            <select
+                              value={activeExam.variantLabel || ''}
+                              onChange={(e) => updateExam((ex) => ({ ...ex, variantLabel: e.target.value as ExamProject['variantLabel'] }))}
+                              className="w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            >
+                              <option value="">Standard</option>
+                              <option value="A">Gruppe A</option>
+                              <option value="B">Gruppe B</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs text-slate-500">Schriftgröße</label>
+                            <select
+                              value={activeExam.fontSizePt || 11}
+                              onChange={(e) => updateExam((ex) => ({ ...ex, fontSizePt: Number(e.target.value) }))}
+                              className="w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            >
+                              <option value={10}>10 pt</option>
+                              <option value={11}>11 pt</option>
+                              <option value={12}>12 pt</option>
+                              <option value={13}>13 pt</option>
+                              <option value={14}>14 pt</option>
+                            </select>
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <label className="mb-1 block text-xs text-slate-500">Niveau</label>
-                        <select
-                          value={activeExam.difficulty}
-                          onChange={(e) => updateExam((ex) => ({ ...ex, difficulty: e.target.value as ExamProject['difficulty'] }))}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                        >
-                          <option value="Leicht">Leicht</option>
-                          <option value="Mittel">Mittel</option>
-                          <option value="Anspruchsvoll">Anspruchsvoll</option>
-                        </select>
+
+                      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-xs text-slate-500">Einleitung / Bearbeitungshinweise</label>
+                          <textarea
+                            rows={2}
+                            value={activeExam.introText}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, introText: e.target.value }))}
+                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs text-slate-500">Zugelassene Hilfsmittel</label>
+                          <textarea
+                            rows={2}
+                            value={activeExam.allowedTools || ''}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, allowedTools: e.target.value }))}
+                            placeholder="z.B. Taschenrechner, Formelsammlung, Wörterbuch"
+                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                  <div className="mt-3">
-                    <label className="mb-1 block text-xs text-slate-500">Einleitung / Bearbeitungshinweise</label>
-                    <textarea
-                      rows={2}
-                      value={activeExam.introText}
-                      onChange={(e) => updateExam((ex) => ({ ...ex, introText: e.target.value }))}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <div className="mt-3 flex gap-5 text-xs">
-                    <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                      <input
-                        type="checkbox"
-                        checked={activeExam.showStudentHeader}
-                        onChange={(e) => updateExam((ex) => ({ ...ex, showStudentHeader: e.target.checked }))}
-                        className="rounded accent-[var(--accent)]"
-                      />
-                      Name, Klasse & Datum Kopfzeile einfügen
-                    </label>
-                    <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                      <input
-                        type="checkbox"
-                        checked={activeExam.showPageNumbers}
-                        onChange={(e) => updateExam((ex) => ({ ...ex, showPageNumbers: e.target.checked }))}
-                        className="rounded accent-[var(--accent)]"
-                      />
-                      Seitenzahlen anzeigen
-                    </label>
-                  </div>
+
+                      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs">
+                        <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={activeExam.showStudentHeader}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, showStudentHeader: e.target.checked }))}
+                            className="rounded accent-[var(--accent)]"
+                          />
+                          Name, Klasse &amp; Datum Kopfzeile
+                        </label>
+                        <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={activeExam.showPointsOnTasks !== false}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, showPointsOnTasks: e.target.checked }))}
+                            className="rounded accent-[var(--accent)]"
+                          />
+                          Punktzahl bei allen Aufgaben anzeigen
+                        </label>
+                        <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(activeExam.showDifficultyOnTasks)}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, showDifficultyOnTasks: e.target.checked }))}
+                            className="rounded accent-[var(--accent)]"
+                          />
+                          Schwierigkeit anzeigen
+                        </label>
+                        <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(activeExam.showAfbOnTasks)}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, showAfbOnTasks: e.target.checked }))}
+                            className="rounded accent-[var(--accent)]"
+                          />
+                          Anforderungsbereich (AFB) anzeigen
+                        </label>
+                        <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={activeExam.showGradeBox !== false}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, showGradeBox: e.target.checked }))}
+                            className="rounded accent-[var(--accent)]"
+                          />
+                          Bewertungsfeld am Ende
+                        </label>
+                        <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={activeExam.showPageNumbers}
+                            onChange={(e) => updateExam((ex) => ({ ...ex, showPageNumbers: e.target.checked }))}
+                            className="rounded accent-[var(--accent)]"
+                          />
+                          Seitenzahlen
+                        </label>
+                      </div>
+                    </>
+                  )}
                 </div>
 
-                {/* Task List */}
+                {/* Task Quick-Add Bar & List */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
                       Aufgaben ({activeExam.tasks.length})
                     </h3>
-                    <button
-                      onClick={addTask}
-                      className="flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
-                    >
-                      <Plus className="h-4 w-4" /> Aufgabe hinzufügen
-                    </button>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          ['offen', 'Offen'],
+                          ['rechnen', 'Rechnen'],
+                          ['multipleChoice', 'MC'],
+                          ['lueckentext', 'Lückentext'],
+                          ['zuordnung', 'Zuordnung'],
+                          ['wahrFalsch', 'Wahr/Falsch'],
+                          ['vokabeln', 'Vokabeln'],
+                          ['zeichnung', 'Zeichnung'],
+                          ['quellentext', 'Quellentext'],
+                        ] as [ExamTask['taskFormat'], string][]
+                      ).map(([fmt, lbl]) => (
+                        <button
+                          key={fmt}
+                          onClick={() => addTask(fmt)}
+                          className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-[#141720] dark:text-slate-200"
+                        >
+                          <Plus className="h-3 w-3" /> {lbl}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {activeExam.tasks.map((task, idx) => (
@@ -452,22 +738,47 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                       onClick={() => setSelectedTaskId(task.id)}
                       className={`cursor-pointer rounded-2xl border p-4 transition-colors ${
                         selectedTask?.id === task.id
-                          ? 'border-[var(--accent)] bg-white dark:bg-[#141720]'
+                          ? 'border-[var(--accent)] bg-white ring-2 ring-[var(--accent)]/15 dark:bg-[#141720]'
                           : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-[#141720]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono-tabular text-xs font-semibold text-[var(--accent)]">
                             Aufgabe {task.number}
                           </span>
                           <span className="text-sm font-semibold text-slate-900 dark:text-white">
                             {task.title}
                           </span>
+                          <span className="text-[11px] text-slate-500">
+                            · {TASK_FORMAT_LABELS[task.taskFormat]}
+                          </span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-slate-500">
-                          <span className="font-mono-tabular">{task.points} P.</span>
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                          {shouldShowTaskPoints(task) && (
+                            <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-200">
+                              {task.points} P.
+                            </span>
+                          )}
                           <span>· {task.difficulty}</span>
+                          {task.afbLevel && <span>· {task.afbLevel}</span>}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const copy: ExamTask = {
+                                ...JSON.parse(JSON.stringify(task)),
+                                id: uid('ext'),
+                                number: activeExam.tasks.length + 1,
+                                title: `${task.title} (Kopie)`,
+                              };
+                              updateExam((ex) => ({ ...ex, tasks: [...ex.tasks, copy] }));
+                              setSelectedTaskId(copy.id);
+                            }}
+                            className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            title="Aufgabe duplizieren"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -491,7 +802,9 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                               e.stopPropagation();
                               updateExam((ex) => ({
                                 ...ex,
-                                tasks: ex.tasks.filter((t) => t.id !== task.id).map((t, i) => ({ ...t, number: i + 1 })),
+                                tasks: ex.tasks
+                                  .filter((t) => t.id !== task.id)
+                                  .map((t, i) => ({ ...t, number: i + 1 })),
                               }));
                             }}
                             className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
@@ -509,7 +822,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
               </div>
 
               {/* Right Task & Grading Scale Inspector */}
-              <div className="w-84 shrink-0 space-y-5 overflow-y-auto border-l border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
+              <div className="w-96 shrink-0 space-y-5 overflow-y-auto border-l border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
                 {selectedTask && (
                   <div className="space-y-3 border-b border-slate-200 pb-5 dark:border-slate-800">
                     <h4 className="font-display text-xs font-semibold text-slate-900 dark:text-white">
@@ -519,54 +832,66 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                       <label className="mb-1 block text-[11px] text-slate-500">Aufgabentitel</label>
                       <input
                         value={selectedTask.title}
-                        onChange={(e) =>
-                          updateExam((ex) => ({
-                            ...ex,
-                            tasks: ex.tasks.map((t) => (t.id === selectedTask.id ? { ...t, title: e.target.value } : t)),
-                          }))
-                        }
+                        onChange={(e) => updateSelectedTask({ title: e.target.value })}
                         className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                       />
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <div>
-                        <label className="mb-1 block text-[11px] text-slate-500">Punkte</label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={selectedTask.points}
-                          onChange={(e) =>
-                            updateExam((ex) => ({
-                              ...ex,
-                              tasks: ex.tasks.map((t) =>
-                                t.id === selectedTask.id ? { ...t, points: Number(e.target.value) || 0 } : t
-                              ),
-                            }))
-                          }
-                          className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                        />
-                      </div>
+
+                    <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="mb-1 block text-[11px] text-slate-500">Format</label>
                         <select
                           value={selectedTask.taskFormat}
                           onChange={(e) =>
-                            updateExam((ex) => ({
-                              ...ex,
-                              tasks: ex.tasks.map((t) =>
-                                t.id === selectedTask.id
-                                  ? { ...t, taskFormat: e.target.value as ExamTask['taskFormat'] }
-                                  : t
-                              ),
-                            }))
+                            updateSelectedTask({ taskFormat: e.target.value as ExamTask['taskFormat'] })
+                          }
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        >
+                          {Object.entries(TASK_FORMAT_LABELS).map(([k, v]) => (
+                            <option key={k} value={k}>{v}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-500">Punkte</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          value={selectedTask.points}
+                          onChange={(e) => updateSelectedTask({ points: Number(e.target.value) || 0 })}
+                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-500">Schwierigkeit</label>
+                        <select
+                          value={selectedTask.difficulty}
+                          onChange={(e) =>
+                            updateSelectedTask({ difficulty: e.target.value as ExamTask['difficulty'] })
                           }
                           className="w-full rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                         >
-                          <option value="offen">Offen</option>
-                          <option value="rechnen">Rechnen</option>
-                          <option value="multipleChoice">MC</option>
-                          <option value="lueckentext">Lücke</option>
-                          <option value="zuordnung">Zuordnung</option>
+                          <option value="Leicht">Leicht</option>
+                          <option value="Mittel">Mittel</option>
+                          <option value="Anspruchsvoll">Anspruchsvoll</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-500">AFB</label>
+                        <select
+                          value={selectedTask.afbLevel || 'AFB II'}
+                          onChange={(e) =>
+                            updateSelectedTask({ afbLevel: e.target.value as ExamTask['afbLevel'] })
+                          }
+                          className="w-full rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        >
+                          <option value="AFB I">AFB I</option>
+                          <option value="AFB II">AFB II</option>
+                          <option value="AFB III">AFB III</option>
                         </select>
                       </div>
                       <div>
@@ -574,83 +899,364 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                         <input
                           type="number"
                           min={0}
-                          max={15}
+                          max={20}
                           value={selectedTask.answerLines}
-                          onChange={(e) =>
-                            updateExam((ex) => ({
-                              ...ex,
-                              tasks: ex.tasks.map((t) =>
-                                t.id === selectedTask.id ? { ...t, answerLines: Number(e.target.value) || 0 } : t
-                              ),
-                            }))
-                          }
+                          onChange={(e) => updateSelectedTask({ answerLines: Number(e.target.value) || 0 })}
                           className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                         />
                       </div>
                     </div>
 
-                    <div>
-                      <label className="mb-1 block text-[11px] text-slate-500">Aufgabenstellung</label>
-                      <textarea
-                        rows={4}
-                        value={selectedTask.prompt}
-                        onChange={(e) =>
-                          updateExam((ex) => ({
-                            ...ex,
-                            tasks: ex.tasks.map((t) => (t.id === selectedTask.id ? { ...t, prompt: e.target.value } : t)),
-                          }))
-                        }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                      />
+                    <div className="flex flex-wrap gap-3 text-[11px]">
+                      <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={selectedTask.showPoints !== false}
+                          onChange={(e) => updateSelectedTask({ showPoints: e.target.checked })}
+                          className="rounded accent-[var(--accent)]"
+                        />
+                        Punkte anzeigen
+                      </label>
+                      <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(selectedTask.pageBreakAfter)}
+                          onChange={(e) => updateSelectedTask({ pageBreakAfter: e.target.checked })}
+                          className="rounded accent-[var(--accent)]"
+                        />
+                        Danach Seitenumbruch
+                      </label>
                     </div>
 
-                    <div>
-                      <label className="mb-1 block text-[11px] text-slate-500">LaTeX-Formel (optional)</label>
-                      <input
-                        value={selectedTask.latex || ''}
-                        onChange={(e) =>
-                          updateExam((ex) => ({
-                            ...ex,
-                            tasks: ex.tasks.map((t) => (t.id === selectedTask.id ? { ...t, latex: e.target.value } : t)),
-                          }))
-                        }
-                        placeholder="z.B. x^2 + px + q = 0"
-                        className="font-mono-tabular w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    {selectedTask.taskFormat === 'lueckentext' ? (
+                      <ClozeTextBuilder
+                        text={selectedTask.prompt}
+                        words={selectedTask.clozeWords || []}
+                        showWordBank={selectedTask.showWordBank !== false}
+                        shuffleWordBank={Boolean(selectedTask.shuffleWordBank)}
+                        showGapNumbers={selectedTask.showGapNumbers !== false}
+                        onChange={(patch) => {
+                          const mapped: Partial<ExamTask> = {};
+                          if (patch.text !== undefined) mapped.prompt = patch.text;
+                          if (patch.words !== undefined) mapped.clozeWords = patch.words;
+                          if (patch.showWordBank !== undefined) mapped.showWordBank = patch.showWordBank;
+                          if (patch.shuffleWordBank !== undefined) mapped.shuffleWordBank = patch.shuffleWordBank;
+                          if (patch.showGapNumbers !== undefined) mapped.showGapNumbers = patch.showGapNumbers;
+                          updateSelectedTask(mapped);
+                        }}
                       />
-                    </div>
+                    ) : (
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-500">
+                          {selectedTask.taskFormat === 'quellentext' ? 'Quellentext & Leitfrage' : 'Aufgabenstellung'}
+                        </label>
+                        <textarea
+                          rows={4}
+                          value={selectedTask.prompt}
+                          onChange={(e) => updateSelectedTask({ prompt: e.target.value })}
+                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        />
+                      </div>
+                    )}
+
+                    {selectedTask.taskFormat === 'quellentext' && (
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-500">Quellenangabe / Autor</label>
+                        <input
+                          value={selectedTask.sourceAuthor || ''}
+                          onChange={(e) => updateSelectedTask({ sourceAuthor: e.target.value })}
+                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        />
+                      </div>
+                    )}
+
+                    {(selectedTask.taskFormat === 'rechnen' || selectedTask.taskFormat === 'offen') && (
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-500">LaTeX-Formel (optional)</label>
+                        <input
+                          value={selectedTask.latex || ''}
+                          onChange={(e) => updateSelectedTask({ latex: e.target.value })}
+                          placeholder="z.B. x^2 + px + q = 0"
+                          className="font-mono-tabular w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        />
+                      </div>
+                    )}
+
+                    {selectedTask.taskFormat === 'rechnen' && (
+                      <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                        <label className="flex items-center gap-1.5 text-[11px]">
+                          <input
+                            type="checkbox"
+                            checked={selectedTask.useGridLines !== false}
+                            onChange={(e) => updateSelectedTask({ useGridLines: e.target.checked })}
+                            className="rounded accent-[var(--accent)]"
+                          />
+                          Rechenkästchen (5 mm)
+                        </label>
+                        <div>
+                          <input
+                            type="number"
+                            min={60}
+                            max={400}
+                            step={20}
+                            value={selectedTask.gridHeightPx || 140}
+                            onChange={(e) => updateSelectedTask({ gridHeightPx: Number(e.target.value) || 140 })}
+                            className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            title="Höhe des Kästchenfelds in px"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedTask.taskFormat === 'zeichnung' && (
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-500">Höhe Zeichenfeld (px)</label>
+                        <input
+                          type="number"
+                          min={80}
+                          max={450}
+                          step={20}
+                          value={selectedTask.drawingHeightPx || 180}
+                          onChange={(e) => updateSelectedTask({ drawingHeightPx: Number(e.target.value) || 180 })}
+                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                        />
+                      </div>
+                    )}
 
                     {selectedTask.taskFormat === 'multipleChoice' && (
-                      <div>
-                        <label className="mb-1 block text-[11px] text-slate-500">MC-Optionen (pro Zeile)</label>
-                        <textarea
-                          rows={3}
-                          value={(selectedTask.mcOptions || []).join('\n')}
-                          onChange={(e) =>
-                            updateExam((ex) => ({
-                              ...ex,
-                              tasks: ex.tasks.map((t) =>
-                                t.id === selectedTask.id ? { ...t, mcOptions: e.target.value.split('\n') } : t
-                              ),
-                            }))
-                          }
-                          className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                        />
+                      <div className="space-y-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          <span>Antwortmöglichkeiten</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSelectedTask({
+                                mcOptions: [...(selectedTask.mcOptions || []), `Option ${(selectedTask.mcOptions?.length || 0) + 1}`],
+                              })
+                            }
+                            className="text-[var(--accent)] hover:underline"
+                          >
+                            + Option
+                          </button>
+                        </div>
+                        {(selectedTask.mcOptions || []).map((opt, oi) => {
+                          const isMulti = Boolean(selectedTask.mcMultiCorrect && selectedTask.mcMultiCorrect.length > 0);
+                          const isChecked = isMulti
+                            ? selectedTask.mcMultiCorrect!.includes(oi)
+                            : selectedTask.mcCorrectIndex === oi;
+                          return (
+                            <div key={oi} className="flex items-center gap-1.5">
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                title="Als richtige Antwort markieren"
+                                onChange={() => {
+                                  const prevMulti = selectedTask.mcMultiCorrect || [selectedTask.mcCorrectIndex ?? 0];
+                                  const nextMulti = prevMulti.includes(oi)
+                                    ? prevMulti.filter((x) => x !== oi)
+                                    : [...prevMulti, oi];
+                                  updateSelectedTask({
+                                    mcCorrectIndex: nextMulti[0] ?? 0,
+                                    mcMultiCorrect: nextMulti,
+                                  });
+                                }}
+                                className="rounded accent-emerald-600"
+                              />
+                              <input
+                                value={opt}
+                                onChange={(e) =>
+                                  updateSelectedTask({
+                                    mcOptions: (selectedTask.mcOptions || []).map((x, idx) =>
+                                      idx === oi ? e.target.value : x
+                                    ),
+                                  })
+                                }
+                                className="flex-1 rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSelectedTask({
+                                    mcOptions: (selectedTask.mcOptions || []).filter((_, idx) => idx !== oi),
+                                  })
+                                }
+                                className="text-slate-400 hover:text-red-500"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {selectedTask.taskFormat === 'zuordnung' && (
+                      <div className="space-y-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          <span>Zuordnungspaare</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSelectedTask({
+                                matchingPairs: [...(selectedTask.matchingPairs || []), { left: 'Begriff', right: 'Zuordnung' }],
+                              })
+                            }
+                            className="text-[var(--accent)] hover:underline"
+                          >
+                            + Paar
+                          </button>
+                        </div>
+                        {(selectedTask.matchingPairs || []).map((pair, pi) => (
+                          <div key={pi} className="flex items-center gap-1">
+                            <input
+                              value={pair.left}
+                              onChange={(e) =>
+                                updateSelectedTask({
+                                  matchingPairs: (selectedTask.matchingPairs || []).map((p, i) =>
+                                    i === pi ? { ...p, left: e.target.value } : p
+                                  ),
+                                })
+                              }
+                              className="w-1/2 rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <input
+                              value={pair.right}
+                              onChange={(e) =>
+                                updateSelectedTask({
+                                  matchingPairs: (selectedTask.matchingPairs || []).map((p, i) =>
+                                    i === pi ? { ...p, right: e.target.value } : p
+                                  ),
+                                })
+                              }
+                              className="w-1/2 rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateSelectedTask({
+                                  matchingPairs: (selectedTask.matchingPairs || []).filter((_, i) => i !== pi),
+                                })
+                              }
+                              className="text-slate-400 hover:text-red-500"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {selectedTask.taskFormat === 'wahrFalsch' && (
+                      <div className="space-y-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          <span>Aussagen (Wahr / Falsch)</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSelectedTask({
+                                trueFalseItems: [...(selectedTask.trueFalseItems || []), { statement: 'Neue Aussage', isTrue: true }],
+                              })
+                            }
+                            className="text-[var(--accent)] hover:underline"
+                          >
+                            + Aussage
+                          </button>
+                        </div>
+                        {(selectedTask.trueFalseItems || []).map((item, ti) => (
+                          <div key={ti} className="flex items-center gap-1.5">
+                            <input
+                              value={item.statement}
+                              onChange={(e) =>
+                                updateSelectedTask({
+                                  trueFalseItems: (selectedTask.trueFalseItems || []).map((x, i) =>
+                                    i === ti ? { ...x, statement: e.target.value } : x
+                                  ),
+                                })
+                              }
+                              className="flex-1 rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateSelectedTask({
+                                  trueFalseItems: (selectedTask.trueFalseItems || []).map((x, i) =>
+                                    i === ti ? { ...x, isTrue: !x.isTrue } : x
+                                  ),
+                                })
+                              }
+                              className={`rounded px-2 py-1 text-[10px] font-semibold ${
+                                item.isTrue ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                              }`}
+                            >
+                              {item.isTrue ? 'Wahr' : 'Falsch'}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {selectedTask.taskFormat === 'vokabeln' && (
+                      <div className="space-y-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          <span>Vokabelpaare</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSelectedTask({
+                                vocabPairs: [...(selectedTask.vocabPairs || []), { term: 'Wort', translation: 'Übersetzung' }],
+                              })
+                            }
+                            className="text-[var(--accent)] hover:underline"
+                          >
+                            + Vokabel
+                          </button>
+                        </div>
+                        {(selectedTask.vocabPairs || []).map((vp, vi) => (
+                          <div key={vi} className="flex items-center gap-1">
+                            <input
+                              value={vp.term}
+                              onChange={(e) =>
+                                updateSelectedTask({
+                                  vocabPairs: (selectedTask.vocabPairs || []).map((x, i) =>
+                                    i === vi ? { ...x, term: e.target.value } : x
+                                  ),
+                                })
+                              }
+                              className="w-1/2 rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <input
+                              value={vp.translation}
+                              onChange={(e) =>
+                                updateSelectedTask({
+                                  vocabPairs: (selectedTask.vocabPairs || []).map((x, i) =>
+                                    i === vi ? { ...x, translation: e.target.value } : x
+                                  ),
+                                })
+                              }
+                              className="w-1/2 rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateSelectedTask({
+                                  vocabPairs: (selectedTask.vocabPairs || []).filter((_, i) => i !== vi),
+                                })
+                              }
+                              className="text-slate-400 hover:text-red-500"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
                       </div>
                     )}
 
                     <div>
                       <label className="mb-1 block text-[11px] text-slate-500">Musterlösung</label>
                       <textarea
-                        rows={3}
+                        rows={2}
                         value={selectedTask.sampleSolution}
-                        onChange={(e) =>
-                          updateExam((ex) => ({
-                            ...ex,
-                            tasks: ex.tasks.map((t) =>
-                              t.id === selectedTask.id ? { ...t, sampleSolution: e.target.value } : t
-                            ),
-                          }))
-                        }
+                        onChange={(e) => updateSelectedTask({ sampleSolution: e.target.value })}
                         className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                       />
                     </div>
@@ -660,14 +1266,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                       <textarea
                         rows={2}
                         value={selectedTask.expectation}
-                        onChange={(e) =>
-                          updateExam((ex) => ({
-                            ...ex,
-                            tasks: ex.tasks.map((t) =>
-                              t.id === selectedTask.id ? { ...t, expectation: e.target.value } : t
-                            ),
-                          }))
-                        }
+                        onChange={(e) => updateSelectedTask({ expectation: e.target.value })}
                         className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                       />
                     </div>
@@ -676,9 +1275,24 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
 
                 {/* Notenschlüssel */}
                 <div>
-                  <h4 className="font-display mb-2 text-xs font-semibold text-slate-900 dark:text-white">
-                    Notenschlüssel ({totalPoints} P.)
-                  </h4>
+                  <div className="mb-2 flex items-center justify-between">
+                    <h4 className="font-display text-xs font-semibold text-slate-900 dark:text-white">
+                      Notenschlüssel ({totalPoints} P.)
+                    </h4>
+                    <select
+                      onChange={(e) => {
+                        const preset = SCALE_PRESETS[e.target.value];
+                        if (preset) updateExam((ex) => ({ ...ex, gradingScale: preset }));
+                      }}
+                      defaultValue=""
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <option value="" disabled>Vorlage…</option>
+                      <option value="sek1">Sek I (Standard 87%)</option>
+                      <option value="sek1Strict">Sek I (Streng 92%)</option>
+                      <option value="oberstufe">Oberstufe (0–15 Pkt.)</option>
+                    </select>
+                  </div>
                   <div className="space-y-1.5">
                     {activeExam.gradingScale.map((g, i) => {
                       const minPts = ((g.minPercent / 100) * totalPoints).toFixed(1).replace('.', ',');
@@ -718,14 +1332,21 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
             <div className="flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]">
               <div
                 ref={previewRef}
-                style={{ width: '794px', minHeight: '1123px' }}
+                style={{ width: '794px', minHeight: '1123px', fontSize: `${activeExam.fontSizePt || 11}pt` }}
                 className="print-only-page mx-auto flex flex-col bg-white p-12 text-slate-900 shadow-lg"
               >
                 <div className="border-b-2 border-slate-900 pb-4">
                   <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>{settings.schoolName} · {activeExam.subject}</span>
                     <span>
-                      {activeExam.examType} · {activeExam.gradeLevel} · {activeExam.durationMinutes} Min.
+                      {settings.schoolName} · {activeExam.subject}
+                      {(activeExam.teacherName || settings.teacherName) && ` · ${activeExam.teacherName || settings.teacherName}`}
+                    </span>
+                    <span>
+                      {activeExam.examType}
+                      {activeExam.variantLabel ? ` (Gruppe ${activeExam.variantLabel})` : ''}
+                      {' · '}{activeExam.gradeLevel}
+                      {' · '}{activeExam.durationMinutes} Min.
+                      {activeExam.examDate ? ` · ${new Date(activeExam.examDate).toLocaleDateString('de-DE')}` : ''}
                       {viewMode === 'teacher' && ' · LEHRERVERSION'}
                       {viewMode === 'solutions' && ' · LÖSUNGSBLATT'}
                     </span>
@@ -738,72 +1359,203 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                       <div>Datum: ____________</div>
                     </div>
                   )}
-                  {viewMode !== 'solutions' && activeExam.introText && (
-                    <p className="mt-3 text-xs leading-relaxed text-slate-700">{activeExam.introText}</p>
+                  {viewMode !== 'solutions' && (activeExam.introText || activeExam.allowedTools) && (
+                    <div className="mt-3 space-y-1 text-xs leading-relaxed text-slate-700">
+                      {activeExam.introText && <p>{activeExam.introText}</p>}
+                      {activeExam.allowedTools && (
+                        <p className="text-[11px] text-slate-500">
+                          <strong>Hilfsmittel:</strong> {activeExam.allowedTools}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
 
                 <div className="mt-6 flex-1 space-y-6">
-                  {activeExam.tasks.map((task) => (
-                    <div key={task.id} className="space-y-2">
-                      <div className="flex items-baseline justify-between border-b border-slate-200 pb-1">
-                        <h2 className="font-display text-sm font-bold text-slate-900">
-                          Aufgabe {task.number}: {task.title}
-                        </h2>
-                        <span className="font-mono-tabular text-xs font-semibold text-slate-600">
-                          ({task.points} {task.points === 1 ? 'Punkt' : 'Punkte'})
-                        </span>
-                      </div>
-
-                      {viewMode !== 'solutions' && (
-                        <>
-                          <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-800">{task.prompt}</p>
-                          {task.latex && (
-                            <div className="py-1 text-base">
-                              <MathFormula latex={task.latex} displayMode />
-                            </div>
-                          )}
-                          {task.taskFormat === 'multipleChoice' && task.mcOptions && (
-                            <div className="space-y-1.5 pl-2 pt-1 text-xs">
-                              {task.mcOptions.map((opt, idx) => (
-                                <div key={idx} className="flex items-center gap-2">
-                                  <span
-                                    className={`inline-flex h-4 w-4 items-center justify-center rounded-xs border border-slate-600 text-[10px] ${
-                                      viewMode === 'teacher' && task.mcCorrectIndex === idx
-                                        ? 'bg-emerald-600 font-bold text-white'
-                                        : ''
-                                    }`}
-                                  >
-                                    {viewMode === 'teacher' && task.mcCorrectIndex === idx ? '✓' : ''}
-                                  </span>
-                                  <span>{opt}</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          {viewMode === 'student' && task.answerLines > 0 && task.taskFormat !== 'multipleChoice' && (
-                            <div className="space-y-5 pt-2">
-                              {Array.from({ length: task.answerLines }).map((_, i) => (
-                                <div key={i} className="border-b border-slate-300" />
-                              ))}
-                            </div>
-                          )}
-                        </>
-                      )}
-
-                      {(viewMode === 'teacher' || viewMode === 'solutions') && (
-                        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-slate-800">
-                          <div className="font-semibold text-emerald-900">Musterlösung:</div>
-                          <div className="mt-1 whitespace-pre-wrap">{task.sampleSolution}</div>
-                          {task.expectation && (
-                            <div className="mt-2 border-t border-emerald-200 pt-1.5 text-[11px] text-slate-700">
-                              <strong>Erwartungshorizont:</strong> {task.expectation}
-                            </div>
-                          )}
+                  {activeExam.tasks.map((task) => {
+                    const showSolutions = viewMode === 'teacher' || viewMode === 'solutions';
+                    const isMcMulti = Boolean(task.mcMultiCorrect && task.mcMultiCorrect.length > 0);
+                    return (
+                      <div
+                        key={task.id}
+                        style={task.pageBreakAfter ? { pageBreakAfter: 'always' } : undefined}
+                        className="space-y-2"
+                      >
+                        <div className="flex items-baseline justify-between border-b border-slate-200 pb-1">
+                          <h2 className="font-display text-sm font-bold text-slate-900">
+                            Aufgabe {task.number}: {task.title}
+                          </h2>
+                          <div className="flex items-center gap-2 text-xs text-slate-600">
+                            {activeExam.showDifficultyOnTasks && <span>{task.difficulty}</span>}
+                            {activeExam.showAfbOnTasks && task.afbLevel && <span>· {task.afbLevel}</span>}
+                            {shouldShowTaskPoints(task) && (
+                              <span className="font-mono-tabular font-semibold text-slate-800">
+                                ({task.points} {task.points === 1 ? 'Punkt' : 'Punkte'})
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      )}
-                    </div>
-                  ))}
+
+                        {viewMode !== 'solutions' && (
+                          <>
+                            {task.taskFormat === 'lueckentext' ? (
+                              <ClozeRenderer
+                                text={task.prompt}
+                                words={task.clozeWords}
+                                showWordBank={task.showWordBank !== false}
+                                shuffleWordBank={Boolean(task.shuffleWordBank)}
+                                showGapNumbers={task.showGapNumbers !== false}
+                                showAnswers={showSolutions}
+                              />
+                            ) : task.taskFormat === 'quellentext' ? (
+                              <div className="rounded-lg border-l-2 border-slate-400 bg-slate-50 px-4 py-2.5 text-xs italic leading-relaxed text-slate-800">
+                                <p className="whitespace-pre-wrap">{task.prompt}</p>
+                                {task.sourceAuthor && (
+                                  <div className="mt-1.5 text-right text-[11px] not-italic text-slate-500">
+                                    — {task.sourceAuthor}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-800">{task.prompt}</p>
+                            )}
+
+                            {task.latex && (
+                              <div className="py-1 text-base">
+                                <MathFormula latex={task.latex} displayMode />
+                              </div>
+                            )}
+
+                            {task.taskFormat === 'multipleChoice' && task.mcOptions && (
+                              <div className="space-y-1.5 pl-2 pt-1 text-xs">
+                                {task.mcOptions.map((opt, idx) => {
+                                  const correct = isMcMulti
+                                    ? task.mcMultiCorrect!.includes(idx)
+                                    : task.mcCorrectIndex === idx;
+                                  return (
+                                    <div key={idx} className="flex items-center gap-2">
+                                      <span
+                                        className={`inline-flex h-4 w-4 items-center justify-center rounded-xs border border-slate-600 text-[10px] ${
+                                          showSolutions && correct ? 'bg-emerald-600 font-bold text-white' : ''
+                                        }`}
+                                      >
+                                        {showSolutions && correct ? '✓' : ''}
+                                      </span>
+                                      <span>{opt}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {task.taskFormat === 'zuordnung' && task.matchingPairs && (
+                              <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
+                                {task.matchingPairs.map((pair, idx) => (
+                                  <React.Fragment key={idx}>
+                                    <div className="rounded border border-slate-300 px-2.5 py-1.5">
+                                      {idx + 1}. {pair.left}
+                                    </div>
+                                    <div className="rounded border border-dashed border-slate-300 px-2.5 py-1.5">
+                                      {showSolutions ? `→ ${pair.right}` : `${String.fromCharCode(65 + idx)}) ${pair.right}`}
+                                    </div>
+                                  </React.Fragment>
+                                ))}
+                              </div>
+                            )}
+
+                            {task.taskFormat === 'wahrFalsch' && task.trueFalseItems && (
+                              <table className="w-full border-collapse text-xs">
+                                <tbody>
+                                  {task.trueFalseItems.map((it, idx) => (
+                                    <tr key={idx} className="border-b border-slate-200">
+                                      <td className="py-1.5 pr-3">{it.statement}</td>
+                                      <td className="w-20 py-1.5 text-center">
+                                        {showSolutions && it.isTrue ? '[✓] Wahr' : '[ ] Wahr'}
+                                      </td>
+                                      <td className="w-20 py-1.5 text-center">
+                                        {showSolutions && !it.isTrue ? '[✓] Falsch' : '[ ] Falsch'}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
+
+                            {task.taskFormat === 'vokabeln' && task.vocabPairs && (
+                              <table className="w-full border-collapse text-xs">
+                                <tbody>
+                                  {task.vocabPairs.map((vp, idx) => (
+                                    <tr key={idx} className="border-b border-slate-200">
+                                      <td className="w-1/2 py-2 pr-4 font-medium">{vp.term}</td>
+                                      <td className="w-1/2 py-2 pl-4 text-slate-700">
+                                        {showSolutions ? (
+                                          <span className="font-semibold text-emerald-800">{vp.translation}</span>
+                                        ) : (
+                                          <div className="h-4 border-b border-slate-400" />
+                                        )}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
+
+                            {task.taskFormat === 'rechnen' && task.useGridLines && viewMode === 'student' && (
+                              <div
+                                style={{
+                                  height: `${task.gridHeightPx || 140}px`,
+                                  backgroundImage:
+                                    'linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px)',
+                                  backgroundSize: '19px 19px',
+                                }}
+                                className="mt-2 rounded border border-slate-300"
+                              />
+                            )}
+
+                            {task.taskFormat === 'zeichnung' && viewMode === 'student' && (
+                              <div
+                                style={{ height: `${task.drawingHeightPx || 180}px` }}
+                                className="mt-2 rounded-lg border border-dashed border-slate-400"
+                              />
+                            )}
+
+                            {viewMode === 'student' &&
+                              task.answerLines > 0 &&
+                              !['multipleChoice', 'lueckentext', 'vokabeln', 'wahrFalsch', 'zeichnung'].includes(task.taskFormat) && (
+                                <div className="space-y-5 pt-2">
+                                  {Array.from({ length: task.answerLines }).map((_, i) => (
+                                    <div key={i} className="border-b border-slate-300" />
+                                  ))}
+                                </div>
+                              )}
+                          </>
+                        )}
+
+                        {showSolutions && (
+                          <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-slate-800">
+                            {viewMode === 'solutions' && task.taskFormat === 'lueckentext' && (
+                              <div className="mb-2">
+                                <ClozeRenderer
+                                  text={task.prompt}
+                                  words={task.clozeWords}
+                                  showWordBank={false}
+                                  showGapNumbers={task.showGapNumbers !== false}
+                                  showAnswers
+                                />
+                              </div>
+                            )}
+                            <div className="font-semibold text-emerald-900">Musterlösung:</div>
+                            <div className="mt-1 whitespace-pre-wrap">{task.sampleSolution}</div>
+                            {task.expectation && (
+                              <div className="mt-2 border-t border-emerald-200 pt-1.5 text-[11px] text-slate-700">
+                                <strong>Erwartungshorizont:</strong> {task.expectation}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {viewMode === 'teacher' && (
@@ -823,7 +1575,11 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                 )}
 
                 <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-3 text-[11px] text-slate-500">
-                  <span>Gesamtpunktzahl: ____ / {totalPoints} Punkte · Note: ________</span>
+                  {activeExam.showGradeBox !== false ? (
+                    <span>Gesamtpunktzahl: ____ / {totalPoints} Punkte · Note: ________</span>
+                  ) : (
+                    <span>{settings.schoolName}</span>
+                  )}
                   {activeExam.showPageNumbers && <span className="font-mono-tabular">Seite 1 von 1</span>}
                 </div>
               </div>
@@ -833,15 +1589,23 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
           {viewMode === 'overview' && (
             <div className="flex-1 overflow-y-auto p-6">
               <div className="mx-auto max-w-4xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#141720]">
-                <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
-                  Prüfungsübersicht: {activeExam.title}
-                </h2>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
+                      Prüfungsübersicht: {activeExam.title}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      {activeExam.examType} · {activeExam.subject} · {activeExam.gradeLevel} · {totalPoints} Punkte gesamt
+                    </p>
+                  </div>
+                </div>
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
                       <th className="py-2">Nr.</th>
                       <th className="py-2">Aufgabe</th>
                       <th className="py-2">Format</th>
+                      <th className="py-2">AFB</th>
                       <th className="py-2">Schwierigkeit</th>
                       <th className="py-2 text-right">Punkte</th>
                       <th className="py-2 text-right">Anteil</th>
@@ -852,7 +1616,8 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                       <tr key={t.id}>
                         <td className="font-mono-tabular py-2.5">{t.number}</td>
                         <td className="py-2.5 font-medium text-slate-900 dark:text-white">{t.title}</td>
-                        <td className="py-2.5 text-slate-600 dark:text-slate-300">{t.taskFormat}</td>
+                        <td className="py-2.5 text-slate-600 dark:text-slate-300">{TASK_FORMAT_LABELS[t.taskFormat]}</td>
+                        <td className="py-2.5 text-slate-600 dark:text-slate-300">{t.afbLevel || 'AFB II'}</td>
                         <td className="py-2.5 text-slate-600 dark:text-slate-300">{t.difficulty}</td>
                         <td className="font-mono-tabular py-2.5 text-right">{t.points}</td>
                         <td className="font-mono-tabular py-2.5 text-right">
@@ -865,6 +1630,29 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
               </div>
             </div>
           )}
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center p-8">
+          <div className="max-w-lg rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
+            <ClipboardCheck className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
+            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+              Noch keine Prüfung oder Klassenarbeit erstellt
+            </h3>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Erstellen Sie Klassenarbeiten, Kurztests, Vokabeltests oder Lernzielkontrollen mit automatischem Notenschlüssel, Lückentext-Builder und separatem Lösungsblatt.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {EXAM_TYPES.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => createExam(t)}
+                  className="rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+                >
+                  + {t}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

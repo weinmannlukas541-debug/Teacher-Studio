@@ -540,7 +540,8 @@ export default function App() {
               onChangeSettings={(settings) => setWorkspace((prev) => (prev ? { ...prev, settings } : prev))}
               onReplaceWorkspace={(ws) => {
                 setWorkspace(ws);
-                createInitialWorkspace();
+                setSelectedIds({});
+                saveWorkspace(ws);
               }}
             />
           )}
