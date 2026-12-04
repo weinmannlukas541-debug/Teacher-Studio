@@ -244,7 +244,7 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
   })();
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="print-shell flex h-full overflow-hidden">
       {/* Left Spreadsheet Project List */}
       <div className="no-print flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
@@ -299,7 +299,7 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
       </div>
 
       {activeProj && activeSheet ? (
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="print-shell flex flex-1 flex-col overflow-hidden">
           {/* Toolbar */}
           <div className="no-print flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#141720]">
             <input
@@ -396,7 +396,11 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
               </button>
               <button
                 onClick={() => {
-                  if (printTableRef.current) exportElementsToPdf([printTableRef.current], activeProj.title, 'landscape');
+                  if (printTableRef.current) {
+                    exportElementsToPdf([printTableRef.current], activeProj.title, 'landscape', 'a4', {
+                      marginMm: 10,
+                    });
+                  }
                 }}
                 className="flex items-center gap-1 rounded-lg bg-[var(--accent)] px-3 py-1 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
               >
@@ -436,10 +440,10 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
           </div>
 
           {/* Grid + Optional Live Chart Panel */}
-          <div className="flex flex-1 overflow-hidden">
-            <div ref={printTableRef} className="flex-1 overflow-auto bg-white dark:bg-[#141720]">
+          <div className="print-shell flex flex-1 overflow-hidden">
+            <div ref={printTableRef} className="print-scroll-area print-flow-page flex-1 overflow-auto bg-white dark:bg-[#141720]">
               <table className="border-collapse text-xs">
-                <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-900">
+                <thead className="sticky top-0 z-10 bg-slate-100 print:static dark:bg-slate-900">
                   <tr>
                     <th className="w-11 border border-slate-300 bg-slate-100 px-2 py-1.5 text-center font-mono-tabular text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-900">
                       #
@@ -516,7 +520,7 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
                                 fontStyle: cell?.style?.italic ? 'italic' : 'normal',
                                 textDecoration: cell?.style?.underline ? 'underline' : 'none',
                               }}
-                              className={`border border-slate-200 px-2 py-1 font-mono-tabular dark:border-slate-800 ${
+                              className={`print-clean border border-slate-200 px-2 py-1 font-mono-tabular dark:border-slate-800 ${
                                 isSel ? 'ring-2 ring-inset ring-[var(--accent)]' : ''
                               }`}
                             >

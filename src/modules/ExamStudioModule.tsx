@@ -365,7 +365,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
     activeExam?.showPointsOnTasks !== false && task.showPoints !== false;
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="print-shell flex h-full overflow-hidden">
       {/* Left Exam List */}
       <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
@@ -423,7 +423,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
 
       {/* Main Exam Area */}
       {activeExam ? (
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="print-shell flex flex-1 flex-col overflow-hidden">
           {/* Top Controls */}
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-[#141720]">
             <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
@@ -478,7 +478,14 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                 DOCX
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => {
+                  if (viewMode === 'editor' || viewMode === 'overview') {
+                    setViewMode('student');
+                    setTimeout(() => window.print(), 150);
+                  } else {
+                    window.print();
+                  }
+                }}
                 className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                 title="Drucken"
               >
@@ -488,7 +495,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
           </div>
 
           {viewMode === 'editor' && (
-            <div className="flex flex-1 overflow-hidden">
+            <div className="no-print flex flex-1 overflow-hidden">
               {/* Tasks & Metadata Editor */}
               <div className="flex-1 space-y-6 overflow-y-auto p-6">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#141720]">
@@ -822,7 +829,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
               </div>
 
               {/* Right Task & Grading Scale Inspector */}
-              <div className="w-96 shrink-0 space-y-5 overflow-y-auto border-l border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
+              <div className="no-print w-96 shrink-0 space-y-5 overflow-y-auto border-l border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
                 {selectedTask && (
                   <div className="space-y-3 border-b border-slate-200 pb-5 dark:border-slate-800">
                     <h4 className="font-display text-xs font-semibold text-slate-900 dark:text-white">
@@ -1329,11 +1336,11 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
           )}
 
           {(viewMode === 'student' || viewMode === 'teacher' || viewMode === 'solutions') && (
-            <div className="flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]">
+            <div className="print-scroll-area flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]">
               <div
                 ref={previewRef}
                 style={{ width: '794px', minHeight: '1123px', fontSize: `${activeExam.fontSizePt || 11}pt` }}
-                className="print-only-page mx-auto flex flex-col bg-white p-12 text-slate-900 shadow-lg"
+                className="print-only-page print-clean mx-auto flex flex-col bg-white p-12 text-slate-900 shadow-lg"
               >
                 <div className="border-b-2 border-slate-900 pb-4">
                   <div className="flex items-center justify-between text-xs text-slate-500">
@@ -1587,8 +1594,8 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
           )}
 
           {viewMode === 'overview' && (
-            <div className="flex-1 overflow-y-auto p-6">
-              <div className="mx-auto max-w-4xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#141720]">
+            <div className="print-scroll-area flex-1 overflow-y-auto p-6">
+              <div className="print-flow-page mx-auto max-w-4xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#141720]">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">

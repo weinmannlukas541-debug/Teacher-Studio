@@ -17,39 +17,141 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function loadImage(dataUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+    img.src = dataUrl;
+  });
+}
+
+function nextPaintFrames(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
+async function captureCleanPng(element: HTMLElement): Promise<string> {
+  const width = element.offsetWidth || element.scrollWidth;
+  const height = Math.max(element.offsetHeight, element.scrollHeight);
+
+  return toPng(element, {
+    pixelRatio: 2,
+    backgroundColor: '#ffffff',
+    cacheBust: true,
+    width,
+    height,
+    filter: (node) => {
+      if (node instanceof HTMLElement && node.classList.contains('no-print')) {
+        return false;
+      }
+      return true;
+    },
+    style: {
+      transform: 'none',
+      transformOrigin: 'top left',
+      margin: '0',
+      boxShadow: 'none',
+      outline: 'none',
+    },
+  });
+}
+
+export interface PdfExportOptions {
+  marginMm?: number;
+}
+
 export async function exportElementsToPdf(
   elements: HTMLElement[],
   filename: string,
   orientation: 'portrait' | 'landscape' = 'portrait',
-  format: 'a4' | 'a3' | 'a5' = 'a4'
+  format: 'a4' | 'a3' | 'a5' = 'a4',
+  options?: PdfExportOptions
 ) {
   if (elements.length === 0) return;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement) active.blur();
+
   const pdf = new jsPDF({ orientation, unit: 'mm', format });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = options?.marginMm ?? 0;
+  const availW = pageWidth - margin * 2;
+  const availH = pageHeight - margin * 2;
 
-  for (let i = 0; i < elements.length; i++) {
-    if (i > 0) pdf.addPage();
-    const dataUrl = await toPng(elements[i], {
-      pixelRatio: 2,
-      backgroundColor: '#ffffff',
-      cacheBust: true,
-    });
-    pdf.addImage(dataUrl, 'PNG', 0, 0, pageWidth, pageHeight);
+  document.documentElement.classList.add('exporting-pdf');
+  try {
+    await nextPaintFrames();
+
+    let firstPageWritten = false;
+    for (let i = 0; i < elements.length; i++) {
+      const dataUrl = await captureCleanPng(elements[i]);
+      const img = await loadImage(dataUrl);
+      const scaledHeightMm = (img.height * availW) / Math.max(1, img.width);
+
+      if (scaledHeightMm <= availH * 1.02) {
+        if (firstPageWritten) pdf.addPage();
+        firstPageWritten = true;
+
+        const fitScale = Math.min(availW / img.width, availH / img.height);
+        const drawW = img.width * fitScale;
+        const drawH = img.height * fitScale;
+        const offsetX = margin + (availW - drawW) / 2;
+        const offsetY =
+          orientation === 'landscape' && drawH < availH * 0.96
+            ? margin + (availH - drawH) / 2
+            : margin;
+
+        pdf.addImage(dataUrl, 'PNG', offsetX, offsetY, drawW, drawH);
+      } else {
+        const pxPerMm = img.width / availW;
+        const sliceHeightPx = Math.max(120, Math.floor(availH * pxPerMm));
+        let offsetY = 0;
+
+        while (offsetY < img.height) {
+          if (firstPageWritten) pdf.addPage();
+          firstPageWritten = true;
+
+          const chunkH = Math.min(sliceHeightPx, img.height - offsetY);
+          const sliceCanvas = document.createElement('canvas');
+          sliceCanvas.width = img.width;
+          sliceCanvas.height = chunkH;
+          const ctx = sliceCanvas.getContext('2d');
+          if (ctx) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+            ctx.drawImage(img, 0, offsetY, img.width, chunkH, 0, 0, img.width, chunkH);
+          }
+
+          const sliceDataUrl = sliceCanvas.toDataURL('image/png');
+          const chunkDrawH = chunkH / pxPerMm;
+          pdf.addImage(sliceDataUrl, 'PNG', margin, margin, availW, chunkDrawH);
+          offsetY += chunkH;
+        }
+      }
+    }
+
+    pdf.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
+  } finally {
+    document.documentElement.classList.remove('exporting-pdf');
   }
-
-  pdf.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
 }
 
 export async function exportElementToPng(element: HTMLElement, filename: string) {
-  const dataUrl = await toPng(element, {
-    pixelRatio: 2,
-    backgroundColor: '#ffffff',
-    cacheBust: true,
-  });
-  const res = await fetch(dataUrl);
-  const blob = await res.blob();
-  downloadBlob(blob, filename.endsWith('.png') ? filename : `${filename}.png`);
+  const active = document.activeElement;
+  if (active instanceof HTMLElement) active.blur();
+
+  document.documentElement.classList.add('exporting-pdf');
+  try {
+    await nextPaintFrames();
+    const dataUrl = await captureCleanPng(element);
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    downloadBlob(blob, filename.endsWith('.png') ? filename : `${filename}.png`);
+  } finally {
+    document.documentElement.classList.remove('exporting-pdf');
+  }
 }
 
 export interface DocxSectionBlock {

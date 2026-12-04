@@ -105,7 +105,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
   const [zoom, setZoom] = useState(1);
   const [exporting, setExporting] = useState(false);
 
-  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const imageUploadRef = useRef<HTMLInputElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
@@ -406,7 +406,6 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
     window.addEventListener('mouseup', onUp);
   };
 
-  const pageElements = activeWs ? activeWs.elements.filter((e) => e.page === activePage) : [];
   const totalWorksheetPoints = activeWs
     ? activeWs.elements.reduce((sum, el) => {
         const activePts = activeWs.showPointsGlobal !== false && el.showPoints !== false;
@@ -450,7 +449,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
   };
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="print-shell flex h-full overflow-hidden">
       {/* Left Palette & Worksheet List */}
       <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
@@ -574,7 +573,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="print-shell flex flex-1 flex-col overflow-hidden">
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#141720]">
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -614,7 +613,10 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                 {Array.from({ length: activeWs.pageCount }).map((_, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setActivePage(idx + 1)}
+                    onClick={() => {
+                      setActivePage(idx + 1);
+                      pageRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
                     className={`rounded-md px-2.5 py-1 text-xs font-medium ${
                       activePage === idx + 1 ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-600 dark:text-slate-300'
                     }`}
@@ -646,10 +648,14 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
 
               <button
                 onClick={async () => {
-                  if (!canvasRef.current) return;
+                  const validPages = pageRefs.current
+                    .slice(0, activeWs.pageCount)
+                    .filter((el): el is HTMLDivElement => Boolean(el));
+                  if (validPages.length === 0) return;
+                  setSelectedElId(null);
                   setExporting(true);
                   try {
-                    await exportElementsToPdf([canvasRef.current], activeWs.title, 'portrait', 'a4');
+                    await exportElementsToPdf(validPages, activeWs.title, 'portrait', 'a4');
                   } finally {
                     setExporting(false);
                   }
@@ -677,74 +683,104 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
               </button>
               <button
                 onClick={() => {
-                  if (canvasRef.current) exportElementToPng(canvasRef.current, activeWs.title);
+                  const targetPage = pageRefs.current[activePage - 1] || pageRefs.current[0];
+                  if (targetPage) {
+                    setSelectedElId(null);
+                    exportElementToPng(targetPage, activeWs.title);
+                  }
                 }}
                 className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
               >
                 PNG
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => {
+                  setSelectedElId(null);
+                  requestAnimationFrame(() => window.print());
+                }}
                 className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                title="Drucken"
               >
                 <Printer className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          <div className="flex flex-1 overflow-hidden">
-            {/* A4 Visual Designer Canvas */}
+          <div className="print-shell flex flex-1 overflow-hidden">
+            {/* A4 Visual Designer Canvas (all pages stacked cleanly) */}
             <div
               onClick={(e) => {
                 if (e.target === e.currentTarget) setSelectedElId(null);
               }}
-              className="flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
+              className="print-scroll-area flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
             >
-              <div
-                ref={canvasRef}
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) setSelectedElId(null);
-                }}
-                style={{
-                  width: '794px',
-                  height: '1123px',
-                  transform: `scale(${zoom})`,
-                  transformOrigin: 'top center',
-                  backgroundColor: activeWs.pageBgColor || '#ffffff',
-                }}
-                className="print-only-page relative mx-auto text-slate-900 shadow-lg"
-              >
-                {activeWs.showHeaderFooter !== false && activeWs.headerText && (
-                  <div className="pointer-events-none absolute left-10 right-10 top-3 border-b border-slate-200 pb-1 text-[11px] text-slate-400">
-                    {activeWs.headerText}
-                  </div>
-                )}
-
-                {pageElements.length === 0 && (
-                  <div className="pointer-events-none flex h-full flex-col items-center justify-center text-center text-slate-400">
-                    <p className="text-sm font-medium">Leere Arbeitsblatt-Seite {activePage}</p>
-                    <p className="mt-1 text-xs">Wählen Sie links einen Baustein aus, um Elemente hinzuzufügen.</p>
-                  </div>
-                )}
-
-                {pageElements.map((el) => {
-                  const isSel = selectedElId === el.id;
-                  const borderStyleCss =
-                    el.borderStyle && el.borderStyle !== 'none'
-                      ? `${el.borderWidth ?? 1}px ${el.borderStyle} ${el.borderColor || '#cbd5e1'}`
-                      : el.borderWidth && el.borderWidth > 0
-                      ? `${el.borderWidth}px solid ${el.borderColor || '#cbd5e1'}`
-                      : undefined;
-
+              <div className="print-page-stack mx-auto flex flex-col items-center gap-8">
+                {Array.from({ length: activeWs.pageCount }).map((_, pageIdx) => {
+                  const pageNum = pageIdx + 1;
+                  const elsOnPage = activeWs.elements.filter((e) => e.page === pageNum);
                   return (
                     <div
-                      key={el.id}
-                      onMouseDown={(e) => startDrag(el, 'move', e)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedElId(el.id);
-                        if (inspectorTab === 'sheet') setInspectorTab('content');
+                      key={pageNum}
+                      className="print-scale-box shrink-0"
+                      style={{
+                        width: `${Math.round(794 * zoom)}px`,
+                        height: `${Math.round(1123 * zoom)}px`,
                       }}
+                    >
+                      <div
+                        ref={(el) => {
+                          pageRefs.current[pageIdx] = el;
+                        }}
+                        onClick={(e) => {
+                          setActivePage(pageNum);
+                          if (e.target === e.currentTarget) setSelectedElId(null);
+                        }}
+                        style={{
+                          width: '794px',
+                          height: '1123px',
+                          transform: zoom === 1 ? undefined : `scale(${zoom})`,
+                          transformOrigin: 'top left',
+                          backgroundColor: activeWs.pageBgColor || '#ffffff',
+                        }}
+                        className={`print-only-page print-clean relative text-slate-900 shadow-lg ${
+                          activeWs.pageCount > 1 && activePage === pageNum ? 'ring-2 ring-[var(--accent)]/40' : ''
+                        }`}
+                      >
+                        {activeWs.showHeaderFooter !== false && activeWs.headerText && (
+                          <div className="pointer-events-none absolute left-10 right-10 top-3 border-b border-slate-200 pb-1 text-[11px] text-slate-400">
+                            {activeWs.headerText}
+                          </div>
+                        )}
+
+                        {elsOnPage.length === 0 && (
+                          <div className="no-print pointer-events-none flex h-full flex-col items-center justify-center text-center text-slate-400">
+                            <p className="text-sm font-medium">Leere Arbeitsblatt-Seite {pageNum}</p>
+                            <p className="mt-1 text-xs">Wählen Sie links einen Baustein aus, um Elemente hinzuzufügen.</p>
+                          </div>
+                        )}
+
+                        {elsOnPage.map((el) => {
+                          const isSel = selectedElId === el.id;
+                          const borderStyleCss =
+                            el.borderStyle && el.borderStyle !== 'none'
+                              ? `${el.borderWidth ?? 1}px ${el.borderStyle} ${el.borderColor || '#cbd5e1'}`
+                              : el.borderWidth && el.borderWidth > 0
+                              ? `${el.borderWidth}px solid ${el.borderColor || '#cbd5e1'}`
+                              : undefined;
+
+                          return (
+                            <div
+                              key={el.id}
+                              onMouseDown={(e) => {
+                                setActivePage(pageNum);
+                                startDrag(el, 'move', e);
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActivePage(pageNum);
+                                setSelectedElId(el.id);
+                                if (inspectorTab === 'sheet') setInspectorTab('content');
+                              }}
                       onDoubleClick={(e) => {
                         e.stopPropagation();
                         setSelectedElId(el.id);
@@ -766,7 +802,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                         fontWeight: el.fontWeight || 'normal',
                         textAlign: el.textAlign || 'left',
                       }}
-                      className={`group absolute cursor-move select-none overflow-hidden transition-shadow ${
+                      className={`print-clean group absolute cursor-move select-none overflow-hidden transition-shadow ${
                         isSel ? 'ring-2 ring-[var(--accent)] shadow-md' : 'hover:ring-1 hover:ring-slate-300'
                       }`}
                     >
@@ -1039,9 +1075,13 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                 <div className="pointer-events-none absolute bottom-3 left-10 right-10 flex items-center justify-between text-[11px] font-mono-tabular text-slate-400">
                   <span>{activeWs.showHeaderFooter !== false ? activeWs.footerText || '' : ''}</span>
                   <span>
-                    {activeWs.subject} · {activeWs.gradeLevel} · Seite {activePage} / {activeWs.pageCount}
+                    {activeWs.subject} · {activeWs.gradeLevel} · Seite {pageNum} / {activeWs.pageCount}
                   </span>
                 </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

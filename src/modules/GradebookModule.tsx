@@ -103,8 +103,8 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+    <div className="print-scroll-area mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
+      <div className="no-print flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
         <div>
           <h1 className="font-display text-2xl font-semibold text-slate-900 dark:text-white">
             Notenbuch & Bewertung
@@ -146,7 +146,12 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
             CSV Export
           </button>
           <button
-            onClick={() => printRef.current && exportElementsToPdf([printRef.current], `Notenliste_${activeClass?.name || ''}`)}
+            onClick={() =>
+              printRef.current &&
+              exportElementsToPdf([printRef.current], `Notenliste_${activeClass?.name || ''}`, 'portrait', 'a4', {
+                marginMm: 10,
+              })
+            }
             className="flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-white"
           >
             <Download className="h-3.5 w-3.5" /> PDF Export
@@ -155,7 +160,7 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
       </div>
 
       {(!activeClass || classStudents.length === 0) ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
+        <div className="no-print rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
           <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             {!activeClass
               ? 'Noch keine Klasse angelegt.'
@@ -168,7 +173,7 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
       ) : (
       <form
         onSubmit={addGrade}
-        className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-6 dark:border-slate-800 dark:bg-[#141720]"
+        className="no-print grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-6 dark:border-slate-800 dark:bg-[#141720]"
       >
         <div>
           <label className="mb-1 block text-[11px] text-slate-500">Schüler/in</label>
@@ -257,7 +262,7 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
       )}
 
       {/* Printable Gradebook Overview */}
-      <div ref={printRef} className="space-y-6">
+      <div ref={printRef} className="print-flow-page space-y-6">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#141720]">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold">
@@ -341,7 +346,7 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
                     <td className="font-mono-tabular py-2 text-right">{g.score} / {g.maxScore}</td>
                     <td className="font-mono-tabular py-2 text-right">×{g.weight}</td>
                     <td className="font-mono-tabular py-2 text-right font-semibold">{g.gradeValue.toFixed(1)}</td>
-                    <td className="py-2 text-right">
+                    <td className="no-print py-2 text-right">
                       <button
                         onClick={() => onChangeGrades(grades.filter((x) => x.id !== g.id))}
                         className="text-slate-400 hover:text-red-600"

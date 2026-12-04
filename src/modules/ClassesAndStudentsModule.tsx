@@ -378,9 +378,9 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
 
   // mode === 'classes'
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="print-shell flex h-full overflow-hidden">
       {/* Left Class List */}
-      <div className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
+      <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="border-b border-slate-200 p-3 dark:border-slate-800">
           <div className="font-display mb-2 text-xs font-semibold">Klassen ({classes.length})</div>
           <form onSubmit={addClass} className="space-y-1.5">
@@ -439,8 +439,8 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
 
       {/* Main Class Area */}
       {activeClass ? (
-        <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-[#141720]">
+        <div className="print-shell flex flex-1 flex-col overflow-hidden">
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-[#141720]">
             <div>
               <h2 className="font-display text-base font-semibold">
                 Klasse {activeClass.name} · {activeClass.subject}
@@ -473,7 +473,7 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="print-scroll-area flex-1 overflow-y-auto p-6">
             {classTab === 'list' && (
               <div className="mx-auto max-w-4xl space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#141720]">
                 <div className="flex items-center justify-between">
@@ -528,7 +528,7 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
 
             {classTab === 'seating' && (
               <div className="mx-auto max-w-5xl space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
+                <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
                   <div className="flex items-center gap-3 text-xs">
                     <label>
                       Reihen:
@@ -561,7 +561,12 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
                       <Shuffle className="h-3.5 w-3.5" /> Zufällig verteilen
                     </button>
                     <button
-                      onClick={() => seatingRef.current && exportElementsToPdf([seatingRef.current], `Sitzplan ${activeClass.name}`, 'landscape')}
+                      onClick={() =>
+                        seatingRef.current &&
+                        exportElementsToPdf([seatingRef.current], `Sitzplan ${activeClass.name}`, 'landscape', 'a4', {
+                          marginMm: 10,
+                        })
+                      }
                       className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white"
                     >
                       <Download className="h-3.5 w-3.5" /> Sitzplan PDF
@@ -569,7 +574,7 @@ export const ClassesAndStudentsModule: React.FC<ClassesAndStudentsModuleProps> =
                   </div>
                 </div>
 
-                <div ref={seatingRef} className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 dark:border-slate-800 dark:bg-[#141720] dark:text-white">
+                <div ref={seatingRef} className="print-flow-page rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 dark:border-slate-800 dark:bg-[#141720] dark:text-white">
                   <div className="mb-6 rounded-xl border border-slate-300 bg-slate-100 py-2 text-center text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                     Tafel / Lehrerpult — Klasse {activeClass.name} ({activeClass.room})
                   </div>

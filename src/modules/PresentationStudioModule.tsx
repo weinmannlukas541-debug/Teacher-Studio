@@ -24,6 +24,7 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  Printer,
 } from 'lucide-react';
 import { MediaItem, PresentationElement, PresentationProject, PresentationSlide } from '../types/studio';
 import { uid } from '../services/storage';
@@ -55,8 +56,10 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
   const [editingElId, setEditingElId] = useState<string | null>(null);
   const [overviewMode, setOverviewMode] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const slideCanvasRef = useRef<HTMLDivElement | null>(null);
+  const slideExportRefs = useRef<(HTMLDivElement | null)[]>([]);
   const imageUploadRef = useRef<HTMLInputElement | null>(null);
 
   const activeSlide = activePres?.slides[activeSlideIdx] || activePres?.slides[0];
@@ -473,8 +476,28 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
     return null;
   };
 
+  const handleExportAllSlidesPdf = async () => {
+    if (!activePres) return;
+    setSelectedElId(null);
+    setEditingElId(null);
+    setExportingPdf(true);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))));
+    try {
+      const validSlides = slideExportRefs.current
+        .slice(0, activePres.slides.length)
+        .filter((el): el is HTMLDivElement => Boolean(el));
+      if (validSlides.length > 0) {
+        await exportElementsToPdf(validSlides, activePres.title, 'landscape', 'a4');
+      } else if (slideCanvasRef.current) {
+        await exportElementsToPdf([slideCanvasRef.current], activePres.title, 'landscape', 'a4');
+      }
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="print-shell flex h-full overflow-hidden">
       {/* Left: Presentations & Slide Thumbnails */}
       <div className="no-print flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
@@ -574,7 +597,7 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
 
       {/* Main Slide Studio */}
       {activePres && activeSlide ? (
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="print-shell flex flex-1 flex-col overflow-hidden">
           <div className="no-print flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#141720]">
             <input
               value={activePres.title}
@@ -624,17 +647,27 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                 PPTX
               </button>
               <button
-                onClick={() => {
-                  if (slideCanvasRef.current) exportElementsToPdf([slideCanvasRef.current], activePres.title, 'landscape');
-                }}
-                className="flex items-center gap-1 rounded-lg bg-[var(--accent)] px-3 py-1 text-xs font-medium text-white"
+                onClick={handleExportAllSlidesPdf}
+                disabled={exportingPdf}
+                className="flex items-center gap-1 rounded-lg bg-[var(--accent)] px-3 py-1 text-xs font-medium text-white disabled:opacity-60"
               >
-                <Download className="h-3.5 w-3.5" /> PDF
+                <Download className="h-3.5 w-3.5" /> {exportingPdf ? 'Export…' : 'PDF'}
+              </button>
+              <button
+                onClick={() => {
+                  setSelectedElId(null);
+                  setEditingElId(null);
+                  requestAnimationFrame(() => window.print());
+                }}
+                className="rounded-lg border border-slate-200 p-1 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                title="Drucken"
+              >
+                <Printer className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          <div className="flex flex-1 overflow-hidden">
+          <div className="print-shell flex flex-1 overflow-hidden">
             {overviewMode ? (
               <div className="flex-1 overflow-y-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]">
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -668,7 +701,7 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                     setEditingElId(null);
                   }
                 }}
-                className="flex flex-1 flex-col items-center justify-center overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
+                className="no-print flex flex-1 flex-col items-center justify-center overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
               >
                 <div
                   ref={slideCanvasRef}
@@ -679,7 +712,7 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                     }
                   }}
                   style={{ width: '960px', height: '540px', backgroundColor: activeSlide.background }}
-                  className="relative shrink-0 overflow-hidden rounded-xl shadow-2xl"
+                  className="print-clean relative shrink-0 overflow-hidden rounded-xl shadow-2xl"
                 >
                   {activeSlide.elements.map((el) => {
                     const isSel = selectedElId === el.id;
@@ -702,7 +735,7 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                           width: `${el.width}px`,
                           height: `${el.height}px`,
                         }}
-                        className={`absolute cursor-move select-none ${
+                        className={`print-clean absolute cursor-move select-none ${
                           isSel ? 'ring-2 ring-[var(--accent)]' : 'hover:ring-1 hover:ring-slate-400/50'
                         }`}
                       >
@@ -711,7 +744,7 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                           <div
                             onMouseDown={(e) => startDrag(el, 'resize', e)}
                             onClick={(e) => e.stopPropagation()}
-                            className="absolute bottom-0 right-0 h-3.5 w-3.5 cursor-nwse-resize rounded-tl bg-[var(--accent)]"
+                            className="no-print absolute bottom-0 right-0 h-3.5 w-3.5 cursor-nwse-resize rounded-tl bg-[var(--accent)]"
                           />
                         )}
                       </div>
@@ -720,7 +753,7 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                 </div>
 
                 {/* Speaker Notes */}
-                <div className="mt-4 w-[960px] rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#141720]">
+                <div className="no-print mt-4 w-[960px] rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#141720]">
                   <label className="mb-1 block text-[11px] font-medium text-slate-500">Vortragsnotizen zu Folie {activeSlideIdx + 1}</label>
                   <textarea
                     rows={2}
@@ -1187,6 +1220,37 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
+        </div>
+      )}
+      {/* Print-Only & Offscreen PDF Export Deck for All Slides */}
+      {activePres && (
+        <div
+          className={
+            exportingPdf
+              ? 'pointer-events-none fixed -left-[9999px] top-0 z-[-1]'
+              : 'hidden print:block'
+          }
+        >
+          {activePres.slides.map((sl, idx) => (
+            <div
+              key={sl.id}
+              ref={(el) => {
+                slideExportRefs.current[idx] = el;
+              }}
+              style={{ width: '960px', height: '540px', backgroundColor: sl.background }}
+              className="print-only-slide relative overflow-hidden"
+            >
+              {sl.elements.map((el) => (
+                <div
+                  key={el.id}
+                  style={{ left: `${el.x}px`, top: `${el.y}px`, width: `${el.width}px`, height: `${el.height}px` }}
+                  className="absolute"
+                >
+                  {renderElementContent(el, false)}
+                </div>
+              ))}
+            </div>
+          ))}
         </div>
       )}
     </div>

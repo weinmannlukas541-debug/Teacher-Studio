@@ -217,7 +217,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--surface-canvas)] text-slate-900 dark:text-slate-100">
+    <div className="print-shell flex h-screen w-screen overflow-hidden bg-[var(--surface-canvas)] text-slate-900 dark:text-slate-100">
       {/* Mobile Sidebar Backdrop */}
       {mobileNavOpen && (
         <div
@@ -278,7 +278,7 @@ export default function App() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="print-shell flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Studio Bar */}
         <header className="no-print flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/85 px-4 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-[#141720]/85">
           <div className="flex items-center gap-3 min-w-0">
@@ -347,7 +347,7 @@ export default function App() {
         </header>
 
         {/* Active Studio Viewport */}
-        <main className="flex-1 overflow-auto">
+        <main className="print-shell flex-1 overflow-auto">
           {activeModule === 'dashboard' && (
             <DashboardModule
               workspace={workspace}

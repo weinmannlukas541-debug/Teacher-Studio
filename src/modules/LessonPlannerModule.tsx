@@ -143,7 +143,7 @@ export const LessonPlannerModule: React.FC<LessonPlannerModuleProps> = ({
   const plannedPhaseMinutes = activePlan ? activePlan.phases.reduce((s, p) => s + (Number(p.durationMin) || 0), 0) : 0;
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="print-shell flex h-full overflow-hidden">
       {/* Left Plan List */}
       <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
@@ -211,7 +211,7 @@ export const LessonPlannerModule: React.FC<LessonPlannerModuleProps> = ({
 
       {/* Main Content */}
       {activePlan ? (
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="print-shell flex flex-1 flex-col overflow-hidden">
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-5 py-2.5 dark:border-slate-800 dark:bg-[#141720]">
             <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
               <button
@@ -271,7 +271,9 @@ export const LessonPlannerModule: React.FC<LessonPlannerModuleProps> = ({
               </button>
               <button
                 onClick={() => {
-                  if (printRef.current) exportElementsToPdf([printRef.current], activePlan.title);
+                  if (printRef.current) {
+                    exportElementsToPdf([printRef.current], activePlan.title, 'portrait', 'a4', { marginMm: 10 });
+                  }
                 }}
                 className="flex items-center gap-1 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white"
               >
@@ -281,8 +283,8 @@ export const LessonPlannerModule: React.FC<LessonPlannerModuleProps> = ({
           </div>
 
           {viewTab === 'plan' ? (
-            <div className="flex-1 overflow-y-auto p-6">
-              <div ref={printRef} className="mx-auto max-w-5xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#141720]">
+            <div className="print-scroll-area flex-1 overflow-y-auto p-6">
+              <div ref={printRef} className="print-flow-page mx-auto max-w-5xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#141720]">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="sm:col-span-2">
                     <label className="mb-1 block text-xs text-slate-500">Titel der Stunde / Planung</label>

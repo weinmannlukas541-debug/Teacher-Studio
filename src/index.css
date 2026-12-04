@@ -123,17 +123,130 @@ h4,
   min-width: 48px;
 }
 
+@page {
+  size: A4;
+  margin: 0;
+}
+
 @media print {
-  body {
+  html,
+  body,
+  #root {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
   .no-print {
     display: none !important;
   }
+
+  .print-shell,
+  .print-scroll-area {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .print-page-stack {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  .print-scale-box {
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
   .print-only-page {
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    outline: none !important;
+    transform: none !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .print-only-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .print-only-slide {
+    width: 100% !important;
+    max-width: 960px !important;
+    margin: 8mm auto !important;
+    box-shadow: none !important;
+    transform: none !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .print-only-slide:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .print-flow-page {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 12mm !important;
     box-shadow: none !important;
     border: none !important;
-    margin: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .print-clean {
+    box-shadow: none !important;
+    outline: none !important;
   }
 }
+
+.exporting-pdf .no-print {
+  display: none !important;
+}
+
+.exporting-pdf .print-scale-box {
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.exporting-pdf .print-only-page,
+.exporting-pdf .print-only-slide {
+  transform: none !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.exporting-pdf .print-clean {
+  box-shadow: none !important;
+  outline: none !important;
+}
+

@@ -230,6 +230,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
 
   const handleExportPdf = async () => {
     if (!activeDoc) return;
+    setSelectedFloatingId(null);
     setExporting(true);
     try {
       const validEls = pageRefs.current.slice(0, activeDoc.pages.length).filter((el): el is HTMLDivElement => Boolean(el));
@@ -261,7 +262,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
   const pageMinHeightPx = Math.round(dimsMm.h * MM_TO_PX);
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="print-shell flex h-full overflow-hidden">
       {/* Left Document List */}
       <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
@@ -336,7 +337,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
 
       {/* Main Editor + Right Page Setup */}
       {activeDoc ? (
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="print-shell flex flex-1 flex-col overflow-hidden">
           {/* Document Ribbon Toolbar */}
           <div className="no-print flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#141720]">
             <input
@@ -503,15 +504,21 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
               </button>
               <button
                 onClick={() => {
-                  const firstPage = pageRefs.current[0];
-                  if (firstPage) exportElementToPng(firstPage, activeDoc.title);
+                  const firstPage = pageRefs.current[activePageIdx] || pageRefs.current[0];
+                  if (firstPage) {
+                    setSelectedFloatingId(null);
+                    exportElementToPng(firstPage, activeDoc.title);
+                  }
                 }}
                 className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
               >
                 PNG
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => {
+                  setSelectedFloatingId(null);
+                  requestAnimationFrame(() => window.print());
+                }}
                 className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                 title="Drucken"
               >
@@ -543,14 +550,14 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
           )}
 
           {/* Workspace Canvas + Right Inspector */}
-          <div className="flex flex-1 overflow-hidden">
+          <div className="print-shell flex flex-1 overflow-hidden">
             <div
               onClick={(e) => {
                 if (e.target === e.currentTarget) setSelectedFloatingId(null);
               }}
-              className="flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
+              className="print-scroll-area flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
             >
-              <div className="mx-auto flex flex-col items-center gap-8">
+              <div className="print-page-stack mx-auto flex flex-col items-center gap-8">
                 {activeDoc.pages.map((page, idx) => {
                   const borderCss =
                     activeDoc.borderStyle === 'thin'
@@ -582,7 +589,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
                         border: borderCss,
                         borderRadius: activeDoc.borderStyle === 'rounded' ? '14px' : '2px',
                       }}
-                      className={`print-only-page relative flex flex-col text-slate-900 shadow-lg transition-shadow ${
+                      className={`print-only-page print-clean relative flex flex-col text-slate-900 shadow-lg transition-shadow ${
                         activePageIdx === idx ? 'ring-2 ring-[var(--accent)]/40' : ''
                       }`}
                     >
@@ -651,7 +658,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
                                 color: item.textColor || '#0f172a',
                                 fontSize: `${item.fontSize || 12}px`,
                               }}
-                              className={`absolute cursor-move p-2.5 ${
+                              className={`print-clean absolute cursor-move p-2.5 ${
                                 isSel ? 'ring-2 ring-[var(--accent)]' : ''
                               }`}
                             >
