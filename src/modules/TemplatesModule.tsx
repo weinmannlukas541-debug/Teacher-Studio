@@ -11,6 +11,7 @@ import {
   WorksheetProject,
 } from '../types/studio';
 import { uid } from '../services/storage';
+import { SUBJECT_WORKSHEET_TEMPLATES } from '../data/worksheetTemplates';
 
 interface TemplatesModuleProps {
   settings: TeacherSettings;
@@ -64,7 +65,17 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
   const [cat, setCat] = useState<(typeof CATEGORIES)[number]>('Alle');
   const [query, setQuery] = useState('');
 
+  const subjectWorksheetCards: TemplateCard[] = SUBJECT_WORKSHEET_TEMPLATES.map((tpl) => ({
+    id: tpl.id,
+    category: 'Arbeitsblätter',
+    title: `${tpl.subject}: ${tpl.title}`,
+    description: `${tpl.gradeLevel} · ${tpl.description}`,
+    targetStudio: 'Arbeitsblätter',
+    action: () => onInstantiateWorksheet(tpl.build(settings.teacherName, settings.schoolName)),
+  }));
+
   const templates: TemplateCard[] = [
+    ...subjectWorksheetCards,
     {
       id: 'tpl_ws_station',
       category: 'Arbeitsblätter',
@@ -81,7 +92,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
           elements: [
             { id: uid('wse'), type: 'title', page: 1, x: 40, y: 36, width: 714, height: 50, content: 'Stationenlernen: Thema eintragen', fontSize: 22 },
             { id: uid('wse'), type: 'nameDate', page: 1, x: 40, y: 94, width: 714, height: 42, content: 'Name: __________________________   Klasse: ________   Datum: ____________' },
-            { id: uid('wse'), type: 'taskBox', page: 1, x: 40, y: 156, width: 714, height: 120, taskNumber: 1, points: 5, title: 'Station 1: Grundlagen', content: 'Bearbeite die Aufgaben zur Wiederholung.' },
+            { id: uid('wse'), type: 'taskBox', page: 1, x: 40, y: 156, width: 714, height: 120, taskNumber: 1, showTaskNumber: true, showPoints: true, points: 5, title: 'Station 1: Grundlagen', content: 'Bearbeite die Aufgaben zur Wiederholung.' },
             { id: uid('wse'), type: 'writingLines', page: 1, x: 40, y: 292, width: 714, height: 180, title: 'Deine Ergebnisse', content: '', lineCount: 6 },
             { id: uid('wse'), type: 'pointsBox', page: 1, x: 40, y: 492, width: 714, height: 70, title: 'Selbsteinschätzung & Punkte', content: 'Erledigt: [ ] Sicher   [ ] Teilweise   [ ] Noch üben' },
           ],

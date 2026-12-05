@@ -250,3 +250,6 @@ h4,
   outline: none !important;
 }
 
+.ws-grayscale {
+  filter: grayscale(100%) contrast(1.06);
+}

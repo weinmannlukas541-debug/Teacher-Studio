@@ -58,8 +58,29 @@ async function captureCleanPng(element: HTMLElement): Promise<string> {
   });
 }
 
+async function convertDataUrlToGrayscale(dataUrl: string): Promise<string> {
+  const img = await loadImage(dataUrl);
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return dataUrl;
+  ctx.drawImage(img, 0, 0);
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+    d[i] = lum;
+    d[i + 1] = lum;
+    d[i + 2] = lum;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
 export interface PdfExportOptions {
   marginMm?: number;
+  grayscale?: boolean;
 }
 
 export async function exportElementsToPdf(
@@ -86,7 +107,8 @@ export async function exportElementsToPdf(
 
     let firstPageWritten = false;
     for (let i = 0; i < elements.length; i++) {
-      const dataUrl = await captureCleanPng(elements[i]);
+      const rawUrl = await captureCleanPng(elements[i]);
+      const dataUrl = options?.grayscale ? await convertDataUrlToGrayscale(rawUrl) : rawUrl;
       const img = await loadImage(dataUrl);
       const scaledHeightMm = (img.height * availW) / Math.max(1, img.width);
 

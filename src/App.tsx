@@ -375,10 +375,34 @@ export default function App() {
           {activeModule === 'worksheets' && (
             <WorksheetDesignerModule
               worksheets={workspace.worksheets}
+              customTemplates={workspace.customWorksheetTemplates || []}
+              settings={workspace.settings}
               media={workspace.media}
               selectedId={selectedIds.worksheets}
               onSelectId={(id) => setSelectedIds((p) => ({ ...p, worksheets: id }))}
               onChangeWorksheets={(worksheets) => setWorkspace((prev) => (prev ? { ...prev, worksheets } : prev))}
+              onSaveCustomTemplate={(tpl) =>
+                setWorkspace((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        customWorksheetTemplates: [tpl, ...(prev.customWorksheetTemplates || [])],
+                      }
+                    : prev
+                )
+              }
+              onDeleteCustomTemplate={(tplId) =>
+                setWorkspace((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        customWorksheetTemplates: (prev.customWorksheetTemplates || []).filter(
+                          (t) => t.id !== tplId
+                        ),
+                      }
+                    : prev
+                )
+              }
               pendingInsert={pendingInsert?.target === 'worksheets' ? pendingInsert : null}
             />
           )}

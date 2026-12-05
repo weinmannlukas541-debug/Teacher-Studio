@@ -107,9 +107,22 @@ export type WorksheetElementType =
   | 'checklist'
   | 'timeline'
   | 'vocabList'
+  | 'ordering'
+  | 'sentenceBuilder'
+  | 'labeling'
+  | 'wordProblem'
+  | 'shape'
   | 'divider'
   | 'pointsBox'
   | 'rubric';
+
+export interface WorksheetLabelPoint {
+  id: string;
+  num: number;
+  xPct: number;
+  yPct: number;
+  answer: string;
+}
 
 export interface WorksheetElement {
   id: string;
@@ -125,6 +138,9 @@ export interface WorksheetElement {
   showTaskNumber?: boolean;
   points?: number;
   showPoints?: boolean;
+  difficulty?: 'Leicht' | 'Mittel' | 'Anspruchsvoll';
+  locked?: boolean;
+  groupId?: string;
   lineCount?: number;
   lineSpacingPx?: number;
   gridSizePx?: number;
@@ -137,16 +153,26 @@ export interface WorksheetElement {
   fontSize?: number;
   fontFamily?: string;
   fontWeight?: 'normal' | 'bold';
+  fontStyle?: 'normal' | 'italic';
+  textDecoration?: 'none' | 'underline';
+  lineHeight?: number;
   textAlign?: 'left' | 'center' | 'right';
   paddingPx?: number;
+  shapeKind?: 'rect' | 'rounded' | 'circle' | 'arrow' | 'callout' | 'line';
   options?: string[];
   correctIndex?: number;
+  correctIndices?: number[];
   multiSelect?: boolean;
   matchingPairs?: { left: string; right: string }[];
   trueFalseItems?: { statement: string; isTrue: boolean }[];
   checklistItems?: string[];
   timelineSteps?: { label: string; detail: string }[];
   vocabPairs?: { term: string; translation: string }[];
+  orderingItems?: string[];
+  orderingDisplayOrder?: number[];
+  sentenceWords?: string[];
+  sentenceSolution?: string;
+  labelingPoints?: WorksheetLabelPoint[];
   clozeWords?: string[];
   showWordBank?: boolean;
   shuffleWordBank?: boolean;
@@ -156,6 +182,7 @@ export interface WorksheetElement {
   chartData?: { label: string; value: number }[];
   imageUrl?: string;
   latex?: string;
+  solutionText?: string;
 }
 
 export interface WorksheetProject {
@@ -165,6 +192,17 @@ export interface WorksheetProject {
   subject: string;
   gradeLevel: string;
   pageCount: number;
+  orientation?: 'portrait' | 'landscape';
+  marginsMm?: { top: number; right: number; bottom: number; left: number };
+  showPageNumbers?: boolean;
+  grayscaleMode?: boolean;
+  designStyle?: 'schlicht' | 'modern' | 'schulbuch';
+  subjectTheme?: string;
+  category?: string;
+  tags?: string[];
+  isFavorite?: boolean;
+  learningObjectives?: string[];
+  solutionHeaderNote?: string;
   showPointsGlobal?: boolean;
   showHeaderFooter?: boolean;
   headerText?: string;
@@ -521,4 +559,5 @@ export interface TeacherWorkspace {
   tasks: TeacherTask[];
   media: MediaItem[];
   pdfs: PdfProject[];
+  customWorksheetTemplates?: WorksheetProject[];
 }
