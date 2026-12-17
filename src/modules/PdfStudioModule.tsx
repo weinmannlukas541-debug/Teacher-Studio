@@ -25,6 +25,7 @@ import {
   Layers,
   FileText,
   Loader2,
+  ArrowLeft,
 } from 'lucide-react';
 import { DocumentProject, PdfAnnotation, PdfPageItem, PdfProject } from '../types/studio';
 import { uid } from '../services/storage';
@@ -77,7 +78,7 @@ export const PdfStudioModule: React.FC<PdfStudioModuleProps> = ({
   onChangePdfs,
   onCreateDocumentFromOcr,
 }) => {
-  const activePdf = pdfs.find((p) => p.id === selectedId) || pdfs[0];
+  const activePdf = selectedId ? pdfs.find((p) => p.id === selectedId) : undefined;
   const [activePageIdx, setActivePageIdx] = useState(0);
   const [tool, setTool] = useState<PdfTool>('select');
   const [drawColor, setDrawColor] = useState('#ef4444');
@@ -432,8 +433,11 @@ export const PdfStudioModule: React.FC<PdfStudioModuleProps> = ({
 
   return (
     <div className="flex h-full overflow-hidden">
+      <input ref={importPdfRef} type="file" accept=".pdf,application/pdf" onChange={(e) => handleImportPdf(e, false)} className="hidden" />
+      <input ref={mergePdfRef} type="file" accept=".pdf,application/pdf" onChange={(e) => handleImportPdf(e, true)} className="hidden" />
       {/* Left: PDF Projects & Page Thumbnails */}
-      <div className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
+      {activePdf && (
+        <div className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="border-b border-slate-200 p-3 space-y-2 dark:border-slate-800">
           <div className="flex items-center justify-between">
             <span className="font-display text-xs font-semibold">PDF-Studio</span>
@@ -450,8 +454,6 @@ export const PdfStudioModule: React.FC<PdfStudioModuleProps> = ({
           >
             <Upload className="h-3.5 w-3.5" /> PDF öffnen / importieren
           </button>
-          <input ref={importPdfRef} type="file" accept=".pdf,application/pdf" onChange={(e) => handleImportPdf(e, false)} className="hidden" />
-          <input ref={mergePdfRef} type="file" accept=".pdf,application/pdf" onChange={(e) => handleImportPdf(e, true)} className="hidden" />
         </div>
 
         <div className="max-h-32 space-y-1 overflow-y-auto border-b border-slate-200 p-2 dark:border-slate-800">
@@ -477,7 +479,7 @@ export const PdfStudioModule: React.FC<PdfStudioModuleProps> = ({
                   e.stopPropagation();
                   const rem = pdfs.filter((x) => x.id !== p.id);
                   onChangePdfs(rem);
-                  if (rem[0]) onSelectId(rem[0].id);
+                  if (activePdf?.id === p.id) onSelectId('');
                 }}
                 className="hidden text-red-500 group-hover:block"
               >
@@ -612,12 +614,20 @@ export const PdfStudioModule: React.FC<PdfStudioModuleProps> = ({
             </div>
           </div>
         )}
-      </div>
+        </div>
+      )}
 
       {/* Main PDF Canvas & Tools */}
       {activePdf && activePage ? (
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#141720]">
+            <button
+              onClick={() => onSelectId('')}
+              className="mr-1 flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              title="Zur PDF-Auswahl"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Alle
+            </button>
             {[
               { id: 'select', label: 'Auswahl', icon: MousePointer },
               { id: 'text', label: 'Textfeld', icon: Type },
@@ -965,7 +975,7 @@ export const PdfStudioModule: React.FC<PdfStudioModuleProps> = ({
             </div>
           </div>
         </div>
-      ) : (
+      ) : pdfs.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 dark:border-slate-700 dark:bg-[#141720]">
             <Upload className="mx-auto mb-3 h-8 w-8 text-[var(--accent)]" />
@@ -986,6 +996,73 @@ export const PdfStudioModule: React.FC<PdfStudioModuleProps> = ({
               >
                 Leeres PDF anlegen
               </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto bg-[var(--surface-canvas)] p-8">
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  PDF-Projekt auswählen
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Wählen Sie ein gespeichertes PDF-Projekt zum Bearbeiten aus oder importieren Sie eine neue Datei. ({pdfs.length} gespeichert)
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={createBlankPdfProject}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#141720] dark:text-slate-200"
+                >
+                  <Plus className="h-4 w-4" /> Leeres PDF
+                </button>
+                <button
+                  onClick={() => importPdfRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+                >
+                  <Upload className="h-4 w-4" /> PDF importieren
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {pdfs.map((p) => (
+                <div
+                  key={p.id}
+                  onClick={() => {
+                    onSelectId(p.id);
+                    setActivePageIdx(0);
+                  }}
+                  className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-md dark:border-slate-800 dark:bg-[#141720]"
+                >
+                  <div>
+                    <div className="mb-3 flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium dark:bg-slate-800">
+                        {p.pages.length} {p.pages.length === 1 ? 'Seite' : 'Seiten'} · {p.annotations.length} Anmerkungen
+                      </span>
+                      <span>{new Date(p.updatedAt).toLocaleDateString('de-DE')}</span>
+                    </div>
+                    <h3 className="font-display line-clamp-1 text-sm font-semibold text-slate-900 group-hover:text-[var(--accent)] dark:text-white">
+                      {p.title}
+                    </h3>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                    <span className="text-xs font-semibold text-[var(--accent)]">Öffnen &amp; bearbeiten →</span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onChangePdfs(pdfs.filter((x) => x.id !== p.id));
+                      }}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800"
+                      title="Löschen"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

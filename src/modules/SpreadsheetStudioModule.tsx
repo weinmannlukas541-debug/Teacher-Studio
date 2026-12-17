@@ -18,6 +18,7 @@ import {
   Printer,
   Filter,
   Table2,
+  ArrowLeft,
 } from 'lucide-react';
 import { CellStyle, SpreadsheetCell, SpreadsheetProject, SpreadsheetSheet } from '../types/studio';
 import { uid } from '../services/storage';
@@ -37,7 +38,7 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
   onSelectId,
   onChangeSpreadsheets,
 }) => {
-  const activeProj = spreadsheets.find((s) => s.id === selectedId) || spreadsheets[0];
+  const activeProj = selectedId ? spreadsheets.find((s) => s.id === selectedId) : undefined;
   const activeSheet = activeProj?.sheets.find((sh) => sh.id === activeProj.activeSheetId) || activeProj?.sheets[0];
 
   const [selectedCell, setSelectedCell] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
@@ -245,8 +246,10 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
 
   return (
     <div className="print-shell flex h-full overflow-hidden">
+      <input ref={importInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportXlsx} className="hidden" />
       {/* Left Spreadsheet Project List */}
-      <div className="no-print flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
+      {activeProj && (
+        <div className="no-print flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <span className="font-display text-xs font-semibold text-slate-700 dark:text-slate-300">
             Tabellen ({spreadsheets.length})
@@ -265,7 +268,6 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
           >
             <Upload className="h-3.5 w-3.5" /> XLSX / CSV importieren
           </button>
-          <input ref={importInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportXlsx} className="hidden" />
         </div>
         <div className="flex-1 space-y-1 overflow-y-auto p-2">
           {spreadsheets.length === 0 && (
@@ -287,7 +289,7 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
                   e.stopPropagation();
                   const rem = spreadsheets.filter((x) => x.id !== p.id);
                   onChangeSpreadsheets(rem);
-                  if (rem[0]) onSelectId(rem[0].id);
+                  if (activeProj?.id === p.id) onSelectId('');
                 }}
                 className="hidden text-slate-400 hover:text-red-600 group-hover:block"
               >
@@ -296,12 +298,20 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
             </div>
           ))}
         </div>
-      </div>
+        </div>
+      )}
 
       {activeProj && activeSheet ? (
         <div className="print-shell flex flex-1 flex-col overflow-hidden">
           {/* Toolbar */}
           <div className="no-print flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#141720]">
+            <button
+              onClick={() => onSelectId('')}
+              className="mr-1 flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              title="Zur Tabellen-Auswahl"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Alle
+            </button>
             <input
               value={activeProj.title}
               onChange={(e) => updateProject((p) => ({ ...p, title: e.target.value }))}
@@ -709,7 +719,7 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
             </button>
           </div>
         </div>
-      ) : (
+      ) : spreadsheets.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-8">
           <div className="max-w-md rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
             <Table2 className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
@@ -732,6 +742,70 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
               >
                 <Upload className="h-4 w-4" /> Importieren
               </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto bg-[var(--surface-canvas)] p-8">
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  Tabelle auswählen
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Wählen Sie eine gespeicherte Tabelle zum Bearbeiten aus oder erstellen bzw. importieren Sie eine neue. ({spreadsheets.length} gespeichert)
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => importInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#141720] dark:text-slate-200"
+                >
+                  <Upload className="h-4 w-4" /> XLSX / CSV importieren
+                </button>
+                <button
+                  onClick={createProject}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+                >
+                  <Plus className="h-4 w-4" /> Neue Tabelle
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {spreadsheets.map((p) => (
+                <div
+                  key={p.id}
+                  onClick={() => onSelectId(p.id)}
+                  className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-md dark:border-slate-800 dark:bg-[#141720]"
+                >
+                  <div>
+                    <div className="mb-3 flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium dark:bg-slate-800">
+                        {p.sheets.length} {p.sheets.length === 1 ? 'Tabellenblatt' : 'Tabellenblätter'}
+                      </span>
+                      <span>{new Date(p.updatedAt).toLocaleDateString('de-DE')}</span>
+                    </div>
+                    <h3 className="font-display line-clamp-1 text-sm font-semibold text-slate-900 group-hover:text-[var(--accent)] dark:text-white">
+                      {p.title}
+                    </h3>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                    <span className="text-xs font-semibold text-[var(--accent)]">Öffnen &amp; bearbeiten →</span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onChangeSpreadsheets(spreadsheets.filter((x) => x.id !== p.id));
+                      }}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800"
+                      title="Löschen"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

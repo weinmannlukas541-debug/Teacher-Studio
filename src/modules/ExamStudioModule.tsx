@@ -14,6 +14,7 @@ import {
   Shuffle,
   SlidersHorizontal,
   ClipboardCheck,
+  ArrowLeft,
 } from 'lucide-react';
 import { ExamProject, ExamTask, ExamType, TeacherSettings } from '../types/studio';
 import { uid } from '../services/storage';
@@ -100,7 +101,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
   onChangeExams,
   pendingInsert,
 }) => {
-  const activeExam = exams.find((e) => e.id === selectedId) || exams[0];
+  const activeExam = selectedId ? exams.find((e) => e.id === selectedId) : undefined;
   const [viewMode, setViewMode] = useState<'editor' | 'student' | 'teacher' | 'solutions' | 'overview'>('editor');
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [showExamSettings, setShowExamSettings] = useState(true);
@@ -367,7 +368,8 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
   return (
     <div className="print-shell flex h-full overflow-hidden">
       {/* Left Exam List */}
-      <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
+      {activeExam && (
+        <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <span className="font-display text-xs font-semibold text-slate-700 dark:text-slate-300">
             Prüfungen ({exams.length})
@@ -409,7 +411,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                   e.stopPropagation();
                   const rem = exams.filter((x) => x.id !== ex.id);
                   onChangeExams(rem);
-                  if (rem[0]) onSelectId(rem[0].id);
+                  if (activeExam?.id === ex.id) onSelectId('');
                 }}
                 className="hidden text-slate-400 hover:text-red-600 group-hover:block"
                 title="Prüfung löschen"
@@ -419,14 +421,23 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
             </div>
           ))}
         </div>
-      </div>
+        </div>
+      )}
 
       {/* Main Exam Area */}
       {activeExam ? (
         <div className="print-shell flex flex-1 flex-col overflow-hidden">
           {/* Top Controls */}
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-[#141720]">
-            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => onSelectId('')}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                title="Zur Prüfungs-Auswahl"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Alle
+              </button>
+              <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
               {[
                 { id: 'editor', label: 'Aufgaben-Editor', icon: FileText },
                 { id: 'student', label: 'Schülerversion', icon: Eye },
@@ -450,6 +461,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                   </button>
                 );
               })}
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
@@ -1638,7 +1650,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
             </div>
           )}
         </div>
-      ) : (
+      ) : exams.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-8">
           <div className="max-w-lg rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
             <ClipboardCheck className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
@@ -1658,6 +1670,83 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
                   + {t}
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto bg-[var(--surface-canvas)] p-8">
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  Prüfung auswählen
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Wählen Sie eine Klassenarbeit oder einen Test zum Bearbeiten aus oder legen Sie eine neue Prüfung an. ({exams.length} gespeichert)
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {EXAM_TYPES.slice(0, 3).map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => createExam(t)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {exams.map((ex) => {
+                const pts = ex.tasks.reduce((s, t) => s + t.points, 0);
+                return (
+                  <div
+                    key={ex.id}
+                    onClick={() => {
+                      onSelectId(ex.id);
+                      setSelectedTaskId(ex.tasks[0]?.id || null);
+                    }}
+                    className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-md dark:border-slate-800 dark:bg-[#141720]"
+                  >
+                    <div>
+                      <div className="mb-2 flex items-center justify-between text-[11px] text-slate-500">
+                        <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)]">
+                          {ex.examType}
+                        </span>
+                        <span>{ex.examDate}</span>
+                      </div>
+                      <h3 className="font-display line-clamp-1 text-sm font-semibold text-slate-900 group-hover:text-[var(--accent)] dark:text-white">
+                        {ex.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {ex.subject} · {ex.gradeLevel}
+                      </p>
+                      <div className="mt-2.5 flex items-center gap-2 text-[11px] text-slate-500">
+                        <span>{ex.tasks.length} Aufgaben</span>
+                        <span>·</span>
+                        <span>{pts} Punkte</span>
+                        <span>·</span>
+                        <span>{ex.durationMinutes} Min.</span>
+                      </div>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                      <span className="text-xs font-semibold text-[var(--accent)]">Öffnen &amp; bearbeiten →</span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onChangeExams(exams.filter((x) => x.id !== ex.id));
+                        }}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800"
+                        title="Löschen"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

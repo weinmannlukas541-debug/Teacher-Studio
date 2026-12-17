@@ -27,6 +27,7 @@ import {
   ClipboardCopy,
   Scissors,
   FileText,
+  ArrowLeft,
 } from 'lucide-react';
 import { DocumentProject, FloatingDocItem, MediaItem, PaperFormat, StudioFolder } from '../types/studio';
 import { uid } from '../services/storage';
@@ -60,7 +61,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
   onChangeDocuments,
   pendingInsert,
 }) => {
-  const activeDoc = documents.find((d) => d.id === selectedId) || documents[0];
+  const activeDoc = selectedId ? documents.find((d) => d.id === selectedId) : undefined;
   const [activePageIdx, setActivePageIdx] = useState(0);
   const [selectedFloatingId, setSelectedFloatingId] = useState<string | null>(null);
   const [folderFilter, setFolderFilter] = useState<string>('all');
@@ -139,7 +140,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
   const deleteDocument = (id: string) => {
     const remaining = documents.filter((d) => d.id !== id);
     onChangeDocuments(remaining);
-    if (remaining[0]) onSelectId(remaining[0].id);
+    if (activeDoc?.id === id) onSelectId('');
   };
 
   const execCmd = (cmd: string, value?: string) => {
@@ -264,7 +265,8 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
   return (
     <div className="print-shell flex h-full overflow-hidden">
       {/* Left Document List */}
-      <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
+      {activeDoc && (
+        <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <span className="font-display text-xs font-semibold text-slate-700 dark:text-slate-300">
             Dokumente ({filteredDocs.length})
@@ -333,13 +335,21 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
             );
           })}
         </div>
-      </div>
+        </div>
+      )}
 
       {/* Main Editor + Right Page Setup */}
       {activeDoc ? (
         <div className="print-shell flex flex-1 flex-col overflow-hidden">
           {/* Document Ribbon Toolbar */}
           <div className="no-print flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#141720]">
+            <button
+              onClick={() => onSelectId('')}
+              className="mr-1 flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              title="Zur Dokument-Auswahl"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Alle
+            </button>
             <input
               value={activeDoc.title}
               onChange={(e) => updateDoc((d) => ({ ...d, title: e.target.value }))}
@@ -1009,7 +1019,7 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
             </div>
           </div>
         </div>
-      ) : (
+      ) : documents.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-8">
           <div className="max-w-md rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#141720]">
             <FileText className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
@@ -1025,6 +1035,82 @@ export const DocumentEditorModule: React.FC<DocumentEditorModuleProps> = ({
             >
               <Plus className="h-4 w-4" /> Neues Dokument erstellen
             </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto bg-[var(--surface-canvas)] p-8">
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  Dokument auswählen
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Wählen Sie ein gespeichertes Dokument zum Bearbeiten aus oder erstellen Sie ein neues. ({documents.length} gespeichert)
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {folders.length > 0 && (
+                  <select
+                    value={folderFilter}
+                    onChange={(e) => setFolderFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-[#141720]"
+                  >
+                    <option value="all">Alle Ordner</option>
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  onClick={createNewDocument}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+                >
+                  <Plus className="h-4 w-4" /> Neues Dokument
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredDocs.map((doc) => (
+                <div
+                  key={doc.id}
+                  onClick={() => {
+                    onSelectId(doc.id);
+                    setActivePageIdx(0);
+                    setSelectedFloatingId(null);
+                  }}
+                  className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-md dark:border-slate-800 dark:bg-[#141720]"
+                >
+                  <div>
+                    <div className="mb-3 flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium dark:bg-slate-800">
+                        {doc.paperFormat} · {doc.pages.length} {doc.pages.length === 1 ? 'Seite' : 'Seiten'}
+                      </span>
+                      <span>{new Date(doc.updatedAt).toLocaleDateString('de-DE')}</span>
+                    </div>
+                    <h3 className="font-display line-clamp-1 text-sm font-semibold text-slate-900 group-hover:text-[var(--accent)] dark:text-white">
+                      {doc.title}
+                    </h3>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                    <span className="text-xs font-semibold text-[var(--accent)]">Öffnen &amp; bearbeiten →</span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteDocument(doc.id);
+                      }}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800"
+                      title="Löschen"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

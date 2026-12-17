@@ -65,6 +65,7 @@ import {
   Columns2,
   CopyPlus,
   ArrowDownWideNarrow,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   MediaItem,
@@ -207,7 +208,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
   onDeleteCustomTemplate,
   pendingInsert,
 }) => {
-  const activeWs = worksheets.find((w) => w.id === selectedId) || worksheets[0] || null;
+  const activeWs = selectedId ? worksheets.find((w) => w.id === selectedId) || null : null;
 
   const [selectedElIds, setSelectedElIds] = useState<string[]>([]);
   const [inspectorTab, setInspectorTab] = useState<'content' | 'style' | 'sheet'>('content');
@@ -1259,8 +1260,9 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
 
   return (
     <div className="print-shell flex h-full overflow-hidden">
-      {/* Left Palette & Library */}
-      <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
+      {/* Left Palette & Library (shown while editing a worksheet) */}
+      {activeWs && (
+        <div className="no-print flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
         <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
           <span className="font-display text-xs font-semibold text-slate-700 dark:text-slate-300">
             Arbeitsblätter ({worksheets.length})
@@ -1353,7 +1355,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                   e.stopPropagation();
                   const rem = worksheets.filter((x) => x.id !== ws.id);
                   onChangeWorksheets(rem);
-                  if (rem[0]) onSelectId(rem[0].id);
+                  if (activeWs?.id === ws.id) onSelectId('');
                   setSelectedElIds([]);
                 }}
                 className="hidden text-slate-400 hover:text-red-600 group-hover:block"
@@ -1418,32 +1420,255 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           )}
           <input ref={imageUploadRef} type="file" accept="image/*" onChange={handleImageFile} className="hidden" />
         </div>
-      </div>
+        </div>
+      )}
 
-      {/* Center Interactive Canvas OR Empty State */}
+      {/* Center Interactive Canvas OR Selection / Empty State */}
       {!activeWs ? (
-        <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-          <div className="max-w-lg rounded-2xl border border-dashed border-slate-300 bg-white p-10 dark:border-slate-700 dark:bg-[#141720]">
-            <LayoutGrid className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
-            <h2 className="font-display text-lg font-semibold">Noch kein Arbeitsblatt vorhanden</h2>
-            <p className="mt-1.5 text-xs text-slate-500">
-              Erstellen Sie ein leeres Arbeitsblatt, starten Sie direkt mit einer unserer 9 Fachvorlagen oder lassen Sie einen Entwurf mit KI erstellen.
-            </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              <button
-                onClick={createNewWorksheet}
-                className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
-              >
-                <Plus className="h-4 w-4" /> Leeres Arbeitsblatt
-              </button>
-              <button
-                onClick={() => setLibraryModalOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700"
-              >
-                <FolderOpen className="h-4 w-4" /> Fachvorlagen öffnen
-              </button>
+        <div className="flex flex-1 flex-col overflow-y-auto bg-[var(--surface-canvas)]">
+          {recoveryCandidate && (
+            <div className="no-print flex items-center justify-between border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+              <span>
+                Lokale Zwischensicherung für &bdquo;{recoveryCandidate.title}&ldquo; gefunden.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const exists = worksheets.some((w) => w.id === recoveryCandidate.id);
+                    onChangeWorksheets(
+                      exists
+                        ? worksheets.map((w) => (w.id === recoveryCandidate.id ? recoveryCandidate : w))
+                        : [recoveryCandidate, ...worksheets]
+                    );
+                    onSelectId(recoveryCandidate.id);
+                    setRecoveryCandidate(null);
+                  }}
+                  className="rounded-lg bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700"
+                >
+                  Wiederherstellen
+                </button>
+                <button
+                  onClick={() => {
+                    localStorage.removeItem(AUTOSAVE_KEY);
+                    setRecoveryCandidate(null);
+                  }}
+                  className="rounded-lg border border-amber-300 px-2.5 py-1 hover:bg-amber-100"
+                >
+                  Verwerfen
+                </button>
+              </div>
             </div>
-          </div>
+          )}
+
+          {worksheets.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+              <div className="max-w-lg rounded-2xl border border-dashed border-slate-300 bg-white p-10 dark:border-slate-700 dark:bg-[#141720]">
+                <LayoutGrid className="mx-auto mb-3 h-9 w-9 text-[var(--accent)]" />
+                <h2 className="font-display text-lg font-semibold">Noch kein Arbeitsblatt vorhanden</h2>
+                <p className="mt-1.5 text-xs text-slate-500">
+                  Erstellen Sie ein leeres Arbeitsblatt oder starten Sie direkt mit einer unserer 9 Fachvorlagen.
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  <button
+                    onClick={createNewWorksheet}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+                  >
+                    <Plus className="h-4 w-4" /> Leeres Arbeitsblatt
+                  </button>
+                  <button
+                    onClick={() => setLibraryModalOpen(true)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700"
+                  >
+                    <FolderOpen className="h-4 w-4" /> Fachvorlagen öffnen
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto w-full max-w-6xl px-6 py-8">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    Arbeitsblatt auswählen
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Wählen Sie ein gespeichertes Arbeitsblatt zum Bearbeiten aus oder erstellen Sie ein neues. ({worksheets.length} gespeichert)
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => setLibraryModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#141720] dark:text-slate-200"
+                  >
+                    <FolderOpen className="h-4 w-4" /> Fachvorlagen
+                  </button>
+                  <button
+                    onClick={createNewWorksheet}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+                  >
+                    <Plus className="h-4 w-4" /> Neues Arbeitsblatt
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter Bar */}
+              <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#141720]">
+                <div className="flex min-w-[200px] flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900">
+                  <Search className="h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    value={libQuery}
+                    onChange={(e) => setLibQuery(e.target.value)}
+                    placeholder="Arbeitsblatt, Fach, Klasse oder Tag suchen…"
+                    className="w-full bg-transparent text-xs outline-none"
+                  />
+                </div>
+                {availableSubjects.length > 2 && (
+                  <select
+                    value={libSubjectFilter}
+                    onChange={(e) => setLibSubjectFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    {availableSubjects.map((s) => (
+                      <option key={s} value={s}>
+                        Fach: {s}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  onClick={() => setLibFavOnly((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    libFavOnly
+                      ? 'border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300'
+                      : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${libFavOnly ? 'fill-amber-400 text-amber-500' : ''}`} />
+                  Nur Favoriten
+                </button>
+              </div>
+
+              {filteredWorksheets.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-[#141720]">
+                  Keine passenden Arbeitsblätter gefunden. Passen Sie Suche oder Filter an.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredWorksheets.map((ws) => {
+                    const wsPts = ws.elements.reduce((sum, el) => {
+                      const activePts = ws.showPointsGlobal !== false && el.showPoints !== false;
+                      return sum + (activePts ? Number(el.points) || 0 : 0);
+                    }, 0);
+                    const matchedDesign = SHEET_DESIGN_PRESETS.find((d) => d.id === ws.designStyle);
+                    const designName = matchedDesign?.name || ws.designStyle || 'Schlicht';
+                    const cardAccent = matchedDesign?.previewAccent || '#0071e3';
+
+                    return (
+                      <div
+                        key={ws.id}
+                        onClick={() => {
+                          onSelectId(ws.id);
+                          setActivePage(1);
+                          setSelectedElIds([]);
+                          setViewMode('editor');
+                        }}
+                        className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-md dark:border-slate-800 dark:bg-[#141720]"
+                      >
+                        <div>
+                          <div
+                            className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 dark:border-slate-800"
+                            style={{
+                              backgroundColor: ws.pageBgColor || '#ffffff',
+                              borderTop: `4px solid ${cardAccent}`,
+                            }}
+                          >
+                            <span className="text-[11px] font-medium text-slate-600">
+                              {ws.subject || 'Allgemein'} · {ws.gradeLevel || '—'}
+                            </span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onChangeWorksheets(
+                                  worksheets.map((x) =>
+                                    x.id === ws.id ? { ...x, isFavorite: !x.isFavorite } : x
+                                  )
+                                );
+                              }}
+                              className={`rounded p-1 transition-colors ${
+                                ws.isFavorite
+                                  ? 'text-amber-500'
+                                  : 'text-slate-300 hover:text-amber-500'
+                              }`}
+                              title="Als Favorit markieren"
+                            >
+                              <Star className={`h-3.5 w-3.5 ${ws.isFavorite ? 'fill-amber-400' : ''}`} />
+                            </button>
+                          </div>
+
+                          <div className="p-4">
+                            <h3 className="font-display line-clamp-1 text-sm font-semibold text-slate-900 group-hover:text-[var(--accent)] dark:text-white">
+                              {ws.title}
+                            </h3>
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                              <span>{ws.elements.length} Bausteine</span>
+                              <span>·</span>
+                              <span>
+                                {ws.pageCount} {ws.pageCount === 1 ? 'Seite' : 'Seiten'}
+                              </span>
+                              {wsPts > 0 && (
+                                <>
+                                  <span>·</span>
+                                  <span>{wsPts} P.</span>
+                                </>
+                              )}
+                            </div>
+                            <div className="mt-1.5 text-[11px] text-slate-400">
+                              Design: {designName} · Bearbeitet am{' '}
+                              {new Date(ws.updatedAt).toLocaleDateString('de-DE')}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900/40">
+                          <span className="text-xs font-semibold text-[var(--accent)]">
+                            Öffnen &amp; bearbeiten →
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const copy: WorksheetProject = {
+                                  ...JSON.parse(JSON.stringify(ws)),
+                                  id: uid('ws'),
+                                  title: `${ws.title} (Kopie)`,
+                                  updatedAt: new Date().toISOString(),
+                                };
+                                onChangeWorksheets([copy, ...worksheets]);
+                              }}
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700 dark:hover:bg-slate-800"
+                              title="Duplizieren"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onChangeWorksheets(worksheets.filter((x) => x.id !== ws.id));
+                              }}
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-red-600 dark:hover:bg-slate-800"
+                              title="Löschen"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="print-shell flex flex-1 flex-col overflow-hidden">
@@ -1484,6 +1709,16 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           {/* Primary Top Bar */}
           <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#141720]">
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => {
+                  onSelectId('');
+                  setSelectedElIds([]);
+                }}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                title="Zurück zur Arbeitsblatt-Auswahl"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Alle
+              </button>
               <div className="flex items-center rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
                 <button
                   onClick={() => setViewMode('editor')}

@@ -148,19 +148,19 @@ export default function App() {
   const aiContextPreview = useMemo(() => {
     if (!workspace) return '';
     if (activeModule === 'documents') {
-      const d = workspace.documents.find((x) => x.id === selectedIds.documents) || workspace.documents[0];
+      const d = selectedIds.documents ? workspace.documents.find((x) => x.id === selectedIds.documents) : undefined;
       return d ? `${d.title}\n${d.pages.map((p) => p.html.replace(/<[^>]+>/g, ' ')).join('\n')}` : '';
     }
     if (activeModule === 'worksheets') {
-      const w = workspace.worksheets.find((x) => x.id === selectedIds.worksheets) || workspace.worksheets[0];
+      const w = selectedIds.worksheets ? workspace.worksheets.find((x) => x.id === selectedIds.worksheets) : undefined;
       return w ? `${w.title} (${w.subject}, ${w.gradeLevel})\n${w.elements.map((e) => e.content).join('\n')}` : '';
     }
     if (activeModule === 'exams') {
-      const ex = workspace.exams.find((x) => x.id === selectedIds.exams) || workspace.exams[0];
+      const ex = selectedIds.exams ? workspace.exams.find((x) => x.id === selectedIds.exams) : undefined;
       return ex ? `${ex.title} (${ex.subject})\n${ex.tasks.map((t) => `${t.title}: ${t.prompt}`).join('\n')}` : '';
     }
     if (activeModule === 'lessons') {
-      const lp = workspace.lessons.find((x) => x.id === selectedIds.lessons) || workspace.lessons[0];
+      const lp = selectedIds.lessons ? workspace.lessons.find((x) => x.id === selectedIds.lessons) : undefined;
       return lp ? `${lp.title} (${lp.subject}, ${lp.topic})` : '';
     }
     return '';
@@ -194,6 +194,20 @@ export default function App() {
     const insertTarget: ModuleId = ['documents', 'worksheets', 'exams', 'presentations'].includes(activeModule)
       ? activeModule
       : 'worksheets';
+
+    if (!selectedIds[insertTarget]) {
+      const firstId =
+        insertTarget === 'documents'
+          ? workspace.documents[0]?.id
+          : insertTarget === 'worksheets'
+          ? workspace.worksheets[0]?.id
+          : insertTarget === 'exams'
+          ? workspace.exams[0]?.id
+          : insertTarget === 'presentations'
+          ? workspace.presentations[0]?.id
+          : undefined;
+      if (firstId) setSelectedIds((p) => ({ ...p, [insertTarget]: firstId }));
+    }
 
     if (insertTarget !== activeModule) {
       setActiveModule(insertTarget);
@@ -253,6 +267,7 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => {
+                  setSelectedIds((p) => ({ ...p, [item.id]: undefined }));
                   setActiveModule(item.id);
                   setMobileNavOpen(false);
                 }}
@@ -496,6 +511,17 @@ export default function App() {
               media={workspace.media}
               onChangeMedia={(media) => setWorkspace((prev) => (prev ? { ...prev, media } : prev))}
               onInsertIntoModule={(target, dataUrl) => {
+                if (!selectedIds[target]) {
+                  const firstId =
+                    target === 'documents'
+                      ? workspace.documents[0]?.id
+                      : target === 'worksheets'
+                      ? workspace.worksheets[0]?.id
+                      : target === 'presentations'
+                      ? workspace.presentations[0]?.id
+                      : undefined;
+                  if (firstId) setSelectedIds((p) => ({ ...p, [target]: firstId }));
+                }
                 setActiveModule(target);
                 setPendingInsert({
                   target,
