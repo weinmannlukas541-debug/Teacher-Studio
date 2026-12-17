@@ -566,6 +566,17 @@ export default function App() {
                 setSelectedIds((p) => ({ ...p, exams: ex.id }));
                 setActiveModule('exams');
               }}
+              onImportTopicBundle={(worksheets, exams) => {
+                setWorkspace((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        worksheets: [...worksheets, ...prev.worksheets],
+                        exams: [...exams, ...prev.exams],
+                      }
+                    : prev
+                );
+              }}
               onInstantiateSpreadsheet={(ss) => {
                 setWorkspace((prev) => (prev ? { ...prev, spreadsheets: [ss, ...prev.spreadsheets] } : prev));
                 setSelectedIds((p) => ({ ...p, spreadsheets: ss.id }));

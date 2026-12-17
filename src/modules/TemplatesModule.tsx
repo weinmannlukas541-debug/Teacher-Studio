@@ -1,5 +1,22 @@
-import React, { useState } from 'react';
-import { ArrowRight, Search } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  ClipboardCheck,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  FileText,
+  FolderOpen,
+  GraduationCap,
+  Layers,
+  PackagePlus,
+  Search,
+  Sparkles,
+} from 'lucide-react';
 import {
   DocumentProject,
   ExamProject,
@@ -12,19 +29,29 @@ import {
 } from '../types/studio';
 import { uid } from '../services/storage';
 import { SUBJECT_WORKSHEET_TEMPLATES } from '../data/worksheetTemplates';
+import {
+  buildTopicKlassenarbeit,
+  buildTopicKurztests,
+  buildTopicWorksheets,
+  SUBJECT_CATEGORIES,
+  SUBJECT_TOPIC_PACKS,
+  SubjectCategoryName,
+  TopicPackSpec,
+} from '../data/subjectTopicPacks';
 
 interface TemplatesModuleProps {
   settings: TeacherSettings;
   onInstantiateDocument: (doc: DocumentProject) => void;
   onInstantiateWorksheet: (ws: WorksheetProject) => void;
   onInstantiateExam: (ex: ExamProject) => void;
+  onImportTopicBundle?: (worksheets: WorksheetProject[], exams: ExamProject[]) => void;
   onInstantiateSpreadsheet: (ss: SpreadsheetProject) => void;
   onInstantiatePresentation: (pres: PresentationProject) => void;
   onInstantiateLesson: (lp: LessonPlan) => void;
   onNavigate: (mod: ModuleId) => void;
 }
 
-const CATEGORIES = [
+const GENERAL_CATEGORIES = [
   'Alle',
   'Arbeitsblätter',
   'Klassenarbeiten',
@@ -43,13 +70,35 @@ const CATEGORIES = [
   'Monatspläne',
 ] as const;
 
+type TopCategoryTab = 'all_subjects' | SubjectCategoryName | 'general';
+
 interface TemplateCard {
   id: string;
-  category: (typeof CATEGORIES)[number];
+  category: (typeof GENERAL_CATEGORIES)[number];
   title: string;
   description: string;
   targetStudio: string;
   action: () => void;
+}
+
+function cloneWorksheetFresh(ws: WorksheetProject): WorksheetProject {
+  const now = new Date().toISOString();
+  return {
+    ...ws,
+    id: uid('ws'),
+    updatedAt: now,
+    elements: ws.elements.map((el) => ({ ...el, id: uid('wse') })),
+  };
+}
+
+function cloneExamFresh(ex: ExamProject): ExamProject {
+  const now = new Date().toISOString();
+  return {
+    ...ex,
+    id: uid('ex'),
+    updatedAt: now,
+    tasks: ex.tasks.map((t) => ({ ...t, id: uid('ext') })),
+  };
 }
 
 export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
@@ -57,13 +106,85 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
   onInstantiateDocument,
   onInstantiateWorksheet,
   onInstantiateExam,
+  onImportTopicBundle,
   onInstantiateSpreadsheet,
   onInstantiatePresentation,
   onInstantiateLesson,
   onNavigate,
 }) => {
-  const [cat, setCat] = useState<(typeof CATEGORIES)[number]>('Alle');
+  const [activeTab, setActiveTab] = useState<TopCategoryTab>('all_subjects');
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
+  const [generalCat, setGeneralCat] = useState<(typeof GENERAL_CATEGORIES)[number]>('Alle');
   const [query, setQuery] = useState('');
+  const [openSolutions, setOpenSolutions] = useState<Record<string, boolean>>({});
+  const [bundleImportedId, setBundleImportedId] = useState<string | null>(null);
+
+  const selectedTopic: TopicPackSpec | null = useMemo(
+    () => SUBJECT_TOPIC_PACKS.find((p) => p.id === selectedTopicId) ?? null,
+    [selectedTopicId]
+  );
+
+  const topicContent = useMemo(() => {
+    if (!selectedTopic) return null;
+    return {
+      worksheets: buildTopicWorksheets(selectedTopic, settings.teacherName, settings.schoolName),
+      kurztests: buildTopicKurztests(selectedTopic, settings.teacherName),
+      klassenarbeit: buildTopicKlassenarbeit(selectedTopic, settings.teacherName),
+    };
+  }, [selectedTopic, settings.teacherName, settings.schoolName]);
+
+  const toggleSolution = (id: string) => {
+    setOpenSolutions((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleSelectTab = (tab: TopCategoryTab) => {
+    setActiveTab(tab);
+    setSelectedTopicId(null);
+    setOpenSolutions({});
+    setBundleImportedId(null);
+  };
+
+  const handleOpenTopic = (pack: TopicPackSpec) => {
+    setSelectedTopicId(pack.id);
+    setOpenSolutions({});
+    setBundleImportedId(null);
+  };
+
+  const handleImportAllForTopic = () => {
+    if (!topicContent || !selectedTopic) return;
+    const freshWorksheets = topicContent.worksheets.map(cloneWorksheetFresh);
+    const freshExams = [
+      ...topicContent.kurztests.map(cloneExamFresh),
+      cloneExamFresh(topicContent.klassenarbeit),
+    ];
+    if (onImportTopicBundle) {
+      onImportTopicBundle(freshWorksheets, freshExams);
+    } else {
+      freshWorksheets.forEach(onInstantiateWorksheet);
+      freshExams.forEach(onInstantiateExam);
+    }
+    setBundleImportedId(selectedTopic.id);
+  };
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const matchingTopics = useMemo(() => {
+    return SUBJECT_TOPIC_PACKS.filter((p) => {
+      const subjectMatch =
+        activeTab === 'all_subjects' ||
+        activeTab === 'general' ||
+        p.subject === activeTab;
+      if (!subjectMatch) return false;
+      if (!normalizedQuery) return true;
+      return (
+        p.title.toLowerCase().includes(normalizedQuery) ||
+        p.subtitle.toLowerCase().includes(normalizedQuery) ||
+        p.description.toLowerCase().includes(normalizedQuery) ||
+        p.subject.toLowerCase().includes(normalizedQuery) ||
+        p.gradeLevel.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [activeTab, normalizedQuery]);
 
   const subjectWorksheetCards: TemplateCard[] = SUBJECT_WORKSHEET_TEMPLATES.map((tpl) => ({
     id: tpl.id,
@@ -74,7 +195,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
     action: () => onInstantiateWorksheet(tpl.build(settings.teacherName, settings.schoolName)),
   }));
 
-  const templates: TemplateCard[] = [
+  const generalTemplates: TemplateCard[] = [
     ...subjectWorksheetCards,
     {
       id: 'tpl_ws_station',
@@ -529,19 +650,456 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
     },
   ];
 
-  const visible = templates.filter(
+  const visibleGeneral = generalTemplates.filter(
     (t) =>
-      (cat === 'Alle' || t.category === cat) &&
-      (t.title.toLowerCase().includes(query.toLowerCase()) || t.description.toLowerCase().includes(query.toLowerCase()))
+      (generalCat === 'Alle' || t.category === generalCat) &&
+      (t.title.toLowerCase().includes(normalizedQuery) ||
+        t.description.toLowerCase().includes(normalizedQuery))
   );
 
+  // ==================== TOPIC DETAIL VIEW ====================
+  if (selectedTopic && topicContent) {
+    const isBundleImported = bundleImportedId === selectedTopic.id;
+
+    return (
+      <div className="mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
+        {/* Back navigation */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            onClick={() => setSelectedTopicId(null)}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-[#141720] dark:text-slate-200"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Zurück zu {activeTab === 'all_subjects' ? 'allen Fächern' : selectedTopic.subject}
+          </button>
+
+          <button
+            onClick={handleImportAllForTopic}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+              isBundleImported
+                ? 'bg-emerald-600 text-white'
+                : 'bg-[var(--accent)] text-white hover:opacity-90'
+            }`}
+          >
+            {isBundleImported ? (
+              <>
+                <CheckCircle2 className="h-4 w-4" />
+                4 Arbeitsblätter &amp; 4 Prüfungen gespeichert
+              </>
+            ) : (
+              <>
+                <PackagePlus className="h-4 w-4" />
+                Komplettes Paket (8 Dateien) ins Studio laden
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Topic Hero Banner */}
+        <div
+          className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#141720]"
+          style={{ borderTopWidth: 4, borderTopColor: selectedTopic.accentHex }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-3xl space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <span
+                  className="rounded-md px-2.5 py-0.5 text-white"
+                  style={{ backgroundColor: selectedTopic.accentHex }}
+                >
+                  {selectedTopic.subject}
+                </span>
+                <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  {selectedTopic.gradeLevel}
+                </span>
+                <span className="rounded-md bg-emerald-50 px-2.5 py-0.5 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                  Komplettpaket inkl. Musterlösungen
+                </span>
+              </div>
+              <h1 className="font-display text-2xl font-semibold text-slate-900 dark:text-white">
+                {selectedTopic.title}
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                {selectedTopic.description}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+                <div className="text-lg font-bold text-slate-900 dark:text-white">4</div>
+                <div className="text-[11px] text-slate-500">Arbeitsblätter</div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+                <div className="text-lg font-bold text-slate-900 dark:text-white">3</div>
+                <div className="text-[11px] text-slate-500">Kurztests</div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+                <div className="text-lg font-bold text-slate-900 dark:text-white">1</div>
+                <div className="text-[11px] text-slate-500">Klassenarbeit</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 md:grid-cols-2 dark:border-slate-800">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                Merksatz
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                {selectedTopic.merksatz}
+              </p>
+              {selectedTopic.formulaLatex && (
+                <div className="mt-2 inline-block rounded-lg bg-slate-100 px-3 py-1 font-mono text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                  {selectedTopic.formulaLatex}
+                </div>
+              )}
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                Lernziele der Einheit
+              </div>
+              <ul className="mt-1 space-y-1">
+                {selectedTopic.objectives.map((obj, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-1.5 text-xs text-slate-700 dark:text-slate-300"
+                  >
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                    <span>{obj}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        {/* SECTION 1: 4 LERNARBEITSBLÄTTER */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileText className="h-5 w-5 text-[var(--accent)]" />
+              <h2 className="font-display text-lg font-semibold">
+                Lernarbeitsblätter ({topicContent.worksheets.length})
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">
+              Aufeinander aufbauend: Einstieg → Übung → Vertiefung → Sicherung
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {topicContent.worksheets.map((ws, idx) => {
+              const solKey = `ws_${idx}`;
+              const showSol = Boolean(openSolutions[solKey]);
+              const taskElements = ws.elements.filter((e) => e.solutionText || e.showPoints);
+              const totalPoints = ws.elements.reduce(
+                (acc, e) => acc + (typeof e.points === 'number' ? e.points : 0),
+                0
+              );
+
+              return (
+                <div
+                  key={ws.id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#141720]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500">
+                      <span>
+                        Arbeitsblatt {idx + 1} · {ws.elements.length} Bausteine
+                      </span>
+                      {totalPoints > 0 && (
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          {totalPoints} Punkte
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-display mt-1.5 text-base font-semibold text-slate-900 dark:text-white">
+                      {ws.title}
+                    </h3>
+
+                    {/* Task preview badges */}
+                    <div className="mt-2.5 space-y-1">
+                      {taskElements.map((el) => (
+                        <div
+                          key={el.id}
+                          className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs dark:bg-slate-900/60"
+                        >
+                          <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                            {el.taskNumber ? `Aufgabe ${el.taskNumber}: ` : ''}
+                            {el.title || el.type}
+                          </span>
+                          {el.points ? (
+                            <span className="ml-2 shrink-0 text-[11px] text-slate-500">
+                              {el.points} P.
+                            </span>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Inline solution toggle */}
+                    {showSol && (
+                      <div className="mt-3 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
+                        <div className="font-semibold text-emerald-800 dark:text-emerald-300">
+                          Lösungen zu Arbeitsblatt {idx + 1}
+                        </div>
+                        {ws.elements
+                          .filter((e) => e.solutionText)
+                          .map((e) => (
+                            <div key={e.id} className="space-y-0.5 text-slate-700 dark:text-slate-200">
+                              <div className="font-semibold">
+                                {e.taskNumber ? `Aufgabe ${e.taskNumber}` : e.title}:
+                              </div>
+                              <div className="whitespace-pre-line text-slate-600 dark:text-slate-300">
+                                {e.solutionText}
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => toggleSolution(solKey)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      {showSol ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      {showSol ? 'Lösung ausblenden' : 'Lösung ansehen'}
+                    </button>
+
+                    <button
+                      onClick={() => onInstantiateWorksheet(cloneWorksheetFresh(ws))}
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
+                    >
+                      Im Arbeitsblatt-Editor öffnen
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* SECTION 2: 3 PASSENDE KURZTESTS */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ClipboardCheck className="h-5 w-5 text-[var(--accent)]" />
+              <h2 className="font-display text-lg font-semibold">
+                Passende Kurztests ({topicContent.kurztests.length})
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">
+              Inkl. Musterlösung, Erwartungshorizont &amp; Notenschlüssel
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {topicContent.kurztests.map((kt, idx) => {
+              const solKey = `kt_${idx}`;
+              const showSol = Boolean(openSolutions[solKey]);
+              const totalPoints = kt.tasks.reduce((sum, t) => sum + t.points, 0);
+
+              return (
+                <div
+                  key={kt.id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#141720]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
+                      <span>
+                        {kt.durationMinutes} Min. · {kt.difficulty}
+                      </span>
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        {totalPoints} Punkte
+                      </span>
+                    </div>
+
+                    <h3 className="font-display mt-1.5 text-base font-semibold text-slate-900 dark:text-white">
+                      {kt.title}
+                    </h3>
+
+                    <div className="mt-2.5 space-y-1.5">
+                      {kt.tasks.map((t) => (
+                        <div
+                          key={t.id}
+                          className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs dark:bg-slate-900/60"
+                        >
+                          <div className="flex items-center justify-between font-medium text-slate-700 dark:text-slate-200">
+                            <span className="truncate">
+                              {t.number}. {t.title}
+                            </span>
+                            <span className="ml-2 shrink-0 text-[11px] text-slate-500">
+                              {t.points} P.
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {showSol && (
+                      <div className="mt-3 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
+                        <div className="font-semibold text-emerald-800 dark:text-emerald-300">
+                          Musterlösungen (Kurztest {idx + 1})
+                        </div>
+                        {kt.tasks.map((t) => (
+                          <div key={t.id} className="space-y-0.5 text-slate-700 dark:text-slate-200">
+                            <div className="font-semibold">
+                              Aufgabe {t.number} ({t.points} P.):
+                            </div>
+                            <div className="whitespace-pre-line text-slate-600 dark:text-slate-300">
+                              {t.sampleSolution}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => toggleSolution(solKey)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      {showSol ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      {showSol ? 'Ausblenden' : 'Lösungen'}
+                    </button>
+
+                    <button
+                      onClick={() => onInstantiateExam(cloneExamFresh(kt))}
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
+                    >
+                      Kurztest öffnen
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* SECTION 3: 1 PASSENDE KLASSENARBEIT */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-[var(--accent)]" />
+              <h2 className="font-display text-lg font-semibold">
+                Passende Klassenarbeit (1)
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">
+              Vollständige 45-Minuten-Klassenarbeit (AFB I–III) mit Musterlösung &amp; Erwartungshorizont
+            </span>
+          </div>
+
+          {(() => {
+            const ka = topicContent.klassenarbeit;
+            const totalPoints = ka.tasks.reduce((sum, t) => sum + t.points, 0);
+            const showSol = Boolean(openSolutions['ka_main']);
+
+            return (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#141720]">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
+                      <span className="rounded-md bg-[var(--accent-soft)] px-2.5 py-0.5 font-semibold text-[var(--accent)]">
+                        Klassenarbeit
+                      </span>
+                      <span>{ka.durationMinutes} Minuten</span>
+                      <span>·</span>
+                      <span>{ka.tasks.length} Aufgaben (AFB I–III)</span>
+                      <span>·</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        {totalPoints} Gesamtpunkte
+                      </span>
+                    </div>
+                    <h3 className="font-display mt-1.5 text-lg font-semibold text-slate-900 dark:text-white">
+                      {ka.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">{ka.introText}</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => toggleSolution('ka_main')}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      {showSol ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      {showSol ? 'Musterlösungen ausblenden' : 'Musterlösungen & Erwartungshorizont'}
+                    </button>
+
+                    <button
+                      onClick={() => onInstantiateExam(cloneExamFresh(ka))}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                    >
+                      Klassenarbeit öffnen &amp; bearbeiten
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-5">
+                  {ka.tasks.map((t) => (
+                    <div
+                      key={t.id}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/60"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span className="font-semibold text-[var(--accent)]">{t.afbLevel}</span>
+                        <span>{t.points} P.</span>
+                      </div>
+                      <div className="mt-1 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                        {t.number}. {t.title}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {showSol && (
+                  <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs md:grid-cols-2 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+                    {ka.tasks.map((t) => (
+                      <div
+                        key={t.id}
+                        className="rounded-lg border border-emerald-200/70 bg-white/80 p-3 dark:border-emerald-900/40 dark:bg-slate-900/60"
+                      >
+                        <div className="flex items-center justify-between font-semibold text-emerald-800 dark:text-emerald-300">
+                          <span>
+                            Aufgabe {t.number}: {t.title}
+                          </span>
+                          <span>{t.points} P.</span>
+                        </div>
+                        <div className="mt-1 whitespace-pre-line text-slate-700 dark:text-slate-200">
+                          <strong>Lösung:</strong> {t.sampleSolution}
+                        </div>
+                        {t.expectation && (
+                          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <strong>Erwartung:</strong> {t.expectation}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </section>
+      </div>
+    );
+  }
+
+  // ==================== MAIN CATEGORIES & TOPICS BROWSER ====================
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6 lg:p-8">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
         <div>
-          <h1 className="font-display text-2xl font-semibold">Vorlagenbibliothek</h1>
+          <h1 className="font-display text-2xl font-semibold">Vorlagenbibliothek nach Fächern</h1>
           <p className="text-xs text-slate-500">
-            Alle Vorlagen öffnen sich als vollständig bearbeitbare Projekte im passenden Studio
+            8 Schulfächer mit je 5 Themen-Paketen (4 Lernarbeitsblätter, 3 Kurztests &amp; 1 Klassenarbeit inkl. Lösungen) sowie allgemeine Schulvorlagen
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
@@ -549,56 +1107,267 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Vorlagen durchsuchen…"
-            className="w-56 bg-transparent text-xs outline-none"
+            placeholder="Fach, Thema oder Vorlage suchen…"
+            className="w-60 bg-transparent text-xs outline-none"
           />
         </div>
       </div>
 
-      {/* Category Filter Buttons */}
+      {/* Top Subject Category Tabs */}
       <div className="flex flex-wrap gap-1.5">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c}
-            onClick={() => setCat(c)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              cat === c
-                ? 'bg-[var(--accent)] text-white'
-                : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-[#141720] dark:text-slate-300'
-            }`}
-          >
-            {c}
-          </button>
-        ))}
+        <button
+          onClick={() => handleSelectTab('all_subjects')}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+            activeTab === 'all_subjects'
+              ? 'bg-[var(--accent)] text-white'
+              : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-[#141720] dark:text-slate-300'
+          }`}
+        >
+          <Layers className="h-3.5 w-3.5" />
+          Alle Fächer (8)
+        </button>
+
+        {SUBJECT_CATEGORIES.map((sub) => {
+          const isActive = activeTab === sub.id;
+          return (
+            <button
+              key={sub.id}
+              onClick={() => handleSelectTab(sub.id)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                isActive
+                  ? 'text-white'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-[#141720] dark:text-slate-300'
+              }`}
+              style={isActive ? { backgroundColor: sub.accentHex } : undefined}
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: isActive ? '#ffffff' : sub.accentHex }}
+              />
+              {sub.label}
+            </button>
+          );
+        })}
+
+        <button
+          onClick={() => handleSelectTab('general')}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+            activeTab === 'general'
+              ? 'bg-[var(--accent)] text-white'
+              : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-[#141720] dark:text-slate-300'
+          }`}
+        >
+          <FileSpreadsheet className="h-3.5 w-3.5" />
+          Allgemeine Schulvorlagen
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {visible.map((tpl) => (
-          <div
-            key={tpl.id}
-            className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition-all hover:border-[var(--accent)] dark:border-slate-800 dark:bg-[#141720]"
-          >
-            <div>
-              <div className="text-[11px] font-medium text-slate-500">
-                {tpl.category} · {tpl.targetStudio}
-              </div>
-              <h3 className="font-display mt-1 text-base font-semibold text-slate-900 dark:text-white">
-                {tpl.title}
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                {tpl.description}
-              </p>
-            </div>
-            <button
-              onClick={tpl.action}
-              className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors"
-            >
-              Vorlage verwenden &amp; bearbeiten
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+      {/* VIEW A: ALL SUBJECTS OVERVIEW (when 'all_subjects' & no search query) */}
+      {activeTab === 'all_subjects' && !normalizedQuery && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {SUBJECT_CATEGORIES.map((sub) => {
+              const count = SUBJECT_TOPIC_PACKS.filter((p) => p.subject === sub.id).length;
+              return (
+                <button
+                  key={sub.id}
+                  onClick={() => handleSelectTab(sub.id)}
+                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-[#141720]"
+                  style={{ borderTopWidth: 4, borderTopColor: sub.accentHex }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-white"
+                        style={{ backgroundColor: sub.accentHex }}
+                      >
+                        <BookOpen className="h-4 w-4" />
+                      </span>
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        {count} Themen
+                      </span>
+                    </div>
+                    <h3 className="font-display mt-3 text-lg font-semibold text-slate-900 dark:text-white">
+                      {sub.label}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {sub.tagline}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] font-semibold text-slate-600 group-hover:text-[var(--accent)] dark:border-slate-800 dark:text-slate-300">
+                    <span>{count * 4} AB · {count * 3} Kurztests · {count} KA</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </button>
+              );
+            })}
           </div>
-        ))}
-      </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/40">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Sparkles className="h-4 w-4 text-[var(--accent)]" />
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Klicke oben oder auf ein Fach, um eines der 5 Unterrichtsthemen inklusive aller Lernarbeitsblätter, Kurztests, Klassenarbeit und Lösungen zu öffnen.
+                </span>
+              </div>
+              <button
+                onClick={() => handleSelectTab('general')}
+                className="text-xs font-semibold text-[var(--accent)] hover:underline"
+              >
+                Zu Stundenplänen, Elternbriefen &amp; Tabellen →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW B: TOPICS LIST FOR SELECTED SUBJECT OR SEARCH RESULTS */}
+      {((activeTab !== 'all_subjects' && activeTab !== 'general') ||
+        (activeTab === 'all_subjects' && normalizedQuery)) && (
+        <div className="space-y-4">
+          {activeTab !== 'all_subjects' && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-[#141720]">
+              <div className="flex items-center gap-3">
+                <span
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-white"
+                  style={{
+                    backgroundColor:
+                      SUBJECT_CATEGORIES.find((s) => s.id === activeTab)?.accentHex ?? '#0284c7',
+                  }}
+                >
+                  <GraduationCap className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
+                    Fachbereich {activeTab}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Wähle ein Thema aus — jedes Thema enthält 4 Lernarbeitsblätter, 3 Kurztests und 1 Klassenarbeit mit Lösungen.
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                {matchingTopics.length} Themen-Pakete
+              </span>
+            </div>
+          )}
+
+          {matchingTopics.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-700">
+              Keine Themen für „{query}“ gefunden.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {matchingTopics.map((pack) => (
+                <div
+                  key={pack.id}
+                  onClick={() => handleOpenTopic(pack)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleOpenTopic(pack);
+                    }
+                  }}
+                  className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition-all hover:border-[var(--accent)] hover:shadow-md dark:border-slate-800 dark:bg-[#141720]"
+                  style={{ borderLeftWidth: 4, borderLeftColor: pack.accentHex }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+                      <span style={{ color: pack.accentHex }}>{pack.subject}</span>
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {pack.gradeLevel}
+                      </span>
+                    </div>
+                    <h3 className="font-display mt-2 text-base font-semibold text-slate-900 dark:text-white">
+                      {pack.title}
+                    </h3>
+                    <div className="mt-0.5 text-xs font-medium text-slate-500">
+                      {pack.subtitle}
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      {pack.description}
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+                      <span className="rounded-md bg-blue-50 px-2 py-0.5 font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                        4 Lernarbeitsblätter
+                      </span>
+                      <span className="rounded-md bg-amber-50 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                        3 Kurztests
+                      </span>
+                      <span className="rounded-md bg-purple-50 px-2 py-0.5 font-medium text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
+                        1 Klassenarbeit
+                      </span>
+                      <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        inkl. Lösungen
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-white">
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    Themen-Paket öffnen
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW C: GENERAL TEMPLATES */}
+      {activeTab === 'general' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-1.5">
+            {GENERAL_CATEGORIES.map((c) => (
+              <button
+                key={c}
+                onClick={() => setGeneralCat(c)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  generalCat === c
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-[#141720] dark:text-slate-300'
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleGeneral.map((tpl) => (
+              <div
+                key={tpl.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition-all hover:border-[var(--accent)] dark:border-slate-800 dark:bg-[#141720]"
+              >
+                <div>
+                  <div className="text-[11px] font-medium text-slate-500">
+                    {tpl.category} · {tpl.targetStudio}
+                  </div>
+                  <h3 className="font-display mt-1 text-base font-semibold text-slate-900 dark:text-white">
+                    {tpl.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {tpl.description}
+                  </p>
+                </div>
+                <button
+                  onClick={tpl.action}
+                  className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
+                >
+                  Vorlage verwenden &amp; bearbeiten
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
