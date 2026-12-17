@@ -3,6 +3,11 @@ import { X, Download, Printer } from 'lucide-react';
 import { WorksheetProject } from '../types/studio';
 import { exportElementsToPdf } from '../services/exportService';
 import { WorksheetElementRenderer } from './WorksheetElementRenderer';
+import {
+  formatSheetVariables,
+  getPagePatternStyle,
+  WorksheetSheetDecorations,
+} from './WorksheetSheetDecorations';
 
 interface WorksheetPrintPreviewModalProps {
   open: boolean;
@@ -10,6 +15,7 @@ interface WorksheetPrintPreviewModalProps {
   worksheet: WorksheetProject;
   totalPoints: number;
   onUpdateWorksheet: (updater: (ws: WorksheetProject) => WorksheetProject) => void;
+  onOpenPrintSetup?: () => void;
 }
 
 export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProps> = ({
@@ -18,6 +24,7 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
   worksheet,
   totalPoints,
   onUpdateWorksheet,
+  onOpenPrintSetup,
 }) => {
   const [scope, setScope] = useState<'student' | 'solutions' | 'both'>('student');
   const [exporting, setExporting] = useState(false);
@@ -32,7 +39,28 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
   const solvableElements = useMemo(
     () =>
       worksheet.elements
-        .filter((el) => Boolean(el.taskNumber) || Boolean(el.solutionText) || ['multipleChoice', 'fillBlank', 'trueFalse', 'matching', 'ordering', 'sentenceBuilder', 'labeling', 'vocabList', 'calcBox', 'wordProblem'].includes(el.type))
+        .filter(
+          (el) =>
+            Boolean(el.taskNumber) ||
+            Boolean(el.solutionText) ||
+            [
+              'multipleChoice',
+              'fillBlank',
+              'trueFalse',
+              'matching',
+              'ordering',
+              'sentenceBuilder',
+              'labeling',
+              'vocabList',
+              'calcBox',
+              'wordProblem',
+              'wordSearch',
+              'anagram',
+              'clockFace',
+              'numberLine',
+              'fractionBar',
+            ].includes(el.type)
+        )
         .slice()
         .sort((a, b) => a.page - b.page || a.y - b.y || a.x - b.x),
     [worksheet.elements]
@@ -150,10 +178,17 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
           </button>
 
           <button
-            onClick={() => requestAnimationFrame(() => window.print())}
+            onClick={() => {
+              if (onOpenPrintSetup) {
+                onClose();
+                onOpenPrintSetup();
+              } else {
+                requestAnimationFrame(() => window.print());
+              }
+            }}
             className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-white hover:bg-slate-700"
           >
-            <Printer className="h-3.5 w-3.5" /> Drucken
+            <Printer className="h-3.5 w-3.5" /> Drucken…
           </button>
 
           <button
@@ -193,14 +228,17 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
                       transform: `scale(${scale})`,
                       transformOrigin: 'top left',
                       backgroundColor: worksheet.pageBgColor || '#ffffff',
+                      ...getPagePatternStyle(worksheet.pagePattern),
                     }}
                     className={`print-only-page print-clean relative overflow-hidden text-slate-900 shadow-2xl ${
                       grayscale ? 'ws-grayscale' : ''
                     }`}
                   >
+                    <WorksheetSheetDecorations worksheet={worksheet} />
+
                     {worksheet.showHeaderFooter !== false && worksheet.headerText && (
                       <div className="pointer-events-none absolute left-10 right-10 top-3 border-b border-slate-200 pb-1 text-[11px] text-slate-400">
-                        {worksheet.headerText}
+                        {formatSheetVariables(worksheet.headerText, worksheet, pageNum, totalPoints)}
                       </div>
                     )}
 
@@ -228,8 +266,10 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
                             fontFamily: el.fontFamily || 'DM Sans',
                             fontWeight: el.fontWeight || 'normal',
                             textAlign: el.textAlign || 'left',
+                            opacity: el.opacity ?? 1,
+                            transform: el.rotationDeg ? `rotate(${el.rotationDeg}deg)` : undefined,
                           }}
-                          className="print-clean absolute overflow-hidden"
+                          className={`print-clean absolute overflow-hidden ${el.boxShadow ? 'shadow-md' : ''}`}
                         >
                           <WorksheetElementRenderer
                             el={el}
@@ -242,7 +282,11 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
                     })}
 
                     <div className="pointer-events-none absolute bottom-3 left-10 right-10 flex items-center justify-between text-[11px] font-mono-tabular text-slate-400">
-                      <span>{worksheet.showHeaderFooter !== false ? worksheet.footerText || '' : ''}</span>
+                      <span>
+                        {worksheet.showHeaderFooter !== false
+                          ? formatSheetVariables(worksheet.footerText, worksheet, pageNum, totalPoints)
+                          : ''}
+                      </span>
                       <span>
                         {worksheet.subject} · {worksheet.gradeLevel}
                         {worksheet.showPageNumbers !== false ? ` · Seite ${pageNum} / ${worksheet.pageCount}` : ''}

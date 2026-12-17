@@ -21,7 +21,6 @@ import {
   Award,
   Image as ImageIcon,
   ArrowLeftRight,
-  SlidersHorizontal,
   Info,
   Minus,
   GitCommitHorizontal,
@@ -49,6 +48,23 @@ import {
   Hash,
   FolderOpen,
   X,
+  MessageSquare,
+  Clock,
+  Crosshair,
+  MoveHorizontal,
+  Percent,
+  CircleDot,
+  Grid3x3,
+  Shuffle,
+  Network,
+  GitCompare,
+  Scale,
+  CreditCard,
+  QrCode,
+  Palette,
+  Columns2,
+  CopyPlus,
+  ArrowDownWideNarrow,
 } from 'lucide-react';
 import {
   MediaItem,
@@ -65,7 +81,15 @@ import { WorksheetTaskGeneratorModal } from '../components/WorksheetTaskGenerato
 import { WorksheetSolutionView } from '../components/WorksheetSolutionView';
 import { WorksheetAiModal } from '../components/WorksheetAiModal';
 import { WorksheetPrintPreviewModal } from '../components/WorksheetPrintPreviewModal';
+import { WorksheetPrintSetupModal } from '../components/WorksheetPrintSetupModal';
+import { WorksheetImagePickerModal } from '../components/WorksheetImagePickerModal';
+import {
+  formatSheetVariables,
+  getPagePatternStyle,
+  WorksheetSheetDecorations,
+} from '../components/WorksheetSheetDecorations';
 import { SUBJECT_WORKSHEET_TEMPLATES } from '../data/worksheetTemplates';
+import { SHEET_DESIGN_PRESETS, SheetDesignPreset } from '../data/worksheetDesigns';
 
 interface WorksheetDesignerModuleProps {
   worksheets: WorksheetProject[];
@@ -114,6 +138,20 @@ const ELEMENT_PALETTE: {
   { type: 'table', label: 'Tabelle', icon: Table2 },
   { type: 'chart', label: 'Diagramm', icon: BarChart3 },
   { type: 'shape', label: 'Form / Pfeil', icon: Shapes },
+  { type: 'speechBubble', label: 'Sprechblase', icon: MessageSquare },
+  { type: 'clockFace', label: 'Uhrzeit', icon: Clock },
+  { type: 'coordinateSystem', label: 'Koordinaten', icon: Crosshair },
+  { type: 'numberLine', label: 'Zahlenstrahl', icon: MoveHorizontal },
+  { type: 'fractionBar', label: 'Bruchstreifen', icon: Percent },
+  { type: 'trafficLight', label: 'Ampel', icon: CircleDot },
+  { type: 'ratingScale', label: 'Bewertung', icon: Star },
+  { type: 'wordSearch', label: 'Suchsel', icon: Grid3x3 },
+  { type: 'anagram', label: 'Wörtersalat', icon: Shuffle },
+  { type: 'mindmap', label: 'Mindmap', icon: Network },
+  { type: 'vennDiagram', label: 'Venn-Kreise', icon: GitCompare },
+  { type: 'proContra', label: 'Pro & Contra', icon: Scale },
+  { type: 'profileCard', label: 'Steckbrief', icon: CreditCard },
+  { type: 'qrLinkBox', label: 'QR-Code Link', icon: QrCode },
   { type: 'divider', label: 'Trennlinie', icon: Minus },
   { type: 'pointsBox', label: 'Punktebox', icon: Award },
   { type: 'rubric', label: 'Bewertungsraster', icon: Award },
@@ -141,6 +179,16 @@ const TASK_EL_TYPES: WorksheetElementType[] = [
   'vocabList',
   'checklist',
   'timeline',
+  'clockFace',
+  'coordinateSystem',
+  'numberLine',
+  'fractionBar',
+  'wordSearch',
+  'anagram',
+  'mindmap',
+  'vennDiagram',
+  'proContra',
+  'profileCard',
 ];
 
 function cloneElements(els: WorksheetElement[]): WorksheetElement[] {
@@ -179,6 +227,8 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiInitialAction, setAiInitialAction] = useState<string>('generate_worksheet');
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
+  const [printSetupOpen, setPrintSetupOpen] = useState(false);
+  const [imagePickerOpen, setImagePickerOpen] = useState(false);
 
   // Undo / Redo & Clipboard
   const [undoStack, setUndoStack] = useState<WorksheetElement[][]>([]);
@@ -423,7 +473,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
   const addElement = (type: WorksheetElementType) => {
     if (!activeWs) return;
     if (type === 'image') {
-      imageUploadRef.current?.click();
+      setImagePickerOpen(true);
       return;
     }
     const isTask = TASK_EL_TYPES.includes(type);
@@ -437,10 +487,20 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
       x: 44,
       y: suggestedNextY,
       width:
-        type === 'title' || type === 'subtitle' || type === 'nameDate' || type === 'headerBanner' || type === 'divider'
+        type === 'title' ||
+        type === 'subtitle' ||
+        type === 'nameDate' ||
+        type === 'headerBanner' ||
+        type === 'divider' ||
+        type === 'numberLine' ||
+        type === 'proContra' ||
+        type === 'profileCard' ||
+        type === 'mindmap'
           ? fullW
-          : type === 'shape'
-          ? 200
+          : type === 'shape' || type === 'clockFace' || type === 'trafficLight'
+          ? 210
+          : type === 'coordinateSystem'
+          ? 260
           : Math.min(480, fullW),
       height:
         type === 'title'
@@ -449,18 +509,30 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           ? 24
           : type === 'subtitle' || type === 'nameDate'
           ? 44
-          : type === 'headerBanner'
-          ? 84
-          : type === 'shape'
-          ? 90
-          : type === 'gridBox' || type === 'drawingArea' || type === 'labeling'
-          ? 210
+          : type === 'headerBanner' || type === 'ratingScale' || type === 'fractionBar'
+          ? 92
+          : type === 'shape' || type === 'qrLinkBox' || type === 'trafficLight' || type === 'numberLine'
+          ? 110
+          : type === 'speechBubble'
+          ? 125
+          : type === 'gridBox' ||
+            type === 'drawingArea' ||
+            type === 'labeling' ||
+            type === 'coordinateSystem' ||
+            type === 'clockFace' ||
+            type === 'wordSearch' ||
+            type === 'mindmap' ||
+            type === 'vennDiagram' ||
+            type === 'proContra' ||
+            type === 'profileCard'
+          ? 220
           : type === 'multipleChoice' ||
             type === 'matching' ||
             type === 'trueFalse' ||
             type === 'fillBlank' ||
             type === 'ordering' ||
-            type === 'wordProblem'
+            type === 'wordProblem' ||
+            type === 'anagram'
           ? 175
           : 130,
       title:
@@ -490,6 +562,32 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           ? 'Satzbauaufgabe'
           : type === 'labeling'
           ? 'Abbildung beschriften'
+          : type === 'clockFace'
+          ? 'Uhrzeit ablesen / einzeichnen'
+          : type === 'coordinateSystem'
+          ? 'Koordinatensystem'
+          : type === 'numberLine'
+          ? 'Zahlenstrahl ergänzen'
+          : type === 'fractionBar'
+          ? 'Brüche darstellen'
+          : type === 'trafficLight'
+          ? 'Selbsteinschätzung'
+          : type === 'ratingScale'
+          ? 'Bewertung'
+          : type === 'wordSearch'
+          ? 'Wörtersuchsel'
+          : type === 'anagram'
+          ? 'Wörtersalat lösen'
+          : type === 'mindmap'
+          ? 'Mindmap'
+          : type === 'vennDiagram'
+          ? 'Vergleich (Venn-Diagramm)'
+          : type === 'proContra'
+          ? 'Pro- & Contra-Abwägung'
+          : type === 'profileCard'
+          ? 'Steckbrief'
+          : type === 'qrLinkBox'
+          ? 'Digitaler Zusatzmaterial-Link'
           : undefined,
       taskNumber: isTask ? nextTaskNum : undefined,
       showTaskNumber: [
@@ -503,6 +601,12 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
         'ordering',
         'sentenceBuilder',
         'labeling',
+        'clockFace',
+        'coordinateSystem',
+        'numberLine',
+        'fractionBar',
+        'wordSearch',
+        'anagram',
       ].includes(type),
       points: [
         'taskBox',
@@ -515,6 +619,11 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
         'ordering',
         'sentenceBuilder',
         'labeling',
+        'clockFace',
+        'numberLine',
+        'fractionBar',
+        'wordSearch',
+        'anagram',
       ].includes(type)
         ? 4
         : 0,
@@ -529,6 +638,11 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
         'ordering',
         'sentenceBuilder',
         'labeling',
+        'clockFace',
+        'numberLine',
+        'fractionBar',
+        'wordSearch',
+        'anagram',
       ].includes(type),
       content:
         type === 'title'
@@ -549,6 +663,30 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           ? 'Kriterien: Vollständigkeit · Fachsprache · Darstellung'
           : type === 'shape'
           ? 'Hinweis / Box'
+          : type === 'speechBubble'
+          ? 'Denkt daran, alle Rechenschritte sauber aufzuschreiben!'
+          : type === 'clockFace'
+          ? 'Lies die genaue Uhrzeit ab:'
+          : type === 'coordinateSystem'
+          ? 'Trage folgende Punkte ein: A(2|3), B(-3|1), C(4|-2).'
+          : type === 'numberLine'
+          ? 'Trage die fehlenden Zahlen in die Kästchen ein:'
+          : type === 'fractionBar'
+          ? 'Bestimme den dargestellten Bruch:'
+          : type === 'trafficLight'
+          ? 'Wie sicher fühlst du dich bei diesem Thema?'
+          : type === 'ratingScale'
+          ? 'Bewerte deinen eigenen Lernfortschritt:'
+          : type === 'wordSearch'
+          ? 'Finde alle versteckten Fachbegriffe (waagerecht und senkrecht):'
+          : type === 'anagram'
+          ? 'Bringe die Buchstaben in die richtige Reihenfolge:'
+          : type === 'vennDiagram'
+          ? 'Trage Unterschiede außen und Gemeinsamkeiten in der Mitte ein:'
+          : type === 'proContra'
+          ? 'Sammle Argumente für beide Seiten:'
+          : type === 'qrLinkBox'
+          ? 'Scanne den QR-Code für die interaktive Übung oder Video-Erklärung.'
           : type === 'ordering'
           ? 'Bringe die Schritte in die richtige Reihenfolge:'
           : type === 'sentenceBuilder'
@@ -559,6 +697,44 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           ? ''
           : 'Aufgabenstellung hier bearbeiten…',
       shapeKind: type === 'shape' ? 'rounded' : undefined,
+      bubbleTail: type === 'speechBubble' ? 'left' : undefined,
+      speakerName: type === 'speechBubble' ? 'Tipp' : undefined,
+      clockHour: type === 'clockFace' ? 9 : undefined,
+      clockMinute: type === 'clockFace' ? 15 : undefined,
+      clockEmpty: type === 'clockFace' ? false : undefined,
+      coordMinX: type === 'coordinateSystem' ? -5 : undefined,
+      coordMaxX: type === 'coordinateSystem' ? 5 : undefined,
+      coordMinY: type === 'coordinateSystem' ? -5 : undefined,
+      coordMaxY: type === 'coordinateSystem' ? 5 : undefined,
+      numberLineMin: type === 'numberLine' ? 0 : undefined,
+      numberLineMax: type === 'numberLine' ? 10 : undefined,
+      numberLineStep: type === 'numberLine' ? 1 : undefined,
+      numberLineHideValues: type === 'numberLine' ? true : undefined,
+      fractionNum: type === 'fractionBar' ? 3 : undefined,
+      fractionDen: type === 'fractionBar' ? 4 : undefined,
+      fractionEmpty: type === 'fractionBar' ? false : undefined,
+      ratingMax: type === 'ratingScale' ? 5 : undefined,
+      ratingStyle: type === 'ratingScale' ? 'stars' : undefined,
+      wordSearchWords: type === 'wordSearch' ? ['ATMOSPHAERE', 'OZEAN', 'KLIMA', 'SONNE'] : undefined,
+      wordSearchSize: type === 'wordSearch' ? 11 : undefined,
+      anagramWords: type === 'anagram' ? ['PHOTOSYNTHESE', 'ATMOSPHAERE', 'CHLOROPHYLL'] : undefined,
+      mindmapCenter: type === 'mindmap' ? 'Hauptthema' : undefined,
+      mindmapBranches: type === 'mindmap' ? ['Ursachen', 'Merkmale', 'Beispiele', 'Folgen'] : undefined,
+      vennLeftTitle: type === 'vennDiagram' ? 'Thema A' : undefined,
+      vennRightTitle: type === 'vennDiagram' ? 'Thema B' : undefined,
+      vennCenterTitle: type === 'vennDiagram' ? 'Gemeinsamkeiten' : undefined,
+      proItems: type === 'proContra' ? ['', '', ''] : undefined,
+      contraItems: type === 'proContra' ? ['', '', ''] : undefined,
+      profileFields:
+        type === 'profileCard'
+          ? [
+              { label: 'Name / Begriff', value: '' },
+              { label: 'Zeitraum / Herkunft', value: '' },
+              { label: 'Merkmale', value: '' },
+              { label: 'Besonderheit', value: '' },
+            ]
+          : undefined,
+      qrUrl: type === 'qrLinkBox' ? 'https://www.schule.de' : undefined,
       lineCount: type === 'writingLines' || type === 'freeAnswer' ? 5 : type === 'wordProblem' || type === 'sentenceBuilder' ? 3 : undefined,
       lineSpacingPx: 24,
       gridSizePx: 18,
@@ -585,6 +761,19 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           'labeling',
           'checklist',
           'timeline',
+          'clockFace',
+          'coordinateSystem',
+          'numberLine',
+          'fractionBar',
+          'trafficLight',
+          'ratingScale',
+          'wordSearch',
+          'anagram',
+          'mindmap',
+          'vennDiagram',
+          'proContra',
+          'profileCard',
+          'qrLinkBox',
         ].includes(type)
           ? 'solid'
           : 'none',
@@ -770,6 +959,147 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
         return { ...e, x: Math.max(40, pageWidth - 40 - e.width) };
       }),
     }));
+  };
+
+  const applyDesignPreset = (preset: SheetDesignPreset) => {
+    if (!activeWs) return;
+    updateWs((ws) => ({
+      ...ws,
+      designStyle: preset.id,
+      pageBgColor: preset.pageBgColor,
+      pagePattern: preset.pagePattern,
+      pageBorderStyle: preset.pageBorderStyle,
+      elements: ws.elements.map((el) => {
+        if (el.type === 'headerBanner') {
+          return {
+            ...el,
+            bgColor: preset.bannerBg,
+            textColor: preset.bannerText,
+            fontFamily: preset.elementFont,
+            borderRadius: preset.cardRadius,
+          };
+        }
+        if (el.type === 'title' || el.type === 'subtitle' || el.type === 'divider') {
+          return { ...el, fontFamily: preset.elementFont };
+        }
+        if (el.type === 'image') return el;
+        return {
+          ...el,
+          fontFamily: preset.elementFont,
+          bgColor: el.bgColor && el.bgColor !== 'transparent' ? preset.cardBg : preset.cardBg,
+          borderColor: preset.cardBorder,
+          borderRadius: preset.cardRadius,
+          borderStyle: el.borderStyle === 'none' ? 'none' : preset.cardBorderStyle,
+        };
+      }),
+    }));
+  };
+
+  const autoArrangePage = (cols: 1 | 2) => {
+    if (!activeWs) return;
+    const onPage = activeWs.elements
+      .filter((e) => e.page === activePage && !e.locked)
+      .slice()
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    if (onPage.length === 0) return;
+
+    const marginX = 44;
+    const usableW = pageWidth - marginX * 2;
+    const gap = 14;
+    const nextPositions = new Map<string, { x: number; y: number; width: number }>();
+
+    if (cols === 1) {
+      let curY = 44;
+      onPage.forEach((el) => {
+        nextPositions.set(el.id, { x: marginX, y: curY, width: Math.min(el.width, usableW) });
+        curY += el.height + gap;
+      });
+    } else {
+      const colW = Math.floor((usableW - gap) / 2);
+      let colY0 = 44;
+      let colY1 = 44;
+      onPage.forEach((el) => {
+        const isFull = ['title', 'subtitle', 'headerBanner', 'nameDate', 'divider', 'pointsBox'].includes(el.type);
+        if (isFull) {
+          const topY = Math.max(colY0, colY1);
+          nextPositions.set(el.id, { x: marginX, y: topY, width: usableW });
+          colY0 = topY + el.height + gap;
+          colY1 = colY0;
+        } else if (colY0 <= colY1) {
+          nextPositions.set(el.id, { x: marginX, y: colY0, width: colW });
+          colY0 += el.height + gap;
+        } else {
+          nextPositions.set(el.id, { x: marginX + colW + gap, y: colY1, width: colW });
+          colY1 += el.height + gap;
+        }
+      });
+    }
+
+    updateWs((ws) => ({
+      ...ws,
+      elements: ws.elements.map((e) => {
+        const p = nextPositions.get(e.id);
+        return p ? { ...e, x: p.x, y: p.y, width: p.width } : e;
+      }),
+    }));
+  };
+
+  const scrambleElementsList = (els: WorksheetElement[]): WorksheetElement[] =>
+    els.map((el) => {
+      if (el.type === 'multipleChoice' && el.options && el.options.length > 1) {
+        const paired = el.options.map((opt, idx) => ({
+          opt,
+          wasSingle: el.correctIndex === idx,
+          wasMulti: Boolean(el.correctIndices?.includes(idx)),
+        }));
+        for (let i = paired.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = paired[i];
+          paired[i] = paired[j];
+          paired[j] = tmp;
+        }
+        return {
+          ...el,
+          options: paired.map((p) => p.opt),
+          correctIndex: paired.findIndex((p) => p.wasSingle),
+          correctIndices: paired
+            .map((p, idx) => (p.wasMulti ? idx : -1))
+            .filter((idx) => idx >= 0),
+        };
+      }
+      if (el.type === 'ordering' && el.orderingItems && el.orderingItems.length > 1) {
+        const order = el.orderingItems.map((_, i) => i);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = order[i];
+          order[i] = order[j];
+          order[j] = tmp;
+        }
+        return { ...el, orderingDisplayOrder: order };
+      }
+      return el;
+    });
+
+  const shuffleTasksAndOptions = () => {
+    if (!activeWs) return;
+    updateWs((ws) => ({ ...ws, elements: scrambleElementsList(ws.elements) }));
+  };
+
+  const createVariantB = () => {
+    if (!activeWs) return;
+    const baseTitle = activeWs.title.replace(/\s*\(Gruppe [AB]\)$/i, '');
+    const variantB: WorksheetProject = {
+      ...JSON.parse(JSON.stringify(activeWs)),
+      id: uid('ws'),
+      title: `${baseTitle} (Gruppe B)`,
+      watermarkText: 'GRUPPE B',
+      elements: scrambleElementsList(cloneElements(activeWs.elements)),
+      updatedAt: new Date().toISOString(),
+    };
+    onChangeWorksheets([variantB, ...worksheets]);
+    onSelectId(variantB.id);
+    setActivePage(1);
+    setSelectedElIds([]);
   };
 
   const startDrag = (el: WorksheetElement, mode: 'move' | 'resize', ev: React.MouseEvent) => {
@@ -1280,12 +1610,12 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
               <button
                 onClick={() => {
                   setSelectedElIds([]);
-                  requestAnimationFrame(() => window.print());
+                  setPrintSetupOpen(true);
                 }}
-                className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
-                title="Drucken"
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                title="Druck-Einstellungen (Duplex, Umfang, Schwarz-Weiß)"
               >
-                <Printer className="h-3.5 w-3.5" />
+                <Printer className="h-3.5 w-3.5" /> Drucken
               </button>
             </div>
           </div>
@@ -1397,13 +1727,41 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={autoRenumberTasks}
                   className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   title="Alle Aufgaben automatisch neu nummerieren"
                 >
                   <Hash className="h-3 w-3" /> Nummerieren
+                </button>
+                <button
+                  onClick={() => autoArrangePage(1)}
+                  className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  title="Seite sauber untereinander anordnen"
+                >
+                  <ArrowDownWideNarrow className="h-3 w-3" /> 1-Spaltig
+                </button>
+                <button
+                  onClick={() => autoArrangePage(2)}
+                  className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  title="Aufgaben im 2-Spalten-Raster anordnen"
+                >
+                  <Columns2 className="h-3 w-3" /> 2-Spaltig
+                </button>
+                <button
+                  onClick={shuffleTasksAndOptions}
+                  className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  title="MC-Antworten & Reihenfolgen zufällig mischen"
+                >
+                  <Shuffle className="h-3 w-3" /> Mischen
+                </button>
+                <button
+                  onClick={createVariantB}
+                  className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  title="Dupliziert das Arbeitsblatt als Gruppe B mit gemischten Antworten"
+                >
+                  <CopyPlus className="h-3 w-3" /> Gruppe B
                 </button>
 
                 <select
@@ -1471,7 +1829,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                   }}
                   className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                 >
-                  <SlidersHorizontal className="h-3 w-3" /> Blatt
+                  <Palette className="h-3 w-3 text-[var(--accent)]" /> Designs (10)
                 </button>
               </div>
             </div>
@@ -1495,7 +1853,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                 onClick={(e) => {
                   if (e.target === e.currentTarget) setSelectedElIds([]);
                 }}
-                className="print-scroll-area flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
+                className="print-scroll-area print-shell-source flex-1 overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
               >
                 <div className="print-page-stack mx-auto flex flex-col items-center gap-8">
                   {Array.from({ length: activeWs.pageCount }).map((_, pageIdx) => {
@@ -1524,11 +1882,14 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                             transform: zoom === 1 ? undefined : `scale(${zoom})`,
                             transformOrigin: 'top left',
                             backgroundColor: activeWs.pageBgColor || '#ffffff',
+                            ...getPagePatternStyle(activeWs.pagePattern),
                           }}
                           className={`print-only-page print-clean relative select-none text-slate-900 shadow-lg ${
                             activeWs.grayscaleMode ? 'ws-grayscale' : ''
                           } ${activeWs.pageCount > 1 && activePage === pageNum ? 'ring-2 ring-[var(--accent)]/40' : ''}`}
                         >
+                          <WorksheetSheetDecorations worksheet={activeWs} />
+
                           {/* Printable margin guide */}
                           <div
                             className="no-print pointer-events-none absolute border border-dashed border-slate-200/70"
@@ -1542,7 +1903,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
 
                           {activeWs.showHeaderFooter !== false && activeWs.headerText && (
                             <div className="pointer-events-none absolute left-10 right-10 top-3 border-b border-slate-200 pb-1 text-[11px] text-slate-400">
-                              {activeWs.headerText}
+                              {formatSheetVariables(activeWs.headerText, activeWs, pageNum, totalWorksheetPoints)}
                             </div>
                           )}
 
@@ -1607,10 +1968,12 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                                   fontFamily: el.fontFamily || 'DM Sans',
                                   fontWeight: el.fontWeight || 'normal',
                                   textAlign: el.textAlign || 'left',
+                                  opacity: el.opacity ?? 1,
+                                  transform: el.rotationDeg ? `rotate(${el.rotationDeg}deg)` : undefined,
                                 }}
                                 className={`print-clean group absolute select-none overflow-hidden transition-shadow ${
                                   el.locked ? 'cursor-default' : 'cursor-move'
-                                } ${
+                                } ${el.boxShadow ? 'shadow-md' : ''} ${
                                   isSel
                                     ? 'ring-2 ring-[var(--accent)] shadow-md'
                                     : 'hover:ring-1 hover:ring-slate-300'
@@ -1648,7 +2011,11 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                           )}
 
                           <div className="pointer-events-none absolute bottom-3 left-10 right-10 flex items-center justify-between text-[11px] font-mono-tabular text-slate-400">
-                            <span>{activeWs.showHeaderFooter !== false ? activeWs.footerText || '' : ''}</span>
+                            <span>
+                              {activeWs.showHeaderFooter !== false
+                                ? formatSheetVariables(activeWs.footerText, activeWs, pageNum, totalWorksheetPoints)
+                                : ''}
+                            </span>
                             <span>
                               {activeWs.subject} · {activeWs.gradeLevel}
                               {activeWs.showPageNumbers !== false
@@ -2398,6 +2765,410 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                         </div>
                       )}
 
+                      {selectedEl.type === 'image' && (
+                        <div className="space-y-2">
+                          <label className="mb-1 block text-xs text-slate-500">Bilddarstellung</label>
+                          <select
+                            value={selectedEl.imageFit || 'contain'}
+                            onChange={(e) => updateSelected({ imageFit: e.target.value as 'contain' | 'cover' })}
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          >
+                            <option value="contain">Proportional einpassen</option>
+                            <option value="cover">Ausfüllend zuschneiden</option>
+                          </select>
+                          <button
+                            onClick={() => setImagePickerOpen(true)}
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            Anderes Bild / Clipart wählen…
+                          </button>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'speechBubble' && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Sprecher / Label</label>
+                            <input
+                              value={selectedEl.speakerName || ''}
+                              onChange={(e) => updateSelected({ speakerName: e.target.value })}
+                              className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Spitze</label>
+                            <select
+                              value={selectedEl.bubbleTail || 'left'}
+                              onChange={(e) => updateSelected({ bubbleTail: e.target.value as 'left' | 'right' })}
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            >
+                              <option value="left">Unten links</option>
+                              <option value="right">Unten rechts</option>
+                            </select>
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'clockFace' && (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="mb-1 block text-[11px] text-slate-500">Stunde (1–12)</label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={12}
+                                value={selectedEl.clockHour ?? 9}
+                                onChange={(e) => updateSelected({ clockHour: Number(e.target.value) })}
+                                className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] text-slate-500">Minute (0–59)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={59}
+                                value={selectedEl.clockMinute ?? 15}
+                                onChange={(e) => updateSelected({ clockMinute: Number(e.target.value) })}
+                                className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                          </div>
+                          <label className="flex items-center gap-2 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(selectedEl.clockEmpty)}
+                              onChange={(e) => updateSelected({ clockEmpty: e.target.checked })}
+                              className="rounded accent-[var(--accent)]"
+                            />
+                            Zeiger ausblenden (Schüler zeichnen ein)
+                          </label>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'coordinateSystem' && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">X min / max</label>
+                            <div className="flex gap-1">
+                              <input
+                                type="number"
+                                value={selectedEl.coordMinX ?? -5}
+                                onChange={(e) => updateSelected({ coordMinX: Number(e.target.value) })}
+                                className="w-1/2 rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                              <input
+                                type="number"
+                                value={selectedEl.coordMaxX ?? 5}
+                                onChange={(e) => updateSelected({ coordMaxX: Number(e.target.value) })}
+                                className="w-1/2 rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Y min / max</label>
+                            <div className="flex gap-1">
+                              <input
+                                type="number"
+                                value={selectedEl.coordMinY ?? -5}
+                                onChange={(e) => updateSelected({ coordMinY: Number(e.target.value) })}
+                                className="w-1/2 rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                              <input
+                                type="number"
+                                value={selectedEl.coordMaxY ?? 5}
+                                onChange={(e) => updateSelected({ coordMaxY: Number(e.target.value) })}
+                                className="w-1/2 rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'numberLine' && (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <div>
+                              <label className="mb-1 block text-[11px] text-slate-500">Start</label>
+                              <input
+                                type="number"
+                                value={selectedEl.numberLineMin ?? 0}
+                                onChange={(e) => updateSelected({ numberLineMin: Number(e.target.value) })}
+                                className="w-full rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] text-slate-500">Ende</label>
+                              <input
+                                type="number"
+                                value={selectedEl.numberLineMax ?? 10}
+                                onChange={(e) => updateSelected({ numberLineMax: Number(e.target.value) })}
+                                className="w-full rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] text-slate-500">Schritt</label>
+                              <input
+                                type="number"
+                                min={1}
+                                value={selectedEl.numberLineStep ?? 1}
+                                onChange={(e) => updateSelected({ numberLineStep: Number(e.target.value) || 1 })}
+                                className="w-full rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                          </div>
+                          <label className="flex items-center gap-2 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(selectedEl.numberLineHideValues)}
+                              onChange={(e) => updateSelected({ numberLineHideValues: e.target.checked })}
+                              className="rounded accent-[var(--accent)]"
+                            />
+                            Zwischenwerte ausblenden (Lücken)
+                          </label>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'fractionBar' && (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="mb-1 block text-[11px] text-slate-500">Zähler (oben)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={selectedEl.fractionNum ?? 3}
+                                onChange={(e) => updateSelected({ fractionNum: Number(e.target.value) })}
+                                className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] text-slate-500">Nenner (Teile)</label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={16}
+                                value={selectedEl.fractionDen ?? 4}
+                                onChange={(e) => updateSelected({ fractionDen: Number(e.target.value) || 4 })}
+                                className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                          </div>
+                          <label className="flex items-center gap-2 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(selectedEl.fractionEmpty)}
+                              onChange={(e) => updateSelected({ fractionEmpty: e.target.checked })}
+                              className="rounded accent-[var(--accent)]"
+                            />
+                            Ungefärbt (Schüler malen aus)
+                          </label>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'ratingScale' && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Stufen (3–6)</label>
+                            <input
+                              type="number"
+                              min={3}
+                              max={6}
+                              value={selectedEl.ratingMax ?? 5}
+                              onChange={(e) => updateSelected({ ratingMax: Number(e.target.value) })}
+                              className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Symbole</label>
+                            <select
+                              value={selectedEl.ratingStyle || 'stars'}
+                              onChange={(e) => updateSelected({ ratingStyle: e.target.value as 'stars' | 'smileys' })}
+                              className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            >
+                              <option value="stars">Sterne</option>
+                              <option value="smileys">Smileys</option>
+                            </select>
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'wordSearch' && (
+                        <div className="space-y-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Gittergröße (6–14)</label>
+                            <input
+                              type="number"
+                              min={6}
+                              max={14}
+                              value={selectedEl.wordSearchSize ?? 11}
+                              onChange={(e) => updateSelected({ wordSearchSize: Number(e.target.value) })}
+                              className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Suchwörter (eins pro Zeile)</label>
+                            <textarea
+                              rows={4}
+                              value={(selectedEl.wordSearchWords || []).join('\n')}
+                              onChange={(e) =>
+                                updateSelected({
+                                  wordSearchWords: e.target.value.split('\n').map((w) => w.trim()).filter(Boolean),
+                                })
+                              }
+                              className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'anagram' && (
+                        <div>
+                          <label className="mb-1 block text-xs text-slate-500">Zielwörter (eins pro Zeile, wird automatisch gemischt)</label>
+                          <textarea
+                            rows={4}
+                            value={(selectedEl.anagramWords || []).join('\n')}
+                            onChange={(e) =>
+                              updateSelected({
+                                anagramWords: e.target.value.split('\n').map((w) => w.trim()).filter(Boolean),
+                              })
+                            }
+                            className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          />
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'mindmap' && (
+                        <div className="space-y-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Zentraler Begriff</label>
+                            <input
+                              value={selectedEl.mindmapCenter || ''}
+                              onChange={(e) => updateSelected({ mindmapCenter: e.target.value })}
+                              className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Zweige (eins pro Zeile, leer für Lücken)</label>
+                            <textarea
+                              rows={4}
+                              value={(selectedEl.mindmapBranches || []).join('\n')}
+                              onChange={(e) => updateSelected({ mindmapBranches: e.target.value.split('\n') })}
+                              className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'vennDiagram' && (
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] text-slate-500">Kreis-Beschriftungen</label>
+                          <input
+                            value={selectedEl.vennLeftTitle || ''}
+                            onChange={(e) => updateSelected({ vennLeftTitle: e.target.value })}
+                            placeholder="Links"
+                            className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          />
+                          <input
+                            value={selectedEl.vennCenterTitle || ''}
+                            onChange={(e) => updateSelected({ vennCenterTitle: e.target.value })}
+                            placeholder="Schnittmenge"
+                            className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          />
+                          <input
+                            value={selectedEl.vennRightTitle || ''}
+                            onChange={(e) => updateSelected({ vennRightTitle: e.target.value })}
+                            placeholder="Rechts"
+                            className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          />
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'proContra' && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] text-emerald-700">Pro-Zeilen</label>
+                            <textarea
+                              rows={3}
+                              value={(selectedEl.proItems || []).join('\n')}
+                              onChange={(e) => updateSelected({ proItems: e.target.value.split('\n') })}
+                              className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-rose-700">Contra-Zeilen</label>
+                            <textarea
+                              rows={3}
+                              value={(selectedEl.contraItems || []).join('\n')}
+                              onChange={(e) => updateSelected({ contraItems: e.target.value.split('\n') })}
+                              className="w-full rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'profileCard' && (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-slate-500">Steckbrief-Felder</span>
+                            <button
+                              onClick={() =>
+                                updateSelected({
+                                  profileFields: [
+                                    ...(selectedEl.profileFields || []),
+                                    { label: 'Neues Feld', value: '' },
+                                  ],
+                                })
+                              }
+                              className="text-xs font-medium text-[var(--accent)]"
+                            >
+                              + Feld
+                            </button>
+                          </div>
+                          {(selectedEl.profileFields || []).map((pf, idx) => (
+                            <div key={idx} className="flex items-center gap-1">
+                              <input
+                                value={pf.label}
+                                onChange={(e) =>
+                                  updateSelected({
+                                    profileFields: (selectedEl.profileFields || []).map((x, i) =>
+                                      i === idx ? { ...x, label: e.target.value } : x
+                                    ),
+                                  })
+                                }
+                                placeholder="Feld"
+                                className="w-1/2 rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                              <input
+                                value={pf.value}
+                                onChange={(e) =>
+                                  updateSelected({
+                                    profileFields: (selectedEl.profileFields || []).map((x, i) =>
+                                      i === idx ? { ...x, value: e.target.value } : x
+                                    ),
+                                  })
+                                }
+                                placeholder="Vorgabe (leer=Linie)"
+                                className="w-1/2 rounded border border-slate-200 px-1.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {selectedEl.type === 'qrLinkBox' && (
+                        <div>
+                          <label className="mb-1 block text-xs text-slate-500">Ziel-URL für scannbaren QR-Code</label>
+                          <input
+                            value={selectedEl.qrUrl || ''}
+                            onChange={(e) => updateSelected({ qrUrl: e.target.value })}
+                            placeholder="https://..."
+                            className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          />
+                        </div>
+                      )}
+
                       {TASK_EL_TYPES.includes(selectedEl.type) && (
                         <div>
                           <label className="mb-1 block text-xs text-emerald-700 dark:text-emerald-400">
@@ -2650,6 +3421,46 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                         </div>
                       )}
 
+                      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/50">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">
+                              Deckkraft ({Math.round((selectedEl.opacity ?? 1) * 100)}%)
+                            </label>
+                            <input
+                              type="range"
+                              min={20}
+                              max={100}
+                              value={Math.round((selectedEl.opacity ?? 1) * 100)}
+                              onChange={(e) => updateSelected({ opacity: Number(e.target.value) / 100 })}
+                              className="w-full accent-[var(--accent)]"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">
+                              Drehung ({selectedEl.rotationDeg ?? 0}°)
+                            </label>
+                            <input
+                              type="range"
+                              min={-45}
+                              max={45}
+                              value={selectedEl.rotationDeg ?? 0}
+                              onChange={(e) => updateSelected({ rotationDeg: Number(e.target.value) })}
+                              className="w-full accent-[var(--accent)]"
+                            />
+                          </div>
+                        </div>
+                        <label className="flex items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selectedEl.boxShadow)}
+                            onChange={(e) => updateSelected({ boxShadow: e.target.checked })}
+                            className="rounded accent-[var(--accent)]"
+                          />
+                          Schatten unter Box anzeigen
+                        </label>
+                      </div>
+
                       <div className="flex gap-2">
                         <button
                           onClick={() => moveLayer('front')}
@@ -2669,7 +3480,96 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
 
                   {(!selectedEl || inspectorTab === 'sheet') && (
                     <div className="space-y-4">
-                      <h3 className="font-display text-xs font-semibold">Arbeitsblatt-Einstellungen</h3>
+                      <h3 className="font-display text-xs font-semibold">Arbeitsblatt-Design (10 Stile)</h3>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {SHEET_DESIGN_PRESETS.map((preset) => {
+                          const isActive = activeWs.designStyle === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              onClick={() => applyDesignPreset(preset)}
+                              title={preset.subtitle}
+                              className={`flex flex-col rounded-xl border p-2 text-left transition-colors ${
+                                isActive
+                                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                                  : 'border-slate-200 hover:border-slate-300 dark:border-slate-700'
+                              }`}
+                            >
+                              <div className="mb-1.5 flex h-4 w-full overflow-hidden rounded border border-slate-200">
+                                <div className="h-full w-2.5" style={{ backgroundColor: preset.previewAccent }} />
+                                <div className="h-full flex-1" style={{ backgroundColor: preset.previewBg }} />
+                              </div>
+                              <div className="truncate text-[11px] font-semibold text-slate-800 dark:text-slate-100">
+                                {preset.name}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] text-slate-500">Seitenmuster</label>
+                          <select
+                            value={activeWs.pagePattern || 'blank'}
+                            onChange={(e) =>
+                              updateWs((ws) => ({
+                                ...ws,
+                                pagePattern: e.target.value as WorksheetProject['pagePattern'],
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          >
+                            <option value="blank">Blanko</option>
+                            <option value="grid5">Kariert (5 mm)</option>
+                            <option value="grid4">Kariert (4 mm)</option>
+                            <option value="millimeter">Millimeterpapier</option>
+                            <option value="lined">Liniert</option>
+                            <option value="dots">Punktraster</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-slate-500">Seitenrahmen</label>
+                          <select
+                            value={activeWs.pageBorderStyle || 'none'}
+                            onChange={(e) =>
+                              updateWs((ws) => ({
+                                ...ws,
+                                pageBorderStyle: e.target.value as WorksheetProject['pageBorderStyle'],
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          >
+                            <option value="none">Ohne Rahmen</option>
+                            <option value="thin">Schlichte Linie</option>
+                            <option value="double">Doppelrahmen</option>
+                            <option value="dashed">Schnittkante</option>
+                            <option value="corners">Eckwinkel</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-500">Wasserzeichen (optional)</label>
+                        <input
+                          value={activeWs.watermarkText || ''}
+                          onChange={(e) => updateWs((ws) => ({ ...ws, watermarkText: e.target.value }))}
+                          placeholder="z.B. GRUPPE A, ENTWURF, KOPIE"
+                          className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                        />
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {['', 'GRUPPE A', 'GRUPPE B', 'ENTWURF', 'MUSTER'].map((w) => (
+                            <button
+                              key={w || 'none'}
+                              onClick={() => updateWs((ws) => ({ ...ws, watermarkText: w }))}
+                              className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500 hover:border-[var(--accent)] dark:border-slate-700"
+                            >
+                              {w || 'Aus'}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
 
                       <div className="grid grid-cols-2 gap-2">
                         <div>
@@ -2757,11 +3657,13 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[11px] text-slate-500">Kopfzeile</label>
+                        <label className="mb-1 block text-[11px] text-slate-500">
+                          Kopfzeile (Variablen: {'{{DATUM}}'}, {'{{FACH}}'}, {'{{KLASSE}}'}, {'{{PUNKTE}}'})
+                        </label>
                         <input
                           value={activeWs.headerText || ''}
                           onChange={(e) => updateWs((ws) => ({ ...ws, headerText: e.target.value }))}
-                          placeholder="z.B. Schule · Fach"
+                          placeholder="z.B. {{FACH}} · {{KLASSE}} · {{DATUM}}"
                           className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
                         />
                       </div>
@@ -2891,6 +3793,55 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           worksheet={activeWs}
           totalPoints={totalWorksheetPoints}
           onUpdateWorksheet={updateWs}
+          onOpenPrintSetup={() => setPrintSetupOpen(true)}
+        />
+      )}
+
+      {/* Pre-Print Duplex & Print Options Modal */}
+      {activeWs && (
+        <WorksheetPrintSetupModal
+          open={printSetupOpen}
+          onClose={() => setPrintSetupOpen(false)}
+          worksheet={activeWs}
+          activePage={activePage}
+          totalPoints={totalWorksheetPoints}
+          onUpdateWorksheet={updateWs}
+          onOpenFullPreview={() => setPrintPreviewOpen(true)}
+        />
+      )}
+
+      {/* Enhanced Image & School Clipart Picker Modal */}
+      {activeWs && (
+        <WorksheetImagePickerModal
+          open={imagePickerOpen}
+          onClose={() => setImagePickerOpen(false)}
+          media={media}
+          onInsertImage={({ imageUrl, title, caption, imageFit }) => {
+            if (selectedEl && selectedEl.type === 'image') {
+              updateSelected({ imageUrl, imageFit: imageFit || 'contain', ...(caption ? { content: caption } : {}) });
+              return;
+            }
+            const el: WorksheetElement = {
+              id: uid('wse'),
+              type: 'image',
+              page: activePage,
+              x: 60,
+              y: suggestedNextY,
+              width: 280,
+              height: 200,
+              title,
+              content: caption || '',
+              imageUrl,
+              imageFit: imageFit || 'contain',
+              borderWidth: 0,
+              borderStyle: 'none',
+              borderRadius: 8,
+              paddingPx: 4,
+            };
+            updateWs((ws) => ({ ...ws, elements: [...ws.elements, el] }));
+            setSelectedElIds([el.id]);
+            setInspectorTab('content');
+          }}
         />
       )}
 

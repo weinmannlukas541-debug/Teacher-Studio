@@ -112,6 +112,20 @@ export type WorksheetElementType =
   | 'labeling'
   | 'wordProblem'
   | 'shape'
+  | 'speechBubble'
+  | 'clockFace'
+  | 'coordinateSystem'
+  | 'numberLine'
+  | 'fractionBar'
+  | 'trafficLight'
+  | 'ratingScale'
+  | 'wordSearch'
+  | 'anagram'
+  | 'mindmap'
+  | 'vennDiagram'
+  | 'proContra'
+  | 'profileCard'
+  | 'qrLinkBox'
   | 'divider'
   | 'pointsBox'
   | 'rubric';
@@ -158,7 +172,41 @@ export interface WorksheetElement {
   lineHeight?: number;
   textAlign?: 'left' | 'center' | 'right';
   paddingPx?: number;
+  opacity?: number;
+  rotationDeg?: number;
+  boxShadow?: boolean;
+  imageFit?: 'contain' | 'cover';
   shapeKind?: 'rect' | 'rounded' | 'circle' | 'arrow' | 'callout' | 'line';
+  bubbleTail?: 'left' | 'right';
+  speakerName?: string;
+  clockHour?: number;
+  clockMinute?: number;
+  clockEmpty?: boolean;
+  coordMinX?: number;
+  coordMaxX?: number;
+  coordMinY?: number;
+  coordMaxY?: number;
+  numberLineMin?: number;
+  numberLineMax?: number;
+  numberLineStep?: number;
+  numberLineHideValues?: boolean;
+  fractionNum?: number;
+  fractionDen?: number;
+  fractionEmpty?: boolean;
+  ratingMax?: number;
+  ratingStyle?: 'stars' | 'smileys';
+  wordSearchWords?: string[];
+  wordSearchSize?: number;
+  anagramWords?: string[];
+  mindmapCenter?: string;
+  mindmapBranches?: string[];
+  vennLeftTitle?: string;
+  vennRightTitle?: string;
+  vennCenterTitle?: string;
+  proItems?: string[];
+  contraItems?: string[];
+  profileFields?: { label: string; value: string }[];
+  qrUrl?: string;
   options?: string[];
   correctIndex?: number;
   correctIndices?: number[];
@@ -196,7 +244,11 @@ export interface WorksheetProject {
   marginsMm?: { top: number; right: number; bottom: number; left: number };
   showPageNumbers?: boolean;
   grayscaleMode?: boolean;
-  designStyle?: 'schlicht' | 'modern' | 'schulbuch';
+  designStyle?: string;
+  pagePattern?: 'blank' | 'grid5' | 'grid4' | 'lined' | 'dots' | 'millimeter';
+  pageBorderStyle?: 'none' | 'thin' | 'double' | 'dashed' | 'corners';
+  watermarkText?: string;
+  duplexMode?: 'simplex' | 'duplex-long' | 'duplex-short';
   subjectTheme?: string;
   category?: string;
   tags?: string[];
@@ -346,6 +398,24 @@ export interface SpreadsheetProject {
 }
 
 /* ---------- 5. PRESENTATION STUDIO ---------- */
+export type PresentationAnimationEffect =
+  | 'none'
+  | 'fadeIn'
+  | 'slideUp'
+  | 'slideLeft'
+  | 'slideRight'
+  | 'zoomIn'
+  | 'bounce'
+  | 'flip';
+
+export type PresentationTransitionType =
+  | 'none'
+  | 'fade'
+  | 'slide'
+  | 'zoom'
+  | 'flip'
+  | 'wipe';
+
 export interface PresentationElement {
   id: string;
   type: 'text' | 'shape' | 'image' | 'table' | 'chart' | 'formula';
@@ -360,12 +430,18 @@ export interface PresentationElement {
   borderWidth?: number;
   borderRadius?: number;
   opacity?: number;
+  rotationDeg?: number;
+  boxShadow?: boolean;
   fontSize?: number;
   fontFamily?: string;
   fontWeight?: 'normal' | 'bold';
   fontStyle?: 'normal' | 'italic';
   align?: 'left' | 'center' | 'right';
-  shapeKind?: 'rect' | 'circle' | 'arrow' | 'badge';
+  shapeKind?: 'rect' | 'rounded' | 'circle' | 'arrow' | 'badge' | 'callout';
+  animationEffect?: PresentationAnimationEffect;
+  animationDelayMs?: number;
+  animationDurationMs?: number;
+  animationOrder?: number;
   tableData?: string[][];
   chartData?: { label: string; value: number }[];
   imageUrl?: string;
@@ -376,7 +452,14 @@ export interface PresentationSlide {
   id: string;
   title: string;
   background: string;
-  transition: 'none' | 'fade' | 'slide' | 'zoom';
+  bgGradient?: string;
+  bgPattern?: 'none' | 'dots' | 'grid' | 'diagonal';
+  themeId?: string;
+  accentColor?: string;
+  footerText?: string;
+  showSlideNumber?: boolean;
+  transition: PresentationTransitionType;
+  transitionDurationMs?: number;
   animation: 'none' | 'stagger' | 'pop';
   notes: string;
   elements: PresentationElement[];
@@ -386,6 +469,7 @@ export interface PresentationProject {
   id: string;
   folderId?: string;
   title: string;
+  themeId?: string;
   slides: PresentationSlide[];
   updatedAt: string;
 }

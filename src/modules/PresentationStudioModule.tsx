@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Trash2,
@@ -25,11 +25,33 @@ import {
   AlignCenter,
   AlignRight,
   Printer,
+  Sparkles,
+  Palette,
+  ArrowUp,
+  ArrowDown,
+  StickyNote,
+  Crosshair,
+  RotateCcw,
 } from 'lucide-react';
-import { MediaItem, PresentationElement, PresentationProject, PresentationSlide } from '../types/studio';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  MediaItem,
+  PresentationAnimationEffect,
+  PresentationElement,
+  PresentationProject,
+  PresentationSlide,
+  PresentationTransitionType,
+} from '../types/studio';
 import { uid } from '../services/storage';
 import { MathFormula } from '../components/MathFormula';
 import { exportElementsToPdf, exportPresentationToPptx } from '../services/exportService';
+import {
+  buildSlideFromLayout,
+  getSlidePatternCss,
+  PRESENTATION_THEMES,
+  PresentationTheme,
+  SlideLayoutKind,
+} from '../data/presentationDesigns';
 
 interface PresentationStudioModuleProps {
   presentations: PresentationProject[];
@@ -40,7 +62,142 @@ interface PresentationStudioModuleProps {
   pendingInsert?: { kind: string; content: string; latex?: string; nonce: number } | null;
 }
 
-const SLIDE_BG_PRESETS = ['#ffffff', '#f8fafc', '#eff6ff', '#fefce8', '#f0fdf4', '#1e293b', '#0f172a'];
+const SLIDE_BG_PRESETS = ['#ffffff', '#f8fafc', '#eff6ff', '#fefce8', '#f0fdf4', '#1e293b', '#0f172a', '#14332b'];
+
+const GRADIENT_PRESETS = [
+  { id: 'none', label: 'Einfarbig', css: '' },
+  { id: 'ocean', label: 'Ozean-Blau', css: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)' },
+  { id: 'emerald', label: 'Tafelgrün', css: 'linear-gradient(155deg, #14332b 0%, #064e3b 100%)' },
+  { id: 'sunset', label: 'Warm Pfirsich', css: 'linear-gradient(135deg, #fff7ed 0%, #fed7aa 100%)' },
+  { id: 'mint', label: 'Frisch Salbei', css: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)' },
+  { id: 'slate', label: 'Kühl Silber', css: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)' },
+];
+
+function isColorDark(hex?: string): boolean {
+  if (!hex || !hex.startsWith('#')) return false;
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 < 128;
+}
+
+function getSlideMotionProps(
+  transition: PresentationTransitionType,
+  durationMs = 420,
+  reducedMotion = false
+) {
+  if (reducedMotion || transition === 'none') {
+    return {
+      initial: { opacity: 1 },
+      animate: { opacity: 1 },
+      exit: { opacity: 1 },
+      transition: { duration: 0 },
+    };
+  }
+  const dur = Math.max(0.15, Math.min(1.5, durationMs / 1000));
+  if (transition === 'fade') {
+    return {
+      initial: { opacity: 0 },
+      animate: { opacity: 1 },
+      exit: { opacity: 0 },
+      transition: { duration: dur, ease: [0.16, 1, 0.3, 1] as const },
+    };
+  }
+  if (transition === 'slide') {
+    return {
+      initial: { opacity: 0, x: 80 },
+      animate: { opacity: 1, x: 0 },
+      exit: { opacity: 0, x: -80 },
+      transition: { duration: dur, ease: [0.16, 1, 0.3, 1] as const },
+    };
+  }
+  if (transition === 'zoom') {
+    return {
+      initial: { opacity: 0, scale: 0.9 },
+      animate: { opacity: 1, scale: 1 },
+      exit: { opacity: 0, scale: 1.06 },
+      transition: { duration: dur, ease: [0.16, 1, 0.3, 1] as const },
+    };
+  }
+  if (transition === 'flip') {
+    return {
+      initial: { opacity: 0, rotateY: 65, scale: 0.95 },
+      animate: { opacity: 1, rotateY: 0, scale: 1 },
+      exit: { opacity: 0, rotateY: -65, scale: 0.95 },
+      transition: { duration: dur, ease: [0.22, 1, 0.36, 1] as const },
+    };
+  }
+  // wipe
+  return {
+    initial: { clipPath: 'inset(0 100% 0 0)', opacity: 0.9 },
+    animate: { clipPath: 'inset(0 0% 0 0)', opacity: 1 },
+    exit: { clipPath: 'inset(0 0 0 100%)', opacity: 0.9 },
+    transition: { duration: dur, ease: [0.16, 1, 0.3, 1] as const },
+  };
+}
+
+function resolveEffectiveEffect(
+  el: PresentationElement,
+  slideAnim: PresentationSlide['animation']
+): PresentationAnimationEffect {
+  if (el.animationEffect && el.animationEffect !== 'none') return el.animationEffect;
+  if (slideAnim === 'stagger') return 'slideUp';
+  if (slideAnim === 'pop') return 'bounce';
+  return 'none';
+}
+
+function getElementAnimationProps(
+  el: PresentationElement,
+  slideAnim: PresentationSlide['animation'],
+  idx: number,
+  revealed: boolean,
+  reducedMotion = false
+) {
+  const eff = resolveEffectiveEffect(el, slideAnim);
+  if (reducedMotion) {
+    return {
+      initial: { opacity: revealed ? 1 : 0 },
+      animate: { opacity: revealed ? 1 : 0 },
+      transition: { duration: 0.1 },
+    };
+  }
+
+  const autoStaggerMs =
+    !el.animationEffect || el.animationEffect === 'none'
+      ? slideAnim === 'stagger'
+        ? idx * 110
+        : slideAnim === 'pop'
+        ? idx * 90
+        : 0
+      : 0;
+  const delaySec = ((el.animationDelayMs ?? 0) + autoStaggerMs) / 1000;
+  const durSec = Math.max(0.15, (el.animationDurationMs ?? 450) / 1000);
+
+  const hiddenByEffect: Record<PresentationAnimationEffect, Record<string, number>> = {
+    none: { opacity: revealed ? 1 : 0, x: 0, y: 0, scale: 1, rotateX: 0 },
+    fadeIn: { opacity: 0, x: 0, y: 0, scale: 1, rotateX: 0 },
+    slideUp: { opacity: 0, x: 0, y: 34, scale: 1, rotateX: 0 },
+    slideLeft: { opacity: 0, x: -56, y: 0, scale: 1, rotateX: 0 },
+    slideRight: { opacity: 0, x: 56, y: 0, scale: 1, rotateX: 0 },
+    zoomIn: { opacity: 0, x: 0, y: 0, scale: 0.72, rotateX: 0 },
+    bounce: { opacity: 0, x: 0, y: 18, scale: 0.65, rotateX: 0 },
+    flip: { opacity: 0, x: 0, y: 0, scale: 0.94, rotateX: 70 },
+  };
+
+  const initial = eff === 'none' ? { opacity: revealed ? 1 : 0 } : hiddenByEffect[eff];
+  const target = revealed
+    ? { opacity: 1, x: 0, y: 0, scale: 1, rotateX: 0 }
+    : hiddenByEffect[eff];
+
+  const transition =
+    eff === 'bounce'
+      ? { type: 'spring' as const, stiffness: 360, damping: 20, delay: delaySec }
+      : { duration: durSec, delay: delaySec, ease: [0.16, 1, 0.3, 1] as const };
+
+  return { initial, animate: target, transition };
+}
 
 export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> = ({
   presentations,
@@ -54,10 +211,20 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [selectedElId, setSelectedElId] = useState<string | null>(null);
   const [editingElId, setEditingElId] = useState<string | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<'design' | 'animate' | 'element'>('design');
   const [overviewMode, setOverviewMode] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  const [revealedStep, setRevealedStep] = useState(0);
+  const [showPresenterNotes, setShowPresenterNotes] = useState(false);
+  const [laserEnabled, setLaserEnabled] = useState(false);
+  const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
+  const [previewAnimKey, setPreviewAnimKey] = useState(0);
+  const [isTestingAnim, setIsTestingAnim] = useState(false);
+  const [testRevealStep, setTestRevealStep] = useState(99);
+  const [presentScale, setPresentScale] = useState(1);
   const [exportingPdf, setExportingPdf] = useState(false);
 
+  const reducedMotion = Boolean(useReducedMotion());
   const slideCanvasRef = useRef<HTMLDivElement | null>(null);
   const slideExportRefs = useRef<(HTMLDivElement | null)[]>([]);
   const imageUploadRef = useRef<HTMLInputElement | null>(null);
@@ -98,20 +265,89 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingInsert?.nonce]);
 
+  const maxSlideStep = useMemo(() => {
+    if (!activeSlide) return 0;
+    return activeSlide.elements.reduce((m, el) => Math.max(m, el.animationOrder || 0), 0);
+  }, [activeSlide]);
+
+  useEffect(() => {
+    if (!presenting) return;
+    const computeScale = () => {
+      const vw = window.innerWidth - 48;
+      const vh = window.innerHeight - (showPresenterNotes ? 210 : 120);
+      setPresentScale(Math.max(0.35, Math.min(1.5, Math.min(vw / 960, vh / 540))));
+    };
+    computeScale();
+    window.addEventListener('resize', computeScale);
+    return () => window.removeEventListener('resize', computeScale);
+  }, [presenting, showPresenterNotes]);
+
+  const goNextInPresentation = () => {
+    if (!activePres || !activeSlide) return;
+    if (revealedStep < maxSlideStep) {
+      setRevealedStep((s) => s + 1);
+      return;
+    }
+    if (activeSlideIdx < activePres.slides.length - 1) {
+      setActiveSlideIdx((i) => i + 1);
+      setRevealedStep(0);
+    }
+  };
+
+  const goPrevInPresentation = () => {
+    if (!activePres) return;
+    if (revealedStep > 0) {
+      setRevealedStep((s) => s - 1);
+      return;
+    }
+    if (activeSlideIdx > 0) {
+      const prevSlide = activePres.slides[activeSlideIdx - 1];
+      const prevMax = prevSlide.elements.reduce((m, el) => Math.max(m, el.animationOrder || 0), 0);
+      setActiveSlideIdx((i) => i - 1);
+      setRevealedStep(prevMax);
+    }
+  };
+
   useEffect(() => {
     if (!presenting || !activePres) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === ' ') {
-        setActiveSlideIdx((i) => Math.min(activePres.slides.length - 1, i + 1));
-      } else if (e.key === 'ArrowLeft') {
-        setActiveSlideIdx((i) => Math.max(0, i - 1));
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
+        goNextInPresentation();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        goPrevInPresentation();
+      } else if (e.key.toLowerCase() === 'n') {
+        setShowPresenterNotes((v) => !v);
+      } else if (e.key.toLowerCase() === 'l') {
+        setLaserEnabled((v) => !v);
       } else if (e.key === 'Escape') {
         setPresenting(false);
+        setLaserEnabled(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [presenting, activePres]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presenting, activePres, activeSlideIdx, revealedStep, maxSlideStep]);
+
+  useEffect(() => {
+    if (!isTestingAnim) return;
+    if (testRevealStep >= maxSlideStep) {
+      const endTimer = setTimeout(() => setIsTestingAnim(false), 1100);
+      return () => clearTimeout(endTimer);
+    }
+    const stepTimer = setTimeout(() => setTestRevealStep((s) => s + 1), 650);
+    return () => clearTimeout(stepTimer);
+  }, [isTestingAnim, testRevealStep, maxSlideStep]);
+
+  const triggerEditorAnimPreview = () => {
+    setSelectedElId(null);
+    setEditingElId(null);
+    setTestRevealStep(0);
+    setPreviewAnimKey((k) => k + 1);
+    setIsTestingAnim(true);
+  };
 
   const createPresentation = () => {
     const pres: PresentationProject = {
@@ -162,32 +398,108 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
     setSelectedElId(pres.slides[0].elements[0].id);
   };
 
-  const addSlide = () => {
+  const addSlide = (layout: SlideLayoutKind = 'titleText') => {
     if (!activePres) return;
-    const slide: PresentationSlide = {
-      id: uid('sl'),
-      title: `Folie ${activePres.slides.length + 1}`,
-      background: activeSlide?.background || '#ffffff',
-      transition: 'slide',
-      animation: 'none',
-      notes: '',
-      elements: [
-        {
-          id: uid('pe'),
-          type: 'text',
-          x: 64,
-          y: 48,
-          width: 820,
-          height: 60,
-          content: 'Folienüberschrift',
-          fontSize: 30,
-          fontWeight: 'bold',
-          textColor: activeSlide?.background === '#0f172a' || activeSlide?.background === '#1e293b' ? '#f8fafc' : '#0f172a',
-        },
-      ],
-    };
+    const currentTheme =
+      PRESENTATION_THEMES.find((t) => t.id === (activeSlide?.themeId || activePres.themeId)) ||
+      PRESENTATION_THEMES[0];
+    const slide = buildSlideFromLayout(layout, currentTheme, activePres.slides.length + 1);
+    if (!activeSlide?.themeId && activeSlide?.background) {
+      slide.background = activeSlide.background;
+      slide.bgGradient = activeSlide.bgGradient;
+      slide.bgPattern = activeSlide.bgPattern;
+    }
     updatePres((p) => ({ ...p, slides: [...p.slides, slide] }));
     setActiveSlideIdx(activePres.slides.length);
+  };
+
+  const duplicateSlide = (idx: number) => {
+    if (!activePres) return;
+    const src = activePres.slides[idx];
+    if (!src) return;
+    const copy: PresentationSlide = {
+      ...JSON.parse(JSON.stringify(src)),
+      id: uid('sl'),
+      title: `${src.title} (Kopie)`,
+      elements: src.elements.map((e) => ({ ...JSON.parse(JSON.stringify(e)), id: uid('pe') })),
+    };
+    const nextSlides = [...activePres.slides];
+    nextSlides.splice(idx + 1, 0, copy);
+    updatePres((p) => ({ ...p, slides: nextSlides }));
+    setActiveSlideIdx(idx + 1);
+  };
+
+  const moveSlide = (idx: number, dir: -1 | 1) => {
+    if (!activePres) return;
+    const target = idx + dir;
+    if (target < 0 || target >= activePres.slides.length) return;
+    const nextSlides = [...activePres.slides];
+    const [item] = nextSlides.splice(idx, 1);
+    nextSlides.splice(target, 0, item);
+    updatePres((p) => ({ ...p, slides: nextSlides }));
+    setActiveSlideIdx(target);
+  };
+
+  const applyThemeToSlideOrAll = (theme: PresentationTheme, allSlides: boolean) => {
+    if (!activePres) return;
+    const rethemeSlide = (sl: PresentationSlide): PresentationSlide => ({
+      ...sl,
+      themeId: theme.id,
+      background: theme.background,
+      bgGradient: theme.bgGradient,
+      bgPattern: theme.bgPattern,
+      accentColor: theme.accentColor,
+      elements: sl.elements.map((el, i) => {
+        if (el.type === 'text') {
+          return {
+            ...el,
+            fontFamily: theme.fontFamily,
+            textColor: i === 0 && (el.fontSize || 20) >= 26 ? theme.titleColor : theme.textColor,
+            ...(el.bgColor && el.bgColor !== 'transparent'
+              ? { bgColor: theme.cardBg, borderColor: theme.cardBorder }
+              : {}),
+          };
+        }
+        if (el.type === 'shape') {
+          return {
+            ...el,
+            fontFamily: theme.fontFamily,
+            bgColor: theme.cardBg,
+            borderColor: theme.accentColor,
+            textColor: theme.textColor,
+          };
+        }
+        if (el.type === 'formula') {
+          return {
+            ...el,
+            bgColor: theme.cardBg,
+            textColor: theme.textColor,
+          };
+        }
+        return el;
+      }),
+    });
+
+    updatePres((p) => ({
+      ...p,
+      themeId: allSlides ? theme.id : p.themeId,
+      slides: p.slides.map((sl, idx) =>
+        allSlides || idx === activeSlideIdx ? rethemeSlide(sl) : sl
+      ),
+    }));
+  };
+
+  const applyLayoutToCurrentSlide = (layout: SlideLayoutKind) => {
+    if (!activePres || !activeSlide) return;
+    const theme =
+      PRESENTATION_THEMES.find((t) => t.id === (activeSlide.themeId || activePres.themeId)) ||
+      PRESENTATION_THEMES[0];
+    const generated = buildSlideFromLayout(layout, theme, activeSlideIdx + 1);
+    updateSlide((s) => ({
+      ...s,
+      elements: generated.elements,
+    }));
+    setSelectedElId(null);
   };
 
   const addElement = (type: PresentationElement['type'], shapeKind?: PresentationElement['shapeKind']) => {
@@ -195,32 +507,53 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
       imageUploadRef.current?.click();
       return;
     }
-    const isDarkBg = activeSlide?.background === '#0f172a' || activeSlide?.background === '#1e293b';
+    const isDarkBg = isColorDark(activeSlide?.background);
+    const activeTheme =
+      PRESENTATION_THEMES.find((t) => t.id === (activeSlide?.themeId || activePres?.themeId)) ||
+      PRESENTATION_THEMES[0];
+
     const el: PresentationElement = {
       id: uid('pe'),
       type,
       shapeKind,
       x: 100,
       y: 140,
-      width: type === 'table' || type === 'chart' ? 420 : 320,
-      height: type === 'table' || type === 'chart' ? 210 : 120,
+      width: type === 'table' || type === 'chart' ? 420 : shapeKind === 'arrow' ? 240 : 320,
+      height: type === 'table' || type === 'chart' ? 210 : shapeKind === 'arrow' ? 70 : 120,
       content:
         type === 'text'
           ? 'Neues Textfeld (Doppelklick zum Bearbeiten)'
           : type === 'shape'
-          ? 'Kernbegriff / Hinweis'
+          ? shapeKind === 'badge'
+            ? 'NEU · MERKSATZ'
+            : shapeKind === 'arrow'
+            ? 'Nächster Schritt'
+            : 'Kernbegriff / Hinweis'
           : type === 'formula'
           ? 'Wichtige Formel'
           : 'Element',
-      bgColor: type === 'shape' ? '#eff6ff' : type === 'formula' ? '#f8fafc' : 'transparent',
-      borderColor: '#3b82f6',
-      borderWidth: type === 'shape' ? 2 : 0,
-      borderRadius: shapeKind === 'circle' ? 9999 : 14,
+      bgColor:
+        type === 'shape'
+          ? isDarkBg
+            ? activeTheme.cardBg
+            : '#eff6ff'
+          : type === 'formula'
+          ? isDarkBg
+            ? activeTheme.cardBg
+            : '#f8fafc'
+          : 'transparent',
+      borderColor: activeSlide?.accentColor || activeTheme.accentColor || '#3b82f6',
+      borderWidth: type === 'shape' && shapeKind !== 'arrow' ? 2 : 0,
+      borderRadius: shapeKind === 'circle' || shapeKind === 'badge' ? 9999 : 14,
       opacity: 1,
-      textColor: type === 'text' && isDarkBg ? '#f8fafc' : '#0f172a',
+      boxShadow: type === 'shape' && shapeKind !== 'arrow',
+      textColor: isDarkBg ? '#f8fafc' : '#0f172a',
       fontSize: 18,
-      fontFamily: 'DM Sans',
+      fontFamily: activeTheme.fontFamily || 'DM Sans',
       align: type === 'shape' ? 'center' : 'left',
+      animationEffect: 'slideUp',
+      animationDurationMs: 450,
+      animationOrder: 0,
       latex: type === 'formula' ? 'E = m \\cdot c^2' : undefined,
       tableData:
         type === 'table'
@@ -241,6 +574,7 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
     };
     updateSlide((s) => ({ ...s, elements: [...s.elements, el] }));
     setSelectedElId(el.id);
+    setInspectorTab('element');
   };
 
   const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -368,12 +702,40 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
       );
     }
     if (el.type === 'shape') {
+      if (el.shapeKind === 'arrow') {
+        return (
+          <div
+            style={{ opacity: el.opacity ?? 1 }}
+            className="flex h-full w-full items-center gap-2 px-2"
+          >
+            <div
+              className="flex flex-1 items-center justify-center rounded-l-md px-3 py-1.5 text-xs font-semibold"
+              style={{
+                backgroundColor: el.bgColor || '#eff6ff',
+                color: el.textColor || '#0f172a',
+                border: `2px solid ${el.borderColor || '#3b82f6'}`,
+                borderRight: 'none',
+                fontSize: `${el.fontSize || 16}px`,
+              }}
+            >
+              {el.content}
+            </div>
+            <div
+              className="h-0 w-0 border-y-[18px] border-l-[24px] border-y-transparent"
+              style={{ borderLeftColor: el.borderColor || '#3b82f6' }}
+            />
+          </div>
+        );
+      }
       return (
         <div
           style={{
             backgroundColor: el.bgColor || '#eff6ff',
             border: `${el.borderWidth ?? 2}px solid ${el.borderColor || '#3b82f6'}`,
-            borderRadius: el.shapeKind === 'circle' ? '9999px' : `${el.borderRadius ?? 14}px`,
+            borderRadius:
+              el.shapeKind === 'circle' || el.shapeKind === 'badge'
+                ? '9999px'
+                : `${el.borderRadius ?? 14}px`,
             color: el.textColor || '#0f172a',
             fontSize: `${el.fontSize || 16}px`,
             fontFamily: el.fontFamily || 'inherit',
@@ -382,7 +744,9 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
             textAlign: el.align || 'center',
             opacity: el.opacity ?? 1,
           }}
-          className="flex h-full w-full items-center justify-center whitespace-pre-wrap p-4"
+          className={`flex h-full w-full items-center justify-center whitespace-pre-wrap p-4 ${
+            el.boxShadow ? 'shadow-lg' : ''
+          }`}
         >
           {editableMode && editingElId === el.id ? (
             <textarea
@@ -415,7 +779,9 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
             borderRadius: `${el.borderRadius ?? 12}px`,
             opacity: el.opacity ?? 1,
           }}
-          className="flex h-full w-full flex-col items-center justify-center border border-slate-300/60 p-3"
+          className={`flex h-full w-full flex-col items-center justify-center border border-slate-300/60 p-3 ${
+            el.boxShadow ? 'shadow-md' : ''
+          }`}
         >
           {el.content && <div className="mb-1 text-xs opacity-75">{el.content}</div>}
           <div className="text-xl">
@@ -430,13 +796,13 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
           src={el.imageUrl}
           alt={el.content}
           style={{ borderRadius: el.borderRadius ? `${el.borderRadius}px` : undefined, opacity: el.opacity ?? 1 }}
-          className="h-full w-full object-contain"
+          className={`h-full w-full object-contain ${el.boxShadow ? 'shadow-lg' : ''}`}
         />
       );
     }
     if (el.type === 'table' && el.tableData) {
       return (
-        <table className="h-full w-full border-collapse bg-white text-xs text-slate-900">
+        <table className={`h-full w-full border-collapse bg-white text-xs text-slate-900 ${el.boxShadow ? 'shadow-md' : ''}`}>
           <tbody>
             {el.tableData.map((row, ri) => (
               <tr key={ri}>
@@ -457,14 +823,21 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
     if (el.type === 'chart' && el.chartData) {
       const maxV = Math.max(1, ...el.chartData.map((d) => d.value));
       return (
-        <div className="flex h-full w-full flex-col rounded-xl border border-slate-200 bg-white p-3 text-slate-900">
+        <div
+          className={`flex h-full w-full flex-col rounded-xl border border-slate-200 bg-white p-3 text-slate-900 ${
+            el.boxShadow ? 'shadow-md' : ''
+          }`}
+        >
           <div className="mb-2 text-xs font-semibold">{el.content || 'Diagramm'}</div>
           <div className="flex flex-1 items-end gap-4 border-b border-l border-slate-300 px-3 pt-2">
             {el.chartData.map((d, i) => (
               <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                 <div
-                  style={{ height: `${Math.round((d.value / maxV) * 80)}%` }}
-                  className="w-full rounded-t bg-[var(--accent)]"
+                  style={{
+                    height: `${Math.round((d.value / maxV) * 80)}%`,
+                    backgroundColor: activeSlide?.accentColor || 'var(--accent)',
+                  }}
+                  className="w-full rounded-t"
                 />
                 <span className="text-[11px]">{d.label}</span>
               </div>
@@ -547,7 +920,7 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="flex items-center justify-between px-3 py-2">
               <span className="text-xs font-semibold text-slate-500">Folien ({activePres.slides.length})</span>
-              <button onClick={addSlide} className="text-xs font-medium text-[var(--accent)] hover:underline">
+              <button onClick={() => addSlide('titleText')} className="text-xs font-medium text-[var(--accent)] hover:underline">
                 + Folie
               </button>
             </div>
@@ -566,28 +939,83 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                       : 'border-slate-200 hover:border-slate-300 dark:border-slate-800'
                   }`}
                 >
-                  <div className="mb-1 flex items-center justify-between text-[11px] font-medium">
+                  <div className="mb-1 flex items-center justify-between gap-1 text-[11px] font-medium">
                     <span className="truncate">{idx + 1}. {sl.title}</span>
-                    {activePres.slides.length > 1 && (
+                    <div className="hidden items-center gap-0.5 group-hover:flex">
+                      {idx > 0 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveSlide(idx, -1);
+                          }}
+                          className="rounded p-0.5 text-slate-400 hover:text-slate-700"
+                          title="Nach oben"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                      )}
+                      {idx < activePres.slides.length - 1 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveSlide(idx, 1);
+                          }}
+                          className="rounded p-0.5 text-slate-400 hover:text-slate-700"
+                          title="Nach unten"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                      )}
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          updatePres((p) => ({
-                            ...p,
-                            slides: p.slides.filter((_, i) => i !== idx),
-                          }));
-                          setActiveSlideIdx(Math.max(0, activeSlideIdx - 1));
+                          duplicateSlide(idx);
                         }}
-                        className="hidden text-red-500 group-hover:block"
+                        className="rounded p-0.5 text-slate-400 hover:text-[var(--accent)]"
+                        title="Folie duplizieren"
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Copy className="h-3 w-3" />
                       </button>
-                    )}
+                      {activePres.slides.length > 1 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updatePres((p) => ({
+                              ...p,
+                              slides: p.slides.filter((_, i) => i !== idx),
+                            }));
+                            setActiveSlideIdx(Math.max(0, activeSlideIdx - 1));
+                          }}
+                          className="rounded p-0.5 text-red-500"
+                          title="Folie löschen"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div
-                    style={{ backgroundColor: sl.background }}
-                    className="h-14 w-full rounded border border-slate-200/70"
-                  />
+                    style={{
+                      backgroundColor: sl.background,
+                      backgroundImage: sl.bgGradient || undefined,
+                    }}
+                    className="relative h-24 w-full overflow-hidden rounded border border-slate-200/70"
+                  >
+                    <div
+                      style={{ width: '960px', height: '540px', transform: 'scale(0.195)', transformOrigin: 'top left' }}
+                      className="pointer-events-none relative"
+                    >
+                      {sl.elements.map((el) => (
+                        <div
+                          key={el.id}
+                          style={{ left: `${el.x}px`, top: `${el.y}px`, width: `${el.width}px`, height: `${el.height}px` }}
+                          className="absolute"
+                        >
+                          {renderElementContent(el, false)}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -602,32 +1030,42 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
             <input
               value={activePres.title}
               onChange={(e) => updatePres((p) => ({ ...p, title: e.target.value }))}
-              className="mr-2 w-44 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="mr-1 w-40 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             />
-            <button onClick={() => addElement('text')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
+            <button onClick={() => addElement('text')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
               <Type className="h-3.5 w-3.5" /> Text
             </button>
-            <button onClick={() => addElement('shape', 'rect')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
-              <Square className="h-3.5 w-3.5" /> Form
+            <button onClick={() => addElement('shape', 'rounded')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
+              <Square className="h-3.5 w-3.5" /> Karte
             </button>
-            <button onClick={() => addElement('shape', 'circle')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
+            <button onClick={() => addElement('shape', 'circle')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
               <Circle className="h-3.5 w-3.5" /> Kreis
             </button>
-            <button onClick={() => addElement('formula')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
+            <button onClick={() => addElement('shape', 'arrow')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
+              <ChevronRight className="h-3.5 w-3.5" /> Pfeil
+            </button>
+            <button onClick={() => addElement('formula')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
               <Sigma className="h-3.5 w-3.5" /> Formel
             </button>
-            <button onClick={() => addElement('table')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
+            <button onClick={() => addElement('table')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
               <Table2 className="h-3.5 w-3.5" /> Tabelle
             </button>
-            <button onClick={() => addElement('chart')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
+            <button onClick={() => addElement('chart')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
               <BarChart3 className="h-3.5 w-3.5" /> Diagramm
             </button>
-            <button onClick={() => addElement('image')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
+            <button onClick={() => addElement('image')} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 dark:border-slate-700">
               <ImageIcon className="h-3.5 w-3.5" /> Bild
             </button>
             <input ref={imageUploadRef} type="file" accept="image/*" onChange={handleImageFile} className="hidden" />
 
             <div className="ml-auto flex items-center gap-1.5">
+              <button
+                onClick={triggerEditorAnimPreview}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] dark:border-slate-700"
+                title="Folienübergang & Element-Animationen testen"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Animation testen
+              </button>
               <button
                 onClick={() => setOverviewMode((v) => !v)}
                 className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium hover:bg-slate-50 dark:border-slate-700"
@@ -635,21 +1073,24 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                 <LayoutGrid className="h-3.5 w-3.5" /> Übersicht
               </button>
               <button
-                onClick={() => setPresenting(true)}
+                onClick={() => {
+                  setRevealedStep(0);
+                  setPresenting(true);
+                }}
                 className="flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1 text-xs font-medium text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
               >
                 <Play className="h-3.5 w-3.5" /> Präsentieren
               </button>
               <button
                 onClick={() => exportPresentationToPptx(activePres.slides, activePres.title, activePres.title)}
-                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium hover:bg-slate-50 dark:border-slate-700"
+                className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium hover:bg-slate-50 dark:border-slate-700"
               >
                 PPTX
               </button>
               <button
                 onClick={handleExportAllSlidesPdf}
                 disabled={exportingPdf}
-                className="flex items-center gap-1 rounded-lg bg-[var(--accent)] px-3 py-1 text-xs font-medium text-white disabled:opacity-60"
+                className="flex items-center gap-1 rounded-lg bg-[var(--accent)] px-2.5 py-1 text-xs font-medium text-white disabled:opacity-60"
               >
                 <Download className="h-3.5 w-3.5" /> {exportingPdf ? 'Export…' : 'PDF'}
               </button>
@@ -680,14 +1121,30 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                       }}
                       className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3 shadow-sm hover:border-[var(--accent)] dark:border-slate-800 dark:bg-[#141720]"
                     >
-                      <div className="mb-2 text-xs font-semibold">
-                        Folie {idx + 1}: {sl.title}
+                      <div className="mb-2 flex items-center justify-between text-xs font-semibold">
+                        <span>Folie {idx + 1}: {sl.title}</span>
+                        <span className="text-[11px] font-normal text-slate-400">
+                          {sl.transition} · {sl.elements.length} El.
+                        </span>
                       </div>
                       <div
-                        style={{ backgroundColor: sl.background }}
-                        className="relative h-40 w-full overflow-hidden rounded-lg border border-slate-200"
+                        style={{ backgroundColor: sl.background, backgroundImage: sl.bgGradient || undefined }}
+                        className="relative h-44 w-full overflow-hidden rounded-lg border border-slate-200"
                       >
-                        <div className="p-3 text-xs text-slate-600">{sl.elements.length} Elemente · Übergang: {sl.transition}</div>
+                        <div
+                          style={{ width: '960px', height: '540px', transform: 'scale(0.32)', transformOrigin: 'top left' }}
+                          className="pointer-events-none relative"
+                        >
+                          {sl.elements.map((el) => (
+                            <div
+                              key={el.id}
+                              style={{ left: `${el.x}px`, top: `${el.y}px`, width: `${el.width}px`, height: `${el.height}px` }}
+                              className="absolute"
+                            >
+                              {renderElementContent(el, false)}
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -703,54 +1160,99 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                 }}
                 className="no-print flex flex-1 flex-col items-center justify-center overflow-auto bg-[#e9ecf2] p-8 dark:bg-[#0b0d12]"
               >
-                <div
-                  ref={slideCanvasRef}
-                  onClick={(e) => {
-                    if (e.target === e.currentTarget) {
-                      setSelectedElId(null);
-                      setEditingElId(null);
-                    }
-                  }}
-                  style={{ width: '960px', height: '540px', backgroundColor: activeSlide.background }}
-                  className="print-clean relative shrink-0 overflow-hidden rounded-xl shadow-2xl"
-                >
-                  {activeSlide.elements.map((el) => {
-                    const isSel = selectedElId === el.id;
-                    return (
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`${activeSlide.id}-${previewAnimKey}`}
+                    ref={slideCanvasRef}
+                    onClick={(e) => {
+                      if (e.target === e.currentTarget) {
+                        setSelectedElId(null);
+                        setEditingElId(null);
+                      }
+                    }}
+                    {...(isTestingAnim
+                      ? getSlideMotionProps(activeSlide.transition, activeSlide.transitionDurationMs, reducedMotion)
+                      : { initial: false, animate: { opacity: 1, x: 0, scale: 1, rotateY: 0 } })}
+                    style={{
+                      width: '960px',
+                      height: '540px',
+                      backgroundColor: activeSlide.background,
+                      backgroundImage: activeSlide.bgGradient || undefined,
+                    }}
+                    className="print-clean relative shrink-0 overflow-hidden rounded-xl shadow-2xl"
+                  >
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={getSlidePatternCss(activeSlide.bgPattern, isColorDark(activeSlide.background))}
+                    />
+
+                    {activeSlide.elements.map((el, elIdx) => {
+                      const isSel = selectedElId === el.id;
+                      const isStepVisible = !isTestingAnim || (el.animationOrder || 0) <= testRevealStep;
+                      const animProps = isTestingAnim
+                        ? getElementAnimationProps(el, activeSlide.animation, elIdx, isStepVisible, reducedMotion)
+                        : { initial: false, animate: { opacity: 1, x: 0, y: 0, scale: 1, rotateX: 0 } };
+
+                      return (
+                        <motion.div
+                          key={el.id}
+                          onMouseDown={(e) => startDrag(el, 'move', e)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedElId(el.id);
+                            if (inspectorTab === 'design') setInspectorTab('element');
+                          }}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedElId(el.id);
+                            if (el.type === 'text' || el.type === 'shape') setEditingElId(el.id);
+                          }}
+                          {...animProps}
+                          style={{
+                            left: `${el.x}px`,
+                            top: `${el.y}px`,
+                            width: `${el.width}px`,
+                            height: `${el.height}px`,
+                            rotate: el.rotationDeg || 0,
+                          }}
+                          className={`print-clean absolute cursor-move select-none ${
+                            isSel ? 'ring-2 ring-[var(--accent)]' : 'hover:ring-1 hover:ring-slate-400/50'
+                          }`}
+                        >
+                          {renderElementContent(el, true)}
+                          {isSel && (
+                            <div
+                              onMouseDown={(e) => startDrag(el, 'resize', e)}
+                              onClick={(e) => e.stopPropagation()}
+                              className="no-print absolute bottom-0 right-0 h-3.5 w-3.5 cursor-nwse-resize rounded-tl bg-[var(--accent)]"
+                            />
+                          )}
+                          {(el.animationOrder || 0) > 0 && !isTestingAnim && (
+                            <span className="no-print pointer-events-none absolute -left-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 font-mono-tabular text-[10px] font-bold text-white shadow">
+                              {el.animationOrder}
+                            </span>
+                          )}
+                        </motion.div>
+                      );
+                    })}
+
+                    {/* Slide Footer & Slide Number */}
+                    {(activeSlide.footerText || activeSlide.showSlideNumber !== false) && (
                       <div
-                        key={el.id}
-                        onMouseDown={(e) => startDrag(el, 'move', e)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedElId(el.id);
-                        }}
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedElId(el.id);
-                          if (el.type === 'text' || el.type === 'shape') setEditingElId(el.id);
-                        }}
-                        style={{
-                          left: `${el.x}px`,
-                          top: `${el.y}px`,
-                          width: `${el.width}px`,
-                          height: `${el.height}px`,
-                        }}
-                        className={`print-clean absolute cursor-move select-none ${
-                          isSel ? 'ring-2 ring-[var(--accent)]' : 'hover:ring-1 hover:ring-slate-400/50'
+                        className={`pointer-events-none absolute bottom-3 left-8 right-8 flex items-center justify-between text-[11px] font-mono-tabular ${
+                          isColorDark(activeSlide.background) ? 'text-white/50' : 'text-slate-400'
                         }`}
                       >
-                        {renderElementContent(el, true)}
-                        {isSel && (
-                          <div
-                            onMouseDown={(e) => startDrag(el, 'resize', e)}
-                            onClick={(e) => e.stopPropagation()}
-                            className="no-print absolute bottom-0 right-0 h-3.5 w-3.5 cursor-nwse-resize rounded-tl bg-[var(--accent)]"
-                          />
-                        )}
+                        <span>{activeSlide.footerText || ''}</span>
+                        <span>
+                          {activeSlide.showSlideNumber !== false
+                            ? `${activeSlideIdx + 1} / ${activePres.slides.length}`
+                            : ''}
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
 
                 {/* Speaker Notes */}
                 <div className="no-print mt-4 w-[960px] rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#141720]">
@@ -766,96 +1268,421 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
               </div>
             )}
 
-            {/* Right Slide & Element Inspector */}
-            <div className="no-print w-80 shrink-0 space-y-5 overflow-y-auto border-l border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
-              <div className="space-y-3 border-b border-slate-200 pb-4 dark:border-slate-800">
-                <h3 className="font-display text-xs font-semibold">Folieneinstellungen</h3>
-                <div>
-                  <label className="mb-1 block text-[11px] text-slate-500">Folientitel</label>
-                  <input
-                    value={activeSlide.title}
-                    onChange={(e) => updateSlide((s) => ({ ...s, title: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-slate-500">Hintergrundfarbe &amp; Vorlagen</label>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="color"
-                      value={activeSlide.background}
-                      onChange={(e) => updateSlide((s) => ({ ...s, background: e.target.value }))}
-                      className="h-7 w-9 cursor-pointer rounded border border-slate-200"
-                    />
-                    {SLIDE_BG_PRESETS.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        onClick={() => updateSlide((s) => ({ ...s, background: hex }))}
-                        style={{ backgroundColor: hex }}
-                        className={`h-6 w-6 rounded-full border ${
-                          activeSlide.background.toLowerCase() === hex ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30' : 'border-slate-300'
-                        }`}
-                        title={hex}
+            {/* Right Slide, Design, Animation & Element Inspector */}
+            <div className="no-print flex w-84 shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#141720]">
+              <div className="flex border-b border-slate-200 bg-slate-50 p-1.5 dark:border-slate-800 dark:bg-slate-900">
+                <button
+                  onClick={() => setInspectorTab('design')}
+                  className={`flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium ${
+                    inspectorTab === 'design'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  <Palette className="h-3.5 w-3.5" /> Design
+                </button>
+                <button
+                  onClick={() => setInspectorTab('animate')}
+                  className={`flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium ${
+                    inspectorTab === 'animate'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" /> Animation
+                </button>
+                <button
+                  onClick={() => setInspectorTab('element')}
+                  disabled={!selectedEl}
+                  className={`flex-1 rounded-lg py-1.5 text-xs font-medium disabled:opacity-40 ${
+                    inspectorTab === 'element' && selectedEl
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  Element
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-5 overflow-y-auto p-4">
+                {inspectorTab === 'design' && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-slate-500">Folientitel</label>
+                      <input
+                        value={activeSlide.title}
+                        onChange={(e) => updateSlide((s) => ({ ...s, title: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                       />
-                    ))}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-slate-500">Übergang</label>
-                    <select
-                      value={activeSlide.transition}
-                      onChange={(e) => updateSlide((s) => ({ ...s, transition: e.target.value as PresentationSlide['transition'] }))}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
-                    >
-                      <option value="none">Keiner</option>
-                      <option value="fade">Überblenden</option>
-                      <option value="slide">Schieben</option>
-                      <option value="zoom">Zoom</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-slate-500">Animation</label>
-                    <select
-                      value={activeSlide.animation}
-                      onChange={(e) => updateSlide((s) => ({ ...s, animation: e.target.value as PresentationSlide['animation'] }))}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
-                    >
-                      <option value="none">Keine</option>
-                      <option value="stagger">Gestaffelt</option>
-                      <option value="pop">Hervorheben</option>
-                    </select>
-                  </div>
-                </div>
-                {media.length > 0 && (
-                  <div>
-                    <label className="mb-1 block text-[11px] text-slate-500">Bild aus Mediathek einfügen</label>
-                    <div className="grid grid-cols-3 gap-1">
-                      {media.slice(0, 6).map((m) => (
+                    </div>
+
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="text-xs font-semibold">10 Design-Themes</span>
                         <button
-                          key={m.id}
-                          onClick={() =>
-                            updateSlide((s) => ({
-                              ...s,
-                              elements: [
-                                ...s.elements,
-                                { id: uid('pe'), type: 'image', x: 160, y: 120, width: 280, height: 200, content: m.name, imageUrl: m.dataUrl },
-                              ],
-                            }))
-                          }
-                          className="overflow-hidden rounded border border-slate-200 p-0.5"
+                          onClick={() => {
+                            const activeTheme =
+                              PRESENTATION_THEMES.find((t) => t.id === (activeSlide.themeId || activePres.themeId)) ||
+                              PRESENTATION_THEMES[0];
+                            applyThemeToSlideOrAll(activeTheme, true);
+                          }}
+                          className="text-[11px] font-medium text-[var(--accent)] hover:underline"
                         >
-                          <img src={m.dataUrl} alt={m.name} className="h-10 w-full object-cover" />
+                          Auf alle Folien
                         </button>
-                      ))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {PRESENTATION_THEMES.map((theme) => {
+                          const isCurrent = (activeSlide.themeId || activePres.themeId) === theme.id;
+                          return (
+                            <button
+                              key={theme.id}
+                              onClick={() => applyThemeToSlideOrAll(theme, false)}
+                              title={theme.subtitle}
+                              className={`flex flex-col rounded-xl border p-2 text-left transition-colors ${
+                                isCurrent
+                                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                                  : 'border-slate-200 hover:border-slate-300 dark:border-slate-700'
+                              }`}
+                            >
+                              <div
+                                style={{
+                                  backgroundColor: theme.background,
+                                  backgroundImage: theme.bgGradient || undefined,
+                                }}
+                                className="mb-1.5 flex h-5 w-full items-center justify-between rounded border border-slate-300/60 px-1.5"
+                              >
+                                <span className="text-[9px] font-bold" style={{ color: theme.titleColor }}>
+                                  Aa
+                                </span>
+                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: theme.accentColor }} />
+                              </div>
+                              <div className="truncate text-[11px] font-semibold text-slate-800 dark:text-slate-100">
+                                {theme.name}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-1.5 text-xs font-semibold">Folien-Layouts</div>
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                        {(
+                          [
+                            { id: 'title', label: 'Titelfolie' },
+                            { id: 'titleText', label: 'Titel + Text' },
+                            { id: 'twoCol', label: '2 Spalten' },
+                            { id: 'focusCard', label: 'Merksatz-Fokus' },
+                            { id: 'threeCards', label: '3 Karten' },
+                            { id: 'blank', label: 'Leere Folie' },
+                          ] as { id: SlideLayoutKind; label: string }[]
+                        ).map((lay) => (
+                          <div key={lay.id} className="flex overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+                            <button
+                              onClick={() => applyLayoutToCurrentSlide(lay.id)}
+                              className="flex-1 bg-slate-50 px-2 py-1.5 text-left font-medium hover:bg-white dark:bg-slate-800"
+                              title="Aktuelle Folie umbauen"
+                            >
+                              {lay.label}
+                            </button>
+                            <button
+                              onClick={() => addSlide(lay.id)}
+                              className="border-l border-slate-200 px-2 py-1.5 text-[var(--accent)] hover:bg-[var(--accent-soft)] dark:border-slate-700"
+                              title="Als neue Folie hinzufügen"
+                            >
+                              +
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5 border-t border-slate-200 pt-3 dark:border-slate-800">
+                      <label className="block text-[11px] font-medium text-slate-500">Hintergrund, Verlauf &amp; Muster</label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          value={activeSlide.background}
+                          onChange={(e) => updateSlide((s) => ({ ...s, background: e.target.value, bgGradient: '' }))}
+                          className="h-7 w-9 cursor-pointer rounded border border-slate-200"
+                        />
+                        {SLIDE_BG_PRESETS.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            onClick={() => updateSlide((s) => ({ ...s, background: hex, bgGradient: '' }))}
+                            style={{ backgroundColor: hex }}
+                            className={`h-6 w-6 rounded-full border ${
+                              activeSlide.background.toLowerCase() === hex && !activeSlide.bgGradient
+                                ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30'
+                                : 'border-slate-300'
+                            }`}
+                            title={hex}
+                          />
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] text-slate-500">Verlauf</label>
+                          <select
+                            value={activeSlide.bgGradient || ''}
+                            onChange={(e) => updateSlide((s) => ({ ...s, bgGradient: e.target.value || undefined }))}
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          >
+                            {GRADIENT_PRESETS.map((g) => (
+                              <option key={g.id} value={g.css}>
+                                {g.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-slate-500">Muster</label>
+                          <select
+                            value={activeSlide.bgPattern || 'none'}
+                            onChange={(e) =>
+                              updateSlide((s) => ({ ...s, bgPattern: e.target.value as PresentationSlide['bgPattern'] }))
+                            }
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          >
+                            <option value="none">Ohne</option>
+                            <option value="dots">Punkte</option>
+                            <option value="grid">Karo-Raster</option>
+                            <option value="diagonal">Diagonal</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] text-slate-500">Fußzeile</label>
+                          <input
+                            value={activeSlide.footerText || ''}
+                            onChange={(e) => updateSlide((s) => ({ ...s, footerText: e.target.value }))}
+                            placeholder="Fach / Thema…"
+                            className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          />
+                        </div>
+                        <div className="flex items-end pb-1">
+                          <label className="flex items-center gap-1.5 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={activeSlide.showSlideNumber !== false}
+                              onChange={(e) => updateSlide((s) => ({ ...s, showSlideNumber: e.target.checked }))}
+                              className="rounded accent-[var(--accent)]"
+                            />
+                            Foliennummer
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    {media.length > 0 && (
+                      <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+                        <label className="mb-1 block text-[11px] text-slate-500">Bild aus Mediathek einfügen</label>
+                        <div className="grid grid-cols-3 gap-1">
+                          {media.slice(0, 6).map((m) => (
+                            <button
+                              key={m.id}
+                              onClick={() =>
+                                updateSlide((s) => ({
+                                  ...s,
+                                  elements: [
+                                    ...s.elements,
+                                    {
+                                      id: uid('pe'),
+                                      type: 'image',
+                                      x: 160,
+                                      y: 120,
+                                      width: 280,
+                                      height: 200,
+                                      content: m.name,
+                                      imageUrl: m.dataUrl,
+                                      animationEffect: 'zoomIn',
+                                      animationDurationMs: 450,
+                                      animationOrder: 0,
+                                    },
+                                  ],
+                                }))
+                              }
+                              className="overflow-hidden rounded border border-slate-200 p-0.5"
+                            >
+                              <img src={m.dataUrl} alt={m.name} className="h-10 w-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {inspectorTab === 'animate' && (
+                  <div className="space-y-4">
+                    <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/50">
+                      <h3 className="font-display text-xs font-semibold">Folien-Übergang</h3>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] text-slate-500">Effekt</label>
+                          <select
+                            value={activeSlide.transition}
+                            onChange={(e) =>
+                              updateSlide((s) => ({
+                                ...s,
+                                transition: e.target.value as PresentationTransitionType,
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          >
+                            <option value="none">Keiner</option>
+                            <option value="fade">Überblenden</option>
+                            <option value="slide">Schieben</option>
+                            <option value="zoom">Zoom</option>
+                            <option value="flip">3D-Drehung</option>
+                            <option value="wipe">Wischen</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] text-slate-500">Dauer (ms)</label>
+                          <input
+                            type="number"
+                            min={150}
+                            max={1500}
+                            step={50}
+                            value={activeSlide.transitionDurationMs ?? 420}
+                            onChange={(e) =>
+                              updateSlide((s) => ({ ...s, transitionDurationMs: Number(e.target.value) || 420 }))
+                            }
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-500">Auto-Animation aller Elemente</label>
+                        <select
+                          value={activeSlide.animation}
+                          onChange={(e) =>
+                            updateSlide((s) => ({ ...s, animation: e.target.value as PresentationSlide['animation'] }))
+                          }
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                        >
+                          <option value="none">Keine Standard-Animation</option>
+                          <option value="stagger">Gestaffelt einfliegen</option>
+                          <option value="pop">Federn / Pop-In</option>
+                        </select>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const { transition, transitionDurationMs, animation } = activeSlide;
+                          updatePres((p) => ({
+                            ...p,
+                            slides: p.slides.map((sl) => ({
+                              ...sl,
+                              transition,
+                              transitionDurationMs,
+                              animation,
+                            })),
+                          }));
+                        }}
+                        className="w-full rounded-lg border border-slate-200 bg-white py-1.5 text-[11px] font-medium text-slate-700 hover:border-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        Übergang auf alle Folien anwenden
+                      </button>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <h3 className="font-display text-xs font-semibold">Ausgewähltes Element animieren</h3>
+                      {!selectedEl ? (
+                        <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500 dark:border-slate-800">
+                          Klicken Sie ein Element auf der Folie an, um Effekt, Klick-Reihenfolge und Timing festzulegen.
+                        </div>
+                      ) : (
+                        <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Eingangseffekt</label>
+                            <select
+                              value={selectedEl.animationEffect || 'none'}
+                              onChange={(e) =>
+                                updateSelectedEl({
+                                  animationEffect: e.target.value as PresentationAnimationEffect,
+                                })
+                              }
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            >
+                              <option value="none">Automatisch / Keine</option>
+                              <option value="fadeIn">Sanft einblenden</option>
+                              <option value="slideUp">Von unten gleiten</option>
+                              <option value="slideLeft">Von links einfahren</option>
+                              <option value="slideRight">Von rechts einfahren</option>
+                              <option value="zoomIn">Hineinzoomen</option>
+                              <option value="bounce">Federn (Bounce)</option>
+                              <option value="flip">3D-Karten-Flip</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="mb-1 block text-[11px] text-slate-500">Auslöser beim Präsentieren</label>
+                            <select
+                              value={selectedEl.animationOrder ?? 0}
+                              onChange={(e) => updateSelectedEl({ animationOrder: Number(e.target.value) })}
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            >
+                              <option value={0}>Sofort mit Folienstart</option>
+                              <option value={1}>Bei Klick · Schritt 1</option>
+                              <option value={2}>Bei Klick · Schritt 2</option>
+                              <option value={3}>Bei Klick · Schritt 3</option>
+                              <option value={4}>Bei Klick · Schritt 4</option>
+                              <option value={5}>Bei Klick · Schritt 5</option>
+                            </select>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="mb-1 block text-[11px] text-slate-500">
+                                Verzögerung ({selectedEl.animationDelayMs ?? 0} ms)
+                              </label>
+                              <input
+                                type="range"
+                                min={0}
+                                max={1500}
+                                step={50}
+                                value={selectedEl.animationDelayMs ?? 0}
+                                onChange={(e) => updateSelectedEl({ animationDelayMs: Number(e.target.value) })}
+                                className="w-full accent-[var(--accent)]"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] text-slate-500">
+                                Dauer ({selectedEl.animationDurationMs ?? 450} ms)
+                              </label>
+                              <input
+                                type="range"
+                                min={150}
+                                max={1200}
+                                step={50}
+                                value={selectedEl.animationDurationMs ?? 450}
+                                onChange={(e) => updateSelectedEl({ animationDurationMs: Number(e.target.value) })}
+                                className="w-full accent-[var(--accent)]"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        onClick={triggerEditorAnimPreview}
+                        className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] py-2 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+                      >
+                        <Play className="h-3.5 w-3.5" /> Folien-Animation abspielen
+                      </button>
                     </div>
                   </div>
                 )}
-              </div>
 
-              {selectedEl ? (
-                <div className="space-y-3">
+                {inspectorTab === 'element' && (
+                  selectedEl ? (
+                    <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-display text-xs font-semibold">Element bearbeiten</h3>
                     <div className="flex gap-1">
@@ -1110,6 +1937,32 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                     </div>
                   </div>
 
+                  {/* Rotation & Shadow */}
+                  <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                    <div>
+                      <label className="mb-1 block text-[11px] text-slate-500">
+                        Drehung ({selectedEl.rotationDeg ?? 0}°)
+                      </label>
+                      <input
+                        type="range"
+                        min={-45}
+                        max={45}
+                        value={selectedEl.rotationDeg ?? 0}
+                        onChange={(e) => updateSelectedEl({ rotationDeg: Number(e.target.value) })}
+                        className="w-full accent-[var(--accent)]"
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedEl.boxShadow)}
+                        onChange={(e) => updateSelectedEl({ boxShadow: e.target.checked })}
+                        className="rounded accent-[var(--accent)]"
+                      />
+                      Schatten anzeigen
+                    </label>
+                  </div>
+
                   {/* Position & Size */}
                   <div className="grid grid-cols-4 gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
                     <div>
@@ -1150,11 +2003,13 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
                     </div>
                   </div>
                 </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500 dark:border-slate-800">
-                  Klicken Sie ein Element auf der Folie an, um Text, Farben, Schrift oder Position zu bearbeiten. Doppelklick bearbeitet Text direkt.
-                </div>
-              )}
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500 dark:border-slate-800">
+                      Klicken Sie ein Element auf der Folie an, um Text, Farben, Schrift oder Position zu bearbeiten. Doppelklick bearbeitet Text direkt.
+                    </div>
+                  )
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1166,7 +2021,7 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
               Noch keine Präsentation erstellt
             </h3>
             <p className="mt-1.5 text-xs text-slate-500">
-              Gestalten Sie Unterrichtsfolien mit Textfeldern, Formen, Formeln, Tabellen, Diagrammen und direktem Vollbild-Präsentationsmodus.
+              Gestalten Sie Unterrichtsfolien mit Designs, Folienübergängen, Element-Animationen, Formeln, Tabellen, Diagrammen und direktem Vollbild-Präsentationsmodus.
             </p>
             <button
               onClick={createPresentation}
@@ -1178,50 +2033,170 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
         </div>
       )}
 
-      {/* Fullscreen Presentation Mode */}
+      {/* Fullscreen Presentation Mode with Real Transitions, Step Animations, Notes & Laser */}
       {presenting && activePres && activeSlide && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black p-6">
+        <div
+          onMouseMove={(e) => {
+            if (laserEnabled) setLaserPos({ x: e.clientX, y: e.clientY });
+          }}
+          className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-black p-6 ${
+            laserEnabled ? 'cursor-none' : ''
+          }`}
+        >
           <button
-            onClick={() => setPresenting(false)}
-            className="absolute right-6 top-6 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+            onClick={() => {
+              setPresenting(false);
+              setLaserEnabled(false);
+            }}
+            className="absolute right-6 top-5 z-20 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+            title="Beenden (Esc)"
           >
             <X className="h-5 w-5" />
           </button>
+
           <div
-            style={{ width: '960px', height: '540px', backgroundColor: activeSlide.background }}
-            className="relative max-h-[82vh] max-w-[92vw] overflow-hidden rounded-xl shadow-2xl transition-all duration-300"
+            onClick={goNextInPresentation}
+            style={{
+              width: `${Math.round(960 * presentScale)}px`,
+              height: `${Math.round(540 * presentScale)}px`,
+              perspective: '1200px',
+            }}
+            className="relative flex items-center justify-center"
           >
-            {activeSlide.elements.map((el) => (
-              <div
-                key={el.id}
-                style={{ left: `${el.x}px`, top: `${el.y}px`, width: `${el.width}px`, height: `${el.height}px` }}
-                className="absolute"
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeSlide.id}
+                {...getSlideMotionProps(activeSlide.transition, activeSlide.transitionDurationMs, reducedMotion)}
+                style={{
+                  width: '960px',
+                  height: '540px',
+                  transform: `scale(${presentScale})`,
+                  transformOrigin: 'center center',
+                  backgroundColor: activeSlide.background,
+                  backgroundImage: activeSlide.bgGradient || undefined,
+                }}
+                className="relative shrink-0 overflow-hidden rounded-xl shadow-2xl"
               >
-                {renderElementContent(el, false)}
-              </div>
-            ))}
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={getSlidePatternCss(activeSlide.bgPattern, isColorDark(activeSlide.background))}
+                />
+
+                {activeSlide.elements.map((el, idx) => {
+                  const isRevealed = (el.animationOrder || 0) <= revealedStep;
+                  const animProps = getElementAnimationProps(
+                    el,
+                    activeSlide.animation,
+                    idx,
+                    isRevealed,
+                    reducedMotion
+                  );
+                  return (
+                    <motion.div
+                      key={el.id}
+                      {...animProps}
+                      style={{
+                        left: `${el.x}px`,
+                        top: `${el.y}px`,
+                        width: `${el.width}px`,
+                        height: `${el.height}px`,
+                        rotate: el.rotationDeg || 0,
+                        pointerEvents: isRevealed ? 'auto' : 'none',
+                      }}
+                      className="absolute"
+                    >
+                      {renderElementContent(el, false)}
+                    </motion.div>
+                  );
+                })}
+
+                {(activeSlide.footerText || activeSlide.showSlideNumber !== false) && (
+                  <div
+                    className={`pointer-events-none absolute bottom-3 left-8 right-8 flex items-center justify-between text-[11px] font-mono-tabular ${
+                      isColorDark(activeSlide.background) ? 'text-white/50' : 'text-slate-400'
+                    }`}
+                  >
+                    <span>{activeSlide.footerText || ''}</span>
+                    <span>
+                      {activeSlide.showSlideNumber !== false
+                        ? `${activeSlideIdx + 1} / ${activePres.slides.length}`
+                        : ''}
+                    </span>
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
-          <div className="mt-5 flex items-center gap-4 text-sm text-white">
+
+          {showPresenterNotes && (
+            <div className="mt-3 w-full max-w-3xl rounded-xl border border-white/15 bg-slate-900/90 px-4 py-2.5 text-xs text-slate-200">
+              <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Vortragsnotizen · Folie {activeSlideIdx + 1}
+              </div>
+              <p className="whitespace-pre-wrap">{activeSlide.notes || 'Keine Notizen zu dieser Folie hinterlegt.'}</p>
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-white">
             <button
-              onClick={() => setActiveSlideIdx((i) => Math.max(0, i - 1))}
-              disabled={activeSlideIdx === 0}
+              onClick={goPrevInPresentation}
+              disabled={activeSlideIdx === 0 && revealedStep === 0}
               className="rounded-lg bg-white/15 p-2 hover:bg-white/25 disabled:opacity-40"
+              title="Zurück (Pfeil links)"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="font-mono-tabular">
               Folie {activeSlideIdx + 1} / {activePres.slides.length}
+              {maxSlideStep > 0 ? ` · Schritt ${revealedStep} / ${maxSlideStep}` : ''}
             </span>
             <button
-              onClick={() => setActiveSlideIdx((i) => Math.min(activePres.slides.length - 1, i + 1))}
-              disabled={activeSlideIdx === activePres.slides.length - 1}
+              onClick={goNextInPresentation}
+              disabled={activeSlideIdx === activePres.slides.length - 1 && revealedStep >= maxSlideStep}
               className="rounded-lg bg-white/15 p-2 hover:bg-white/25 disabled:opacity-40"
+              title="Weiter (Pfeil rechts / Leertaste)"
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-4 w-4" />
+            </button>
+
+            <div className="mx-1 h-4 w-px bg-white/20" />
+
+            <button
+              onClick={() => setRevealedStep(0)}
+              className="flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 hover:bg-white/20"
+              title="Folie von vorn abspielen"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Neustart
+            </button>
+            <button
+              onClick={() => setShowPresenterNotes((v) => !v)}
+              className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 ${
+                showPresenterNotes ? 'bg-[var(--accent)] text-white' : 'bg-white/10 hover:bg-white/20'
+              }`}
+              title="Notizen anzeigen (Taste N)"
+            >
+              <StickyNote className="h-3.5 w-3.5" /> Notizen
+            </button>
+            <button
+              onClick={() => setLaserEnabled((v) => !v)}
+              className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 ${
+                laserEnabled ? 'bg-red-600 text-white' : 'bg-white/10 hover:bg-white/20'
+              }`}
+              title="Laserpointer ein/aus (Taste L)"
+            >
+              <Crosshair className="h-3.5 w-3.5" /> Laser
             </button>
           </div>
+
+          {laserEnabled && laserPos && (
+            <div
+              style={{ left: laserPos.x, top: laserPos.y }}
+              className="pointer-events-none fixed z-50 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500 shadow-[0_0_16px_4px_rgba(239,68,68,0.85)]"
+            />
+          )}
         </div>
       )}
+
       {/* Print-Only & Offscreen PDF Export Deck for All Slides */}
       {activePres && (
         <div
@@ -1237,18 +2212,43 @@ export const PresentationStudioModule: React.FC<PresentationStudioModuleProps> =
               ref={(el) => {
                 slideExportRefs.current[idx] = el;
               }}
-              style={{ width: '960px', height: '540px', backgroundColor: sl.background }}
+              style={{
+                width: '960px',
+                height: '540px',
+                backgroundColor: sl.background,
+                backgroundImage: sl.bgGradient || undefined,
+              }}
               className="print-only-slide relative overflow-hidden"
             >
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={getSlidePatternCss(sl.bgPattern, isColorDark(sl.background))}
+              />
               {sl.elements.map((el) => (
                 <div
                   key={el.id}
-                  style={{ left: `${el.x}px`, top: `${el.y}px`, width: `${el.width}px`, height: `${el.height}px` }}
+                  style={{
+                    left: `${el.x}px`,
+                    top: `${el.y}px`,
+                    width: `${el.width}px`,
+                    height: `${el.height}px`,
+                    transform: el.rotationDeg ? `rotate(${el.rotationDeg}deg)` : undefined,
+                  }}
                   className="absolute"
                 >
                   {renderElementContent(el, false)}
                 </div>
               ))}
+              {(sl.footerText || sl.showSlideNumber !== false) && (
+                <div
+                  className={`pointer-events-none absolute bottom-3 left-8 right-8 flex items-center justify-between text-[11px] font-mono-tabular ${
+                    isColorDark(sl.background) ? 'text-white/50' : 'text-slate-400'
+                  }`}
+                >
+                  <span>{sl.footerText || ''}</span>
+                  <span>{sl.showSlideNumber !== false ? `${idx + 1} / ${activePres.slides.length}` : ''}</span>
+                </div>
+              )}
             </div>
           ))}
         </div>

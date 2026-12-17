@@ -253,3 +253,14 @@ h4,
 .ws-grayscale {
   filter: grayscale(100%) contrast(1.06);
 }
+
+.ws-ink-saver {
+  filter: grayscale(100%) contrast(0.88) brightness(1.06);
+}
+
+@media print {
+  .printing-custom-job .print-shell-source {
+    display: none !important;
+  }
+}
+

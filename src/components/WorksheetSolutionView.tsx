@@ -31,6 +31,16 @@ const SOLVABLE_TYPES = new Set([
   'sentenceBuilder',
   'labeling',
   'vocabList',
+  'clockFace',
+  'coordinateSystem',
+  'numberLine',
+  'fractionBar',
+  'wordSearch',
+  'anagram',
+  'mindmap',
+  'vennDiagram',
+  'proContra',
+  'profileCard',
 ]);
 
 export const WorksheetSolutionView: React.FC<WorksheetSolutionViewProps> = ({
@@ -89,7 +99,7 @@ export const WorksheetSolutionView: React.FC<WorksheetSolutionViewProps> = ({
   const pageWidth = worksheet.orientation === 'landscape' ? 1123 : 794;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden bg-[#eef1f6] dark:bg-[#0b0d12]">
+    <div className="print-shell-source flex flex-1 flex-col overflow-hidden bg-[#eef1f6] dark:bg-[#0b0d12]">
       {/* Solution Studio Header */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-[#141720]">
         <div>
