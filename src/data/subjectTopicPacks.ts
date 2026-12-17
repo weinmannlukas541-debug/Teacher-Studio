@@ -7,6 +7,7 @@ import {
 } from './subjectTopicPacksTypes';
 import { TOPIC_PACKS_PART_1 } from './subjectTopicPacksData1';
 import { TOPIC_PACKS_PART_2 } from './subjectTopicPacksData2';
+import { TOPIC_PACKS_GRADE_6 } from './subjectTopicPacksGrade6';
 
 export type { SubjectCategoryName, TopicPackSpec, TopicOpenTaskSpec } from './subjectTopicPacksTypes';
 export { buildTopicWorksheets, buildTopicKurztests, buildTopicKlassenarbeit };
@@ -21,53 +22,54 @@ export const SUBJECT_CATEGORIES: {
     id: 'Mathematik',
     label: 'Mathematik',
     accentHex: '#0284c7',
-    tagline: 'Brüche, Prozente, Gleichungen, Funktionen & Geometrie',
+    tagline: 'Brüche, Dezimalzahlen, Winkel, Prozente, Gleichungen & Geometrie',
   },
   {
     id: 'Deutsch',
     label: 'Deutsch',
     accentHex: '#dc2626',
-    tagline: 'Grammatik, Rechtschreibung, Kurzgeschichten, Erörterung & Lyrik',
+    tagline: 'Wortarten, Fabeln, Berichte, Rechtschreibung, Erörterung & Lyrik',
   },
   {
     id: 'Englisch',
     label: 'Englisch',
     accentHex: '#7c3aed',
-    tagline: 'Tenses, Conditionals, Passive, Reported Speech & Environment',
+    tagline: 'Tenses, Future & Modals, Adjectives, Conditionals, Passive & Media',
   },
   {
     id: 'Biologie',
     label: 'Biologie',
     accentHex: '#15803d',
-    tagline: 'Zellen, Fotosynthese, Kreislauf, Waldökologie & Genetik',
+    tagline: 'Säugetiere, Blütenpflanzen, Zellen, Fotosynthese, Wald & Genetik',
   },
   {
     id: 'Physik',
     label: 'Physik',
     accentHex: '#d97706',
-    tagline: 'Optik, Elektrik, Mechanik, Kräfte & Energie',
+    tagline: 'Magnetschwebebahn, Akustik, Optik, Elektrik, Mechanik & Energie',
   },
   {
     id: 'Chemie',
     label: 'Chemie',
     accentHex: '#0f766e',
-    tagline: 'Stofftrennung, Atombau, Reaktionen, Säuren/Basen & Organik',
+    tagline: 'Labor & Wasser (Kl. 6), Stofftrennung, Atombau, Reaktionen & Organik',
   },
   {
     id: 'Geschichte',
     label: 'Geschichte',
     accentHex: '#b45309',
-    tagline: 'Antike, Mittelalter, Revolution, Industrialisierung & Weimar/NS',
+    tagline: 'Steinzeit & Ägypten, Antike, Mittelalter, Revolution & Weimar/NS',
   },
   {
     id: 'Geografie',
     label: 'Geografie',
     accentHex: '#059669',
-    tagline: 'Karten/Gradnetz, Klima, Tektonik, Globalisierung & Nachhaltigkeit',
+    tagline: 'Deutschland & Europa, Karten, Klima, Tektonik & Nachhaltigkeit',
   },
 ];
 
 export const SUBJECT_TOPIC_PACKS: TopicPackSpec[] = [
+  ...TOPIC_PACKS_GRADE_6,
   ...TOPIC_PACKS_PART_1,
   ...TOPIC_PACKS_PART_2,
 ];
