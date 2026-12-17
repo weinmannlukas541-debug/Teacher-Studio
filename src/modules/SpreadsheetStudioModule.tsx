@@ -19,11 +19,20 @@ import {
   Filter,
   Table2,
   ArrowLeft,
+  Palette,
+  Grid2x2,
 } from 'lucide-react';
-import { CellStyle, SpreadsheetCell, SpreadsheetProject, SpreadsheetSheet } from '../types/studio';
+import {
+  CellStyle,
+  PaperFormat,
+  SpreadsheetCell,
+  SpreadsheetProject,
+  SpreadsheetSheet,
+} from '../types/studio';
 import { uid } from '../services/storage';
 import { colIndexToLetter, evaluateCell, formatCellDisplay } from '../services/formulaEngine';
 import { exportElementsToPdf, exportSpreadsheetToCsv, exportSpreadsheetToXlsx } from '../services/exportService';
+import { MultiUpPrintModal } from '../components/MultiUpPrintModal';
 
 interface SpreadsheetStudioModuleProps {
   spreadsheets: SpreadsheetProject[];
@@ -45,6 +54,8 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [filterQuery, setFilterQuery] = useState('');
   const [showChartPanel, setShowChartPanel] = useState(false);
+  const [showDesignPanel, setShowDesignPanel] = useState(false);
+  const [showMultiUpModal, setShowMultiUpModal] = useState(false);
 
   const printTableRef = useRef<HTMLDivElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -381,7 +392,24 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
             </div>
 
             <button
-              onClick={() => setShowChartPanel((v) => !v)}
+              onClick={() => {
+                setShowDesignPanel((v) => !v);
+                setShowChartPanel(false);
+              }}
+              className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                showDesignPanel
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              <Palette className="h-3.5 w-3.5" /> Design &amp; Größe
+            </button>
+
+            <button
+              onClick={() => {
+                setShowChartPanel((v) => !v);
+                setShowDesignPanel(false);
+              }}
               className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium ${
                 showChartPanel
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -392,6 +420,13 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
             </button>
 
             <div className="ml-auto flex items-center gap-1.5">
+              <button
+                onClick={() => setShowMultiUpModal(true)}
+                className="flex items-center gap-1.5 rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors"
+                title="Tabelle mehrfach (z. B. 6×) auf 1 A4-Blatt drucken"
+              >
+                <Grid2x2 className="h-3.5 w-3.5" /> Mehrfach (6× A4)
+              </button>
               <button
                 onClick={() => exportSpreadsheetToXlsx(activeProj.sheets, activeProj.title)}
                 className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium hover:bg-slate-50 dark:border-slate-700"
@@ -407,8 +442,20 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
               <button
                 onClick={() => {
                   if (printTableRef.current) {
-                    exportElementsToPdf([printTableRef.current], activeProj.title, 'landscape', 'a4', {
-                      marginMm: 10,
+                    const d = activeSheet.design;
+                    const orient = d?.orientation || 'landscape';
+                    const fmt =
+                      d?.paperFormat === 'A5' ? 'a5' : d?.paperFormat === 'A3' ? 'a3' : 'a4';
+                    const customMm =
+                      d?.paperFormat === 'custom' || d?.paperFormat === 'A6' || d?.paperFormat === 'card'
+                        ? {
+                            width: d?.customWidthMm || (d?.paperFormat === 'A6' ? 105 : 95),
+                            height: d?.customHeightMm || (d?.paperFormat === 'A6' ? 148 : 85),
+                          }
+                        : undefined;
+                    exportElementsToPdf([printTableRef.current], activeProj.title, orient, fmt, {
+                      marginMm: 8,
+                      customFormatMm: customMm,
                     });
                   }
                 }}
@@ -449,10 +496,30 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
             </button>
           </div>
 
-          {/* Grid + Optional Live Chart Panel */}
+          {/* Grid + Optional Live Chart / Design Panel */}
           <div className="print-shell flex flex-1 overflow-hidden">
             <div ref={printTableRef} className="print-scroll-area print-flow-page flex-1 overflow-auto bg-white dark:bg-[#141720]">
-              <table className="border-collapse text-xs">
+              {activeSheet.design?.showPrintHeader && (
+                <div
+                  style={{
+                    backgroundColor: activeSheet.design.accentColor || '#0284c7',
+                    color: '#ffffff',
+                  }}
+                  className="mb-3 flex items-center justify-between px-4 py-2.5"
+                >
+                  <div>
+                    <div className="font-display text-sm font-bold">{activeProj.title}</div>
+                    {activeSheet.design.subtitle && (
+                      <div className="text-[11px] opacity-90">{activeSheet.design.subtitle}</div>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-medium opacity-85">{activeSheet.name}</span>
+                </div>
+              )}
+              <table
+                style={{ fontSize: `${activeSheet.design?.fontSizePt || 12}px` }}
+                className="border-collapse"
+              >
                 <thead className="sticky top-0 z-10 bg-slate-100 print:static dark:bg-slate-900">
                   <tr>
                     <th className="w-11 border border-slate-300 bg-slate-100 px-2 py-1.5 text-center font-mono-tabular text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-900">
@@ -561,6 +628,231 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
                 </tbody>
               </table>
             </div>
+
+            {showDesignPanel && (
+              <div className="no-print w-80 shrink-0 space-y-4 overflow-y-auto border-l border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-[#141720]">
+                <h3 className="font-display text-xs font-semibold text-slate-900 dark:text-white">
+                  Tabellen-Design &amp; Größe
+                </h3>
+
+                <div>
+                  <label className="mb-1.5 block text-[11px] text-slate-500">Farbstil anwenden</label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: 'standard', label: 'Standard', accent: '#334155', headerBg: '#e2e8f0', zebra: '#f8fafc' },
+                        { id: 'pastel', label: 'Pastell', accent: '#d97706', headerBg: '#fef3c7', zebra: '#fffbeb' },
+                        { id: 'modern', label: 'Modern Blau', accent: '#0284c7', headerBg: '#dbeafe', zebra: '#f0f9ff' },
+                        { id: 'sage', label: 'Salbei Grün', accent: '#15803d', headerBg: '#dcfce7', zebra: '#f0fdf4' },
+                      ] as const
+                    ).map((theme) => (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        onClick={() => {
+                          updateSheet((sh) => {
+                            const nextCells = { ...sh.cells };
+                            for (let r = 0; r < sh.rows; r++) {
+                              for (let c = 0; c < sh.cols; c++) {
+                                const k = `${r}:${c}`;
+                                const cell = nextCells[k];
+                                if (!cell || !cell.raw) continue;
+                                if (r === 0) {
+                                  nextCells[k] = {
+                                    ...cell,
+                                    style: { ...cell.style, bold: true, bgColor: theme.headerBg, textColor: '#0f172a' },
+                                  };
+                                } else if (r % 2 === 1) {
+                                  nextCells[k] = {
+                                    ...cell,
+                                    style: { ...cell.style, bgColor: theme.zebra },
+                                  };
+                                }
+                              }
+                            }
+                            return {
+                              ...sh,
+                              cells: nextCells,
+                              design: {
+                                ...sh.design,
+                                themeId: theme.id,
+                                accentColor: theme.accent,
+                              },
+                            };
+                          });
+                        }}
+                        className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[11px] font-medium ${
+                          activeSheet.design?.themeId === theme.id
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : 'border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        <span className="h-3 w-3 rounded-full" style={{ backgroundColor: theme.accent }} />
+                        <span>{theme.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(activeSheet.design?.showPrintHeader)}
+                    onChange={(e) =>
+                      updateSheet((sh) => ({
+                        ...sh,
+                        design: { ...sh.design, showPrintHeader: e.target.checked },
+                      }))
+                    }
+                    className="rounded accent-[var(--accent)]"
+                  />
+                  Titel-Banner über Tabelle anzeigen
+                </label>
+
+                {activeSheet.design?.showPrintHeader && (
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="col-span-2">
+                      <label className="mb-0.5 block text-[11px] text-slate-500">Untertitel</label>
+                      <input
+                        value={activeSheet.design?.subtitle || ''}
+                        onChange={(e) =>
+                          updateSheet((sh) => ({
+                            ...sh,
+                            design: { ...sh.design, subtitle: e.target.value },
+                          }))
+                        }
+                        placeholder="z. B. Klasse 6b"
+                        className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block text-[11px] text-slate-500">Farbe</label>
+                      <input
+                        type="color"
+                        value={activeSheet.design?.accentColor || '#0284c7'}
+                        onChange={(e) =>
+                          updateSheet((sh) => ({
+                            ...sh,
+                            design: { ...sh.design, accentColor: e.target.value },
+                          }))
+                        }
+                        className="h-7 w-full rounded border border-slate-200"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-500">
+                    Schriftgröße ({activeSheet.design?.fontSizePt || 12} px)
+                  </label>
+                  <input
+                    type="range"
+                    min={9}
+                    max={16}
+                    value={activeSheet.design?.fontSizePt || 12}
+                    onChange={(e) =>
+                      updateSheet((sh) => ({
+                        ...sh,
+                        design: { ...sh.design, fontSizePt: Number(e.target.value) },
+                      }))
+                    }
+                    className="w-full accent-[var(--accent)]"
+                  />
+                </div>
+
+                <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100">
+                    Druck- &amp; Zielgröße
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: 'A4', label: 'DIN A4', w: 297, h: 210 },
+                        { id: 'A5', label: 'DIN A5', w: 210, h: 148 },
+                        { id: 'A6', label: 'DIN A6', w: 148, h: 105 },
+                        { id: 'card', label: 'Kärtchen 95×65', w: 95, h: 65 },
+                        { id: 'custom', label: 'Freie mm', w: activeSheet.design?.customWidthMm || 210, h: activeSheet.design?.customHeightMm || 148 },
+                      ] as const
+                    ).map((fmt) => (
+                      <button
+                        key={fmt.id}
+                        type="button"
+                        onClick={() =>
+                          updateSheet((sh) => ({
+                            ...sh,
+                            design: {
+                              ...sh.design,
+                              paperFormat: fmt.id as PaperFormat,
+                              orientation: fmt.w > fmt.h ? 'landscape' : 'portrait',
+                              customWidthMm: fmt.w,
+                              customHeightMm: fmt.h,
+                            },
+                          }))
+                        }
+                        className={`rounded-lg border px-2 py-1.5 text-[11px] font-medium ${
+                          (activeSheet.design?.paperFormat || 'A4') === fmt.id
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : 'border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {fmt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-0.5 block text-[10px] text-slate-500">Breite (mm)</label>
+                      <input
+                        type="number"
+                        min={40}
+                        max={420}
+                        value={activeSheet.design?.customWidthMm || 297}
+                        onChange={(e) =>
+                          updateSheet((sh) => ({
+                            ...sh,
+                            design: {
+                              ...sh.design,
+                              paperFormat: 'custom',
+                              customWidthMm: Number(e.target.value) || 297,
+                            },
+                          }))
+                        }
+                        className="w-full rounded border border-slate-200 px-2 py-1 font-mono-tabular text-xs dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block text-[10px] text-slate-500">Höhe (mm)</label>
+                      <input
+                        type="number"
+                        min={40}
+                        max={420}
+                        value={activeSheet.design?.customHeightMm || 210}
+                        onChange={(e) =>
+                          updateSheet((sh) => ({
+                            ...sh,
+                            design: {
+                              ...sh.design,
+                              paperFormat: 'custom',
+                              customHeightMm: Number(e.target.value) || 210,
+                            },
+                          }))
+                        }
+                        className="w-full rounded border border-slate-200 px-2 py-1 font-mono-tabular text-xs dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowMultiUpModal(true)}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors"
+                  >
+                    <Grid2x2 className="h-3.5 w-3.5" />
+                    Auf A4 verteilen (z. B. 6×)
+                  </button>
+                </div>
+              </div>
+            )}
 
             {showChartPanel && (
               <div className="no-print w-80 shrink-0 space-y-4 overflow-y-auto border-l border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#141720]">
@@ -718,6 +1010,15 @@ export const SpreadsheetStudioModule: React.FC<SpreadsheetStudioModuleProps> = (
               + Tabellenblatt
             </button>
           </div>
+
+          <MultiUpPrintModal
+            open={showMultiUpModal}
+            onClose={() => setShowMultiUpModal(false)}
+            title={activeProj.title}
+            itemWidthMm={activeSheet.design?.customWidthMm || 297}
+            itemHeightMm={activeSheet.design?.customHeightMm || 210}
+            getSourceElement={() => printTableRef.current}
+          />
         </div>
       ) : spreadsheets.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-8">

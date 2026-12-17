@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Printer, Download, Eye, Layers, CopyCheck, Sparkles } from 'lucide-react';
+import { X, Printer, Download, Eye, Layers, CopyCheck, Sparkles, Grid2x2 } from 'lucide-react';
 import { WorksheetProject } from '../types/studio';
 import { exportElementsToPdf } from '../services/exportService';
 import { WorksheetElementRenderer } from './WorksheetElementRenderer';
+import { MultiUpPrintModal } from './MultiUpPrintModal';
 import {
   formatSheetVariables,
   getPagePatternStyle,
@@ -40,6 +41,7 @@ export const WorksheetPrintSetupModal: React.FC<WorksheetPrintSetupModalProps> =
   const [includeWatermark, setIncludeWatermark] = useState(true);
   const [printingNow, setPrintingNow] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [showMultiUpModal, setShowMultiUpModal] = useState(false);
 
   const printPortalRef = useRef<HTMLDivElement | null>(null);
   const orientation = worksheet.orientation || 'portrait';
@@ -437,35 +439,56 @@ export const WorksheetPrintSetupModal: React.FC<WorksheetPrintSetupModalProps> =
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-6 py-4 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-6 py-4 dark:border-slate-800">
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+              onClick={() => setShowMultiUpModal(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:text-slate-200"
             >
-              Abbrechen
+              <Grid2x2 className="h-3.5 w-3.5" />
+              Mehrfach (z. B. 6×) auf A4
             </button>
-            <button
-              type="button"
-              onClick={triggerPdfFromSetup}
-              disabled={exportingPdf}
-              className="flex items-center gap-1.5 rounded-xl border border-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {exportingPdf ? 'Erzeuge PDF…' : 'Mit diesen Einstellungen als PDF'}
-            </button>
-            <button
-              type="button"
-              onClick={triggerBrowserPrint}
-              disabled={printingNow}
-              className="flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              {printingNow ? 'Druckdialog öffnet…' : 'Jetzt drucken'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+              >
+                Abbrechen
+              </button>
+              <button
+                type="button"
+                onClick={triggerPdfFromSetup}
+                disabled={exportingPdf}
+                className="flex items-center gap-1.5 rounded-xl border border-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {exportingPdf ? 'Erzeuge PDF…' : 'Mit diesen Einstellungen als PDF'}
+              </button>
+              <button
+                type="button"
+                onClick={triggerBrowserPrint}
+                disabled={printingNow}
+                className="flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                {printingNow ? 'Druckdialog öffnet…' : 'Jetzt drucken'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      <MultiUpPrintModal
+        open={showMultiUpModal}
+        onClose={() => setShowMultiUpModal(false)}
+        title={worksheet.title}
+        itemWidthMm={orientation === 'landscape' ? 297 : 210}
+        itemHeightMm={orientation === 'landscape' ? 210 : 297}
+        getSourceElement={() =>
+          printPortalRef.current?.querySelector<HTMLElement>('.print-only-page') || null
+        }
+      />
 
       {/* Print / PDF Portal Pages reflecting EXACTLY the selected Print Setup */}
       <div

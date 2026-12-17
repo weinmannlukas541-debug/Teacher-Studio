@@ -32,12 +32,12 @@ function nextPaintFrames(): Promise<void> {
   });
 }
 
-async function captureCleanPng(element: HTMLElement): Promise<string> {
+export async function captureCleanPng(element: HTMLElement, pixelRatio = 2): Promise<string> {
   const width = element.offsetWidth || element.scrollWidth;
   const height = Math.max(element.offsetHeight, element.scrollHeight);
 
   return toPng(element, {
-    pixelRatio: 2,
+    pixelRatio,
     backgroundColor: '#ffffff',
     cacheBust: true,
     width,
@@ -81,6 +81,7 @@ async function convertDataUrlToGrayscale(dataUrl: string): Promise<string> {
 export interface PdfExportOptions {
   marginMm?: number;
   grayscale?: boolean;
+  customFormatMm?: { width: number; height: number };
 }
 
 export async function exportElementsToPdf(
@@ -94,7 +95,16 @@ export async function exportElementsToPdf(
   const active = document.activeElement;
   if (active instanceof HTMLElement) active.blur();
 
-  const pdf = new jsPDF({ orientation, unit: 'mm', format });
+  const pdfFormat: 'a4' | 'a3' | 'a5' | [number, number] = options?.customFormatMm
+    ? [options.customFormatMm.width, options.customFormatMm.height]
+    : format;
+  const pdfOrientation = options?.customFormatMm
+    ? options.customFormatMm.width > options.customFormatMm.height
+      ? 'landscape'
+      : 'portrait'
+    : orientation;
+
+  const pdf = new jsPDF({ orientation: pdfOrientation, unit: 'mm', format: pdfFormat });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = options?.marginMm ?? 0;

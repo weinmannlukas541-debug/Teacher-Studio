@@ -35,7 +35,45 @@ export interface StudioFolder {
 }
 
 /* ---------- 1. DOCUMENT EDITOR ---------- */
-export type PaperFormat = 'A4' | 'A3' | 'A5' | 'custom';
+export type PaperFormat = 'A4' | 'A3' | 'A5' | 'A6' | 'card' | 'custom';
+
+export interface TimetableCellData {
+  subject: string;
+  room?: string;
+  teacher?: string;
+  color?: string;
+}
+
+export interface TimetablePeriod {
+  id: string;
+  label: string;
+  timeRange: string;
+}
+
+export interface TimetableConfig {
+  title: string;
+  subtitle: string;
+  classLabel: string;
+  schoolYear: string;
+  themeId: 'modern' | 'pastel' | 'colorful' | 'nordic' | 'botanical' | 'chalkboard';
+  accentColor: string;
+  bgColor: string;
+  headerBgColor: string;
+  headerTextColor: string;
+  cardRadius: number;
+  cellStyle: 'cards' | 'grid' | 'minimal';
+  fontFamily: string;
+  fontSizeScale: number;
+  days: string[];
+  periods: TimetablePeriod[];
+  breakAfterPeriods: number[];
+  breakLabel: string;
+  showTimes: boolean;
+  showRooms: boolean;
+  showTeachers: boolean;
+  footerNote: string;
+  cells: Record<string, TimetableCellData>; // key: `${periodIdx}:${dayIdx}`
+}
 
 export interface FloatingDocItem {
   id: string;
@@ -66,6 +104,7 @@ export interface DocumentProject {
   folderId?: string;
   title: string;
   paperFormat: PaperFormat;
+  orientation?: 'portrait' | 'landscape';
   customWidthMm: number;
   customHeightMm: number;
   marginsMm: { top: number; right: number; bottom: number; left: number };
@@ -73,10 +112,15 @@ export interface DocumentProject {
   footerText: string;
   showPageNumbers: boolean;
   pageBgColor: string;
-  borderStyle: 'none' | 'thin' | 'double' | 'rounded';
+  borderStyle: 'none' | 'thin' | 'double' | 'rounded' | 'dashed' | 'corners';
+  designPreset?: 'classic' | 'modern' | 'pastel' | 'formal' | 'minimal';
+  accentColor?: string;
+  headerStyle?: 'plain' | 'banner' | 'underline';
+  pagePattern?: 'blank' | 'dots' | 'lined' | 'grid';
   defaultFont?: string;
   defaultFontSizePt?: number;
   lineHeight?: number;
+  timetable?: TimetableConfig;
   pages: DocumentPage[];
   floatingItems: FloatingDocItem[];
   updatedAt: string;
@@ -376,6 +420,20 @@ export interface SpreadsheetChartConfig {
   endRow: number;
 }
 
+export interface SpreadsheetDesignConfig {
+  themeId?: 'standard' | 'pastel' | 'modern' | 'sage' | 'chalk';
+  accentColor?: string;
+  fontSizePt?: number;
+  cellPadding?: 'compact' | 'normal' | 'airy';
+  paperFormat?: PaperFormat;
+  orientation?: 'portrait' | 'landscape';
+  customWidthMm?: number;
+  customHeightMm?: number;
+  showPrintHeader?: boolean;
+  subtitle?: string;
+  roundedCells?: boolean;
+}
+
 export interface SpreadsheetSheet {
   id: string;
   name: string;
@@ -386,6 +444,7 @@ export interface SpreadsheetSheet {
   cells: Record<string, SpreadsheetCell>; // key "r:c"
   printArea?: string;
   chart?: SpreadsheetChartConfig;
+  design?: SpreadsheetDesignConfig;
 }
 
 export interface SpreadsheetProject {
