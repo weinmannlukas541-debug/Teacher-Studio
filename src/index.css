@@ -259,6 +259,7 @@ h4,
 }
 
 @media print {
+  .printing-custom-job .print-shell,
   .printing-custom-job .print-shell-source {
     display: none !important;
   }

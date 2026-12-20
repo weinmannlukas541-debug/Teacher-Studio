@@ -4,16 +4,21 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  Check,
   CheckCircle2,
   ClipboardCheck,
+  ClipboardList,
+  Copy,
   Eye,
   EyeOff,
+  FileEdit,
   FileSpreadsheet,
   FileText,
   FolderOpen,
   GraduationCap,
   Layers,
   PackagePlus,
+  Presentation,
   Search,
   Sparkles,
 } from 'lucide-react';
@@ -30,6 +35,8 @@ import {
 import { uid } from '../services/storage';
 import { SUBJECT_WORKSHEET_TEMPLATES } from '../data/worksheetTemplates';
 import {
+  buildTopicBoardNote,
+  buildTopicExamTopics,
   buildTopicKlassenarbeit,
   buildTopicKurztests,
   buildTopicWorksheets,
@@ -63,6 +70,7 @@ const GENERAL_CATEGORIES = [
   'Stundenpläne',
   'Sitzpläne',
   'Elternbriefe',
+  'Zeugnisse',
   'Unterrichtsentwürfe',
   'Bewertungsbögen',
   'Präsentationen',
@@ -120,6 +128,8 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
   const [onlyGrade6, setOnlyGrade6] = useState(false);
   const [openSolutions, setOpenSolutions] = useState<Record<string, boolean>>({});
   const [bundleImportedId, setBundleImportedId] = useState<string | null>(null);
+  const [boardTheme, setBoardTheme] = useState<'chalk' | 'white'>('chalk');
+  const [copiedTag, setCopiedTag] = useState<string | null>(null);
 
   const selectedTopic: TopicPackSpec | null = useMemo(
     () => SUBJECT_TOPIC_PACKS.find((p) => p.id === selectedTopicId) ?? null,
@@ -132,8 +142,172 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
       worksheets: buildTopicWorksheets(selectedTopic, settings.teacherName, settings.schoolName),
       kurztests: buildTopicKurztests(selectedTopic, settings.teacherName),
       klassenarbeit: buildTopicKlassenarbeit(selectedTopic, settings.teacherName),
+      boardNote: buildTopicBoardNote(selectedTopic),
+      examTopics: buildTopicExamTopics(selectedTopic),
     };
   }, [selectedTopic, settings.teacherName, settings.schoolName]);
+
+  const escapeHtml = (value: string): string =>
+    value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const handleCopyText = async (text: string, tag: string) => {
+    try {
+      await navigator.clipboard?.writeText(text);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+    setCopiedTag(tag);
+    window.setTimeout(() => {
+      setCopiedTag((prev) => (prev === tag ? null : prev));
+    }, 2000);
+  };
+
+  const handleOpenBoardNoteDoc = () => {
+    if (!topicContent || !selectedTopic) return;
+    const bn = topicContent.boardNote;
+    const sectionsHtml = bn.sections
+      .map(
+        (sec) => `
+        <h3 style="margin:14px 0 6px;font-size:13pt;color:${escapeHtml(selectedTopic.accentHex)};border-bottom:1px solid #e2e8f0;padding-bottom:3px;">${escapeHtml(sec.heading)}</h3>
+        <ul style="margin:0 0 8px 18px;padding:0;line-height:1.55;">
+          ${sec.lines.map((line) => `<li style="margin-bottom:3px;">${escapeHtml(line.replace(/^[•✓]\s*/, ''))}</li>`).join('')}
+        </ul>`
+      )
+      .join('');
+
+    const html = `
+      <div style="font-family:Inter,Arial,sans-serif;color:#0f172a;line-height:1.5;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid ${escapeHtml(selectedTopic.accentHex)};padding-bottom:8px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:9.5pt;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;font-weight:600;">Tafelaufschrieb · ${escapeHtml(bn.subject)} (${escapeHtml(bn.gradeLevel)})</div>
+            <h1 style="margin:2px 0 0;font-size:19pt;color:#0f172a;">${escapeHtml(bn.title)}</h1>
+          </div>
+          <div style="font-size:10pt;color:#475569;text-align:right;">Datum: _______________</div>
+        </div>
+        <div style="background:#f8fafc;border-left:4px solid ${escapeHtml(selectedTopic.accentHex)};padding:10px 14px;border-radius:6px;margin-bottom:12px;">
+          <div style="font-size:9pt;font-weight:700;text-transform:uppercase;color:${escapeHtml(selectedTopic.accentHex)};margin-bottom:3px;">Merksatz</div>
+          <p style="margin:0;font-size:11pt;font-weight:500;">${escapeHtml(bn.merksatz)}</p>
+          ${bn.formulaLatex ? `<div style="margin-top:8px;display:inline-block;background:#ffffff;border:1px solid #cbd5e1;padding:4px 10px;border-radius:5px;font-family:monospace;font-size:11pt;">${escapeHtml(bn.formulaLatex)}</div>` : ''}
+        </div>
+        <div style="margin-bottom:12px;font-size:10pt;color:#334155;">
+          <strong>Schlüsselwörter:</strong> ${escapeHtml(bn.keyWords.join(' · '))}
+        </div>
+        ${sectionsHtml}
+      </div>`;
+
+    onInstantiateDocument({
+      id: uid('doc'),
+      title: `Tafelaufschrieb – ${bn.title}`,
+      paperFormat: 'A4',
+      orientation: 'portrait',
+      customWidthMm: 210,
+      customHeightMm: 297,
+      marginsMm: { top: 18, right: 18, bottom: 18, left: 18 },
+      headerText: `${settings.schoolName} · Tafelaufschrieb`,
+      footerText: `${bn.subject} · ${bn.gradeLevel} · ${bn.title}`,
+      showPageNumbers: true,
+      pageBgColor: '#ffffff',
+      borderStyle: 'none',
+      pages: [{ id: uid('pg'), html }],
+      floatingItems: [],
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleOpenExamTopicsDoc = () => {
+    if (!topicContent || !selectedTopic) return;
+    const et = topicContent.examTopics;
+    const rowsHtml = et.items
+      .map(
+        (it) => `
+        <tr>
+          <td style="padding:7px 9px;border:1px solid #cbd5e1;font-weight:700;text-align:center;width:36px;">${it.number}</td>
+          <td style="padding:7px 9px;border:1px solid #cbd5e1;">
+            <div style="font-weight:600;color:#0f172a;">${escapeHtml(it.title)}</div>
+            <div style="font-size:9.5pt;color:#475569;margin-top:2px;">${escapeHtml(it.focus)}</div>
+          </td>
+          <td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center;white-space:nowrap;font-size:9.5pt;">${escapeHtml(it.afb)}</td>
+          <td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center;white-space:nowrap;font-weight:600;">ca. ${it.points} P.</td>
+        </tr>`
+      )
+      .join('');
+
+    const checklistHtml = et.checklist
+      .map((item) => `<li style="margin-bottom:4px;">☐ ${escapeHtml(item)}</li>`)
+      .join('');
+
+    const html = `
+      <div style="font-family:Inter,Arial,sans-serif;color:#0f172a;line-height:1.5;">
+        <div style="border-bottom:3px solid ${escapeHtml(selectedTopic.accentHex)};padding-bottom:8px;margin-bottom:14px;">
+          <div style="font-size:9.5pt;text-transform:uppercase;letter-spacing:0.06em;color:${escapeHtml(selectedTopic.accentHex)};font-weight:700;">Info-Blatt für Schülerinnen und Schüler</div>
+          <h1 style="margin:2px 0 4px;font-size:18pt;color:#0f172a;">Was kommt in der Klassenarbeit dran?</h1>
+          <div style="font-size:10.5pt;color:#334155;">
+            <strong>Fach:</strong> ${escapeHtml(et.subject)} (${escapeHtml(et.gradeLevel)}) &nbsp;·&nbsp;
+            <strong>Thema:</strong> ${escapeHtml(selectedTopic.title)}
+          </div>
+          <div style="margin-top:6px;font-size:10pt;color:#475569;">
+            <strong>Termin:</strong> ____________________ &nbsp;&nbsp;
+            <strong>Dauer:</strong> ${et.durationMinutes} Minuten &nbsp;&nbsp;
+            <strong>Gesamtpunkte:</strong> ca. ${et.totalPoints} Punkte
+          </div>
+        </div>
+
+        <h2 style="font-size:12.5pt;margin:12px 0 8px;color:#0f172a;">Themenschwerpunkte der Klassenarbeit</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:10pt;margin-bottom:14px;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center;">Nr.</th>
+              <th style="padding:7px 9px;border:1px solid #cbd5e1;text-align:left;">Thema &amp; Schwerpunkt</th>
+              <th style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center;">Niveau</th>
+              <th style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center;">Punkte</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+
+        <h2 style="font-size:12.5pt;margin:14px 0 6px;color:#0f172a;">Das solltest du sicher können (Checkliste)</h2>
+        <ul style="list-style:none;padding-left:0;margin:0 0 14px;font-size:10.5pt;">
+          ${checklistHtml}
+        </ul>
+
+        <div style="background:#f8fafc;border-left:4px solid ${escapeHtml(selectedTopic.accentHex)};padding:10px 14px;border-radius:6px;font-size:10pt;">
+          <strong>Lern-Tipp:</strong> ${escapeHtml(et.prepTip)}
+        </div>
+      </div>`;
+
+    onInstantiateDocument({
+      id: uid('doc'),
+      title: `Klassenarbeits-Themen – ${selectedTopic.title}`,
+      paperFormat: 'A4',
+      orientation: 'portrait',
+      customWidthMm: 210,
+      customHeightMm: 297,
+      marginsMm: { top: 18, right: 18, bottom: 18, left: 18 },
+      headerText: `${settings.schoolName} · ${settings.teacherName}`,
+      footerText: `Themenübersicht Klassenarbeit · ${et.subject} · ${selectedTopic.title}`,
+      showPageNumbers: true,
+      pageBgColor: '#ffffff',
+      borderStyle: 'none',
+      pages: [{ id: uid('pg'), html }],
+      floatingItems: [],
+      updatedAt: new Date().toISOString(),
+    });
+  };
 
   const toggleSolution = (id: string) => {
     setOpenSolutions((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -503,6 +677,14 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
       action: () => onNavigate('classes'),
     },
     {
+      id: 'tpl_certificates',
+      category: 'Zeugnisse',
+      title: 'Zeugnis-Studio öffnen (Halbjahr, Jahr & Abschluss)',
+      description: 'Halbjahres-, Jahres-, Verbal- und Abschlusszeugnisse mit Notenübernahme, Verhalten, Fehlzeiten, Siegel & DIN-A4-PDF erstellen.',
+      targetStudio: 'Zeugnisse',
+      action: () => onNavigate('certificates'),
+    },
+    {
       id: 'tpl_doc_parent',
       category: 'Elternbriefe',
       title: 'Elternbrief mit Rücklaufabschnitt',
@@ -828,18 +1010,26 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
                 <div className="text-lg font-bold text-slate-900 dark:text-white">4</div>
                 <div className="text-[11px] text-slate-500">Arbeitsblätter</div>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
                 <div className="text-lg font-bold text-slate-900 dark:text-white">3</div>
                 <div className="text-[11px] text-slate-500">Kurztests</div>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
                 <div className="text-lg font-bold text-slate-900 dark:text-white">1</div>
                 <div className="text-[11px] text-slate-500">Klassenarbeit</div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+                <div className="text-lg font-bold text-emerald-700 dark:text-emerald-400">1</div>
+                <div className="text-[11px] text-slate-500">Tafelaufschrieb</div>
+              </div>
+              <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 sm:col-span-1 dark:border-slate-800 dark:bg-slate-900/60">
+                <div className="text-lg font-bold text-[var(--accent)]">1</div>
+                <div className="text-[11px] text-slate-500">Themenliste</div>
               </div>
             </div>
           </div>
@@ -876,6 +1066,204 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
             </div>
           </div>
         </div>
+
+        {/* SECTION 0: TAFELAUFSCHRIEB (ZUM ABSCHREIBEN) */}
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Presentation className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <div>
+                <h2 className="font-display text-lg font-semibold leading-tight">
+                  Tafelaufschrieb (zum Abschreiben)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Fertig strukturiert für Kreidetafel, Whiteboard oder Heftaufschrieb
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+                <button
+                  onClick={() => setBoardTheme('chalk')}
+                  className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                    boardTheme === 'chalk'
+                      ? 'bg-[#143528] text-amber-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
+                  }`}
+                >
+                  Kreidetafel
+                </button>
+                <button
+                  onClick={() => setBoardTheme('white')}
+                  className={`rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                    boardTheme === 'white'
+                      ? 'bg-slate-100 text-slate-900 dark:bg-slate-700 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
+                  }`}
+                >
+                  Whiteboard
+                </button>
+              </div>
+
+              <button
+                onClick={() => handleCopyText(topicContent.boardNote.plainText, 'board')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                {copiedTag === 'board' ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    Kopiert!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Text kopieren
+                  </>
+                )}
+              </button>
+
+              <button
+                onClick={handleOpenBoardNoteDoc}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
+              >
+                <FileEdit className="h-3.5 w-3.5" />
+                Als Dokument öffnen
+              </button>
+            </div>
+          </div>
+
+          <div
+            className={`rounded-2xl border-4 p-5 shadow-inner transition-colors sm:p-6 ${
+              boardTheme === 'chalk'
+                ? 'border-[#6b4f35] bg-[#143528] text-slate-100'
+                : 'border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-50 dark:text-slate-900'
+            }`}
+          >
+            <div
+              className={`flex flex-wrap items-baseline justify-between gap-2 border-b pb-3 ${
+                boardTheme === 'chalk' ? 'border-emerald-200/30' : 'border-slate-300'
+              }`}
+            >
+              <div>
+                <div
+                  className={`text-[11px] font-semibold uppercase tracking-widest ${
+                    boardTheme === 'chalk' ? 'text-emerald-200/80' : 'text-slate-500'
+                  }`}
+                >
+                  {topicContent.boardNote.subject} · {topicContent.boardNote.gradeLevel}
+                </div>
+                <h3
+                  className={`font-display mt-0.5 text-xl font-bold underline decoration-2 underline-offset-4 ${
+                    boardTheme === 'chalk'
+                      ? 'text-amber-100 decoration-amber-200/70'
+                      : 'text-slate-900 decoration-sky-600'
+                  }`}
+                >
+                  {topicContent.boardNote.title}
+                </h3>
+              </div>
+              <span
+                className={`font-mono text-xs ${
+                  boardTheme === 'chalk' ? 'text-emerald-100/80' : 'text-slate-500'
+                }`}
+              >
+                Datum: {topicContent.boardNote.datePlaceholder}
+              </span>
+            </div>
+
+            {/* Merksatz box */}
+            <div
+              className={`mt-4 rounded-xl border-2 p-3.5 ${
+                boardTheme === 'chalk'
+                  ? 'border-amber-200/60 bg-emerald-950/35'
+                  : 'border-sky-600/70 bg-sky-50/70'
+              }`}
+            >
+              <div
+                className={`text-[11px] font-bold uppercase tracking-wider ${
+                  boardTheme === 'chalk' ? 'text-amber-200' : 'text-sky-700'
+                }`}
+              >
+                Merksatz
+              </div>
+              <p
+                className={`mt-1 text-sm font-medium leading-relaxed ${
+                  boardTheme === 'chalk' ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                {topicContent.boardNote.merksatz}
+              </p>
+              {topicContent.boardNote.formulaLatex && (
+                <div
+                  className={`mt-2 inline-block rounded-lg border px-3 py-1 font-mono text-xs font-semibold ${
+                    boardTheme === 'chalk'
+                      ? 'border-amber-200/50 bg-[#0d241b] text-amber-100'
+                      : 'border-sky-300 bg-white text-slate-900'
+                  }`}
+                >
+                  {topicContent.boardNote.formulaLatex}
+                </div>
+              )}
+            </div>
+
+            {/* Keywords */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+              <span
+                className={`font-semibold ${
+                  boardTheme === 'chalk' ? 'text-emerald-200/90' : 'text-slate-600'
+                }`}
+              >
+                Schlüsselwörter:
+              </span>
+              {topicContent.boardNote.keyWords.map((word, idx) => (
+                <span
+                  key={idx}
+                  className={`rounded-md px-2 py-0.5 font-medium ${
+                    boardTheme === 'chalk'
+                      ? 'bg-emerald-900/70 text-amber-100'
+                      : 'bg-slate-200/80 text-slate-800'
+                  }`}
+                >
+                  {word}
+                </span>
+              ))}
+            </div>
+
+            {/* Sections grid */}
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+              {topicContent.boardNote.sections.map((sec, idx) => (
+                <div
+                  key={idx}
+                  className={`rounded-xl border p-3.5 ${
+                    boardTheme === 'chalk'
+                      ? 'border-emerald-200/20 bg-emerald-950/25'
+                      : 'border-slate-200 bg-slate-50/80'
+                  }`}
+                >
+                  <div
+                    className={`text-xs font-bold uppercase tracking-wide ${
+                      boardTheme === 'chalk' ? 'text-amber-200' : 'text-slate-700'
+                    }`}
+                  >
+                    {sec.heading}
+                  </div>
+                  <ul
+                    className={`mt-2 space-y-1.5 text-xs leading-relaxed ${
+                      boardTheme === 'chalk' ? 'text-slate-100' : 'text-slate-800'
+                    }`}
+                  >
+                    {sec.lines.map((line, li) => (
+                      <li key={li} className="whitespace-pre-line">
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {/* SECTION 1: 4 LERNARBEITSBLÄTTER */}
         <section className="space-y-3">
@@ -1082,6 +1470,114 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        {/* SECTION 2B: WAS KOMMT IN DER KLASSENARBEIT DRAN? */}
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <ClipboardList className="h-5 w-5 text-[var(--accent)]" />
+              <div>
+                <h2 className="font-display text-lg font-semibold leading-tight">
+                  Was kommt in der Klassenarbeit dran?
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Fertige Themenliste zum Anschreiben, Kopieren oder Austeilen an die Klasse
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => handleCopyText(topicContent.examTopics.plainText, 'examTopics')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                {copiedTag === 'examTopics' ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    Kopiert!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Themenliste kopieren
+                  </>
+                )}
+              </button>
+
+              <button
+                onClick={handleOpenExamTopicsDoc}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
+              >
+                <FileEdit className="h-3.5 w-3.5" />
+                Als Info-Blatt öffnen
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#141720]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 text-xs text-slate-500 dark:border-slate-800">
+              <span>
+                <strong className="text-slate-800 dark:text-slate-100">
+                  {topicContent.examTopics.examTitle}
+                </strong>{' '}
+                · {topicContent.examTopics.gradeLevel}
+              </span>
+              <span className="font-medium text-slate-700 dark:text-slate-200">
+                {topicContent.examTopics.durationMinutes} Min. · ca.{' '}
+                {topicContent.examTopics.totalPoints} Punkte
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="space-y-2 lg:col-span-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  Themenschwerpunkte der Klassenarbeit
+                </div>
+                {topicContent.examTopics.items.map((item) => (
+                  <div
+                    key={item.number}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/50"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                        {item.number}. {item.title}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                        {item.focus}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-0.5 text-[11px]">
+                      <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-semibold text-[var(--accent)]">
+                        {item.afb}
+                      </span>
+                      <span className="font-medium text-slate-500">ca. {item.points} P.</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    Checkliste für Schülerinnen &amp; Schüler
+                  </div>
+                  <ul className="mt-2 space-y-2 text-xs text-slate-700 dark:text-slate-200">
+                    {topicContent.examTopics.checklist.map((c, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="mt-0.5 inline-block h-3.5 w-3.5 shrink-0 rounded border border-slate-400 bg-white dark:border-slate-600 dark:bg-slate-800" />
+                        <span>{c}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-2.5 text-[11px] leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                  <strong>Lern-Tipp:</strong> {topicContent.examTopics.prepTip}
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 

@@ -739,3 +739,167 @@ export function buildTopicKlassenarbeit(
     updatedAt: now,
   };
 }
+
+export interface TopicBoardNoteSection {
+  heading: string;
+  lines: string[];
+}
+
+export interface TopicBoardNote {
+  title: string;
+  subject: SubjectCategoryName;
+  gradeLevel: string;
+  datePlaceholder: string;
+  merksatz: string;
+  formulaLatex?: string;
+  keyWords: string[];
+  sections: TopicBoardNoteSection[];
+  plainText: string;
+}
+
+export function buildTopicBoardNote(pack: TopicPackSpec): TopicBoardNote {
+  const sections: TopicBoardNoteSection[] = [
+    {
+      heading: '1. Das Wichtigste auf einen Blick',
+      lines: pack.objectives.map((o) => `• ${o}`),
+    },
+    {
+      heading: '2. Wichtige Fachbegriffe & Zusammenhänge',
+      lines: pack.matching.pairs.map((p) => `• ${p.left}  →  ${p.right}`),
+    },
+    {
+      heading: `3. Beispiel zum Abschreiben: ${pack.openTasks[0].title}`,
+      lines: [
+        `Aufgabe: ${pack.openTasks[0].prompt.replace(/\n+/g, ' ')}`,
+        `Lösung:  ${pack.openTasks[0].solution.replace(/\n+/g, ' ')}`,
+      ],
+    },
+    {
+      heading: '4. Merke / Check für den Heftaufschrieb',
+      lines: pack.checklistItems.map((c) => `✓ ${c}`),
+    },
+  ];
+
+  const plainLines: string[] = [
+    `${pack.subject} (${pack.gradeLevel}) — Datum: __________`,
+    `TAFELAUFSCHRIEB: ${pack.title}`,
+    `Untertitel: ${pack.subtitle}`,
+    '',
+    `MERKSATZ:`,
+    pack.merksatz,
+    ...(pack.formulaLatex ? ['', `Formel / Regel: ${pack.formulaLatex}`] : []),
+    '',
+    `Schlüsselwörter: ${pack.cloze.words.join(' · ')}`,
+    '',
+  ];
+  for (const sec of sections) {
+    plainLines.push(sec.heading);
+    sec.lines.forEach((l) => plainLines.push(l));
+    plainLines.push('');
+  }
+
+  return {
+    title: pack.title,
+    subject: pack.subject,
+    gradeLevel: pack.gradeLevel,
+    datePlaceholder: '__________ ',
+    merksatz: pack.merksatz,
+    formulaLatex: pack.formulaLatex,
+    keyWords: pack.cloze.words,
+    sections,
+    plainText: plainLines.join('\n').trim(),
+  };
+}
+
+export interface TopicExamTopicItem {
+  number: number;
+  title: string;
+  focus: string;
+  afb: string;
+  points: number;
+}
+
+export interface TopicExamTopicsOverview {
+  examTitle: string;
+  subject: SubjectCategoryName;
+  gradeLevel: string;
+  durationMinutes: number;
+  totalPoints: number;
+  items: TopicExamTopicItem[];
+  checklist: string[];
+  prepTip: string;
+  plainText: string;
+}
+
+export function buildTopicExamTopics(pack: TopicPackSpec): TopicExamTopicsOverview {
+  const items: TopicExamTopicItem[] = [
+    {
+      number: 1,
+      title: pack.cloze.title,
+      focus: `Grundwissen & Fachbegriffe sicher anwenden (u. a. ${pack.cloze.words.join(', ')})`,
+      afb: 'AFB I',
+      points: pack.cloze.words.length,
+    },
+    {
+      number: 2,
+      title: 'Aussagen prüfen & Basisregeln',
+      focus: `Zentrale Merksätze und typische Fehlerquellen erkennen (${pack.objectives[0]})`,
+      afb: 'AFB I',
+      points: 3,
+    },
+    {
+      number: 3,
+      title: pack.matching.prompt,
+      focus: `Begriffe & Zusammenhänge zuordnen: ${pack.matching.pairs.map((p) => p.left).join(', ')}`,
+      afb: 'AFB II',
+      points: pack.matching.pairs.length,
+    },
+    {
+      number: 4,
+      title: pack.openTasks[1].title,
+      focus: pack.openTasks[1].expectation,
+      afb: 'AFB II',
+      points: pack.openTasks[1].points,
+    },
+    {
+      number: 5,
+      title: `${pack.openTasks[2].title} & ${pack.openTasks[3].title}`,
+      focus: `${pack.openTasks[2].expectation} · ${pack.openTasks[3].expectation}`,
+      afb: 'AFB III',
+      points: pack.openTasks[2].points + pack.openTasks[3].points,
+    },
+  ];
+
+  const totalPoints = items.reduce((s, it) => s + it.points, 0);
+  const prepTip =
+    'Übe mit den 4 Lernarbeitsblättern (AB 1–4), lerne den Merksatz sowie alle Schlüsselbegriffe auswendig und überprüfe dich mit den 3 Kurztests.';
+
+  const plainLines: string[] = [
+    `WAS KOMMT IN DER KLASSENARBEIT DRAN?`,
+    `Fach: ${pack.subject} (${pack.gradeLevel})`,
+    `Thema: ${pack.title}`,
+    `Dauer: 45 Minuten · Gesamtpunkte: ca. ${totalPoints} Punkte`,
+    `Termin: ____________________`,
+    '',
+    'Themenschwerpunkte der Klassenarbeit:',
+    ...items.map((it) => `${it.number}. ${it.title} (${it.afb}, ca. ${it.points} P.)\n   → ${it.focus}`),
+    '',
+    'Das solltest du sicher können (Checkliste):',
+    ...pack.checklistItems.map((c) => `[ ] ${c}`),
+    '',
+    `Lern-Tipp: ${prepTip}`,
+  ];
+
+  return {
+    examTitle: `Klassenarbeit: ${pack.title}`,
+    subject: pack.subject,
+    gradeLevel: pack.gradeLevel,
+    durationMinutes: 45,
+    totalPoints,
+    items,
+    checklist: pack.checklistItems,
+    prepTip,
+    plainText: plainLines.join('\n'),
+  };
+}
+

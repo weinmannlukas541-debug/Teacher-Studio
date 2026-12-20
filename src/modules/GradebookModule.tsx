@@ -11,6 +11,7 @@ interface GradebookModuleProps {
   settings: TeacherSettings;
   onChangeGrades: (g: GradeEntry[]) => void;
   onChangeSettings: (s: TeacherSettings) => void;
+  onOpenGradeCalculator?: () => void;
 }
 
 export const GradebookModule: React.FC<GradebookModuleProps> = ({
@@ -20,6 +21,7 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
   settings,
   onChangeGrades,
   onChangeSettings,
+  onOpenGradeCalculator,
 }) => {
   const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id || '');
   const [studentId, setStudentId] = useState('');
@@ -138,6 +140,15 @@ export const GradebookModule: React.FC<GradebookModuleProps> = ({
             <option value="0-15">Punkte 0–15 (Oberstufe)</option>
             <option value="percent">Prozent (0–100%)</option>
           </select>
+
+          {onOpenGradeCalculator && (
+            <button
+              onClick={onOpenGradeCalculator}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:text-slate-200"
+            >
+              <Calculator className="h-3.5 w-3.5" /> Notenrechner
+            </button>
+          )}
 
           <button
             onClick={handleExportCsv}

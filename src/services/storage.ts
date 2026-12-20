@@ -33,6 +33,7 @@ export function createInitialWorkspace(): TeacherWorkspace {
     tasks: [],
     media: [],
     pdfs: [],
+    certificates: [],
   };
 }
 

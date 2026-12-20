@@ -9,6 +9,7 @@ export type ModuleId =
   | 'classes'
   | 'students'
   | 'grades'
+  | 'certificates'
   | 'calendar'
   | 'tasks'
   | 'media'
@@ -685,6 +686,73 @@ export interface PdfProject {
   updatedAt: string;
 }
 
+/* ---------- 11. ZEUGNISSE (REPORT CARDS / CERTIFICATES) ---------- */
+export type CertificateType =
+  | 'Halbjahreszeugnis'
+  | 'Jahreszeugnis'
+  | 'Zwischenbericht'
+  | 'Abgangszeugnis'
+  | 'Abschlusszeugnis'
+  | 'Förder- & Entwicklungsbericht';
+
+export type CertificateTemplateStyle = 'classic' | 'modern' | 'primary' | 'formal';
+
+export interface CertificateSubjectGrade {
+  id: string;
+  subject: string;
+  grade: string;
+  remark?: string;
+}
+
+export interface CertificateBehaviorItem {
+  id: string;
+  label: string;
+  value: string;
+}
+
+export interface CertificateProject {
+  id: string;
+  studentId?: string;
+  classId?: string;
+  certificateType: CertificateType;
+  templateStyle: CertificateTemplateStyle;
+  accentColor: string;
+  federalState: string;
+  schoolName: string;
+  schoolSubtitle: string;
+  schoolLogoUrl?: string;
+  schoolYear: string;
+  semester: string;
+  studentName: string;
+  birthDate: string;
+  birthPlace: string;
+  className: string;
+  gradeSystem: '1-6' | '0-15' | 'wort';
+  showAverage: boolean;
+  showGradeScale: boolean;
+  showStampArea: boolean;
+  showBehavior: boolean;
+  showAttendance: boolean;
+  showPromotion: boolean;
+  showParentSignature: boolean;
+  subjects: CertificateSubjectGrade[];
+  behaviorItems: CertificateBehaviorItem[];
+  daysAbsent: string;
+  daysUnexcused: string;
+  hoursAbsent: string;
+  hoursUnexcused: string;
+  lateCount: string;
+  remarks: string;
+  promotionNote: string;
+  issuePlace: string;
+  issueDate: string;
+  principalLabel: string;
+  principalName: string;
+  teacherLabel: string;
+  teacherName: string;
+  updatedAt: string;
+}
+
 /* ---------- FULL WORKSPACE STATE ---------- */
 export interface TeacherWorkspace {
   settings: TeacherSettings;
@@ -702,5 +770,6 @@ export interface TeacherWorkspace {
   tasks: TeacherTask[];
   media: MediaItem[];
   pdfs: PdfProject[];
+  certificates?: CertificateProject[];
   customWorksheetTemplates?: WorksheetProject[];
 }

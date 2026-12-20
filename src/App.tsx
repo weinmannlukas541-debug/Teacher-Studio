@@ -23,6 +23,8 @@ import {
   Save,
   Menu,
   X,
+  ScrollText,
+  Calculator,
 } from 'lucide-react';
 import {
   DocumentProject,
@@ -31,6 +33,7 @@ import {
 } from './types/studio';
 import { createInitialWorkspace, loadWorkspace, saveWorkspace, uid } from './services/storage';
 import { MathInsertPayload, MathToolsModal } from './components/MathToolsModal';
+import { GradeCalculatorModal } from './components/GradeCalculatorModal';
 import { AiAssistantPanel } from './components/AiAssistantPanel';
 import { DashboardModule } from './modules/DashboardModule';
 import { DocumentEditorModule } from './modules/DocumentEditorModule';
@@ -41,6 +44,7 @@ import { PresentationStudioModule } from './modules/PresentationStudioModule';
 import { LessonPlannerModule } from './modules/LessonPlannerModule';
 import { ClassesAndStudentsModule } from './modules/ClassesAndStudentsModule';
 import { GradebookModule } from './modules/GradebookModule';
+import { CertificatesModule } from './modules/CertificatesModule';
 import { CalendarAndTasksModule } from './modules/CalendarAndTasksModule';
 import { MediaLibraryModule } from './modules/MediaLibraryModule';
 import { PdfStudioModule } from './modules/PdfStudioModule';
@@ -58,6 +62,7 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ clas
   { id: 'classes', label: 'Klassen', icon: Users },
   { id: 'students', label: 'Schüler', icon: GraduationCap },
   { id: 'grades', label: 'Noten', icon: Award },
+  { id: 'certificates', label: 'Zeugnisse', icon: ScrollText },
   { id: 'calendar', label: 'Kalender', icon: CalendarDays },
   { id: 'tasks', label: 'Aufgaben', icon: CheckSquare },
   { id: 'media', label: 'Medien', icon: ImageIcon },
@@ -82,6 +87,7 @@ export default function App() {
 
   const [selectedIds, setSelectedIds] = useState<Partial<Record<ModuleId, string>>>({});
   const [mathOpen, setMathOpen] = useState(false);
+  const [gradeCalcOpen, setGradeCalcOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string>('');
   const [savingNow, setSavingNow] = useState(false);
@@ -320,6 +326,15 @@ export default function App() {
             </button>
 
             <button
+              onClick={() => setGradeCalcOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] whitespace-nowrap dark:border-slate-700 dark:text-slate-200"
+              title="Notenrechner öffnen"
+            >
+              <Calculator className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Notenrechner</span>
+            </button>
+
+            <button
               onClick={() => setMathOpen(true)}
               className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] whitespace-nowrap dark:border-slate-700 dark:text-slate-200"
             >
@@ -492,6 +507,23 @@ export default function App() {
               settings={workspace.settings}
               onChangeGrades={(grades) => setWorkspace((prev) => (prev ? { ...prev, grades } : prev))}
               onChangeSettings={(settings) => setWorkspace((prev) => (prev ? { ...prev, settings } : prev))}
+              onOpenGradeCalculator={() => setGradeCalcOpen(true)}
+            />
+          )}
+
+          {activeModule === 'certificates' && (
+            <CertificatesModule
+              certificates={workspace.certificates || []}
+              classes={workspace.classes}
+              students={workspace.students}
+              grades={workspace.grades}
+              media={workspace.media}
+              settings={workspace.settings}
+              selectedId={selectedIds.certificates}
+              onSelectId={(id) => setSelectedIds((p) => ({ ...p, certificates: id }))}
+              onChangeCertificates={(certificates) =>
+                setWorkspace((prev) => (prev ? { ...prev, certificates } : prev))
+              }
             />
           )}
 
@@ -614,6 +646,12 @@ export default function App() {
         open={mathOpen}
         onClose={() => setMathOpen(false)}
         onInsert={handleMathInsert}
+      />
+
+      {/* Quick Grade Calculator Modal */}
+      <GradeCalculatorModal
+        open={gradeCalcOpen}
+        onClose={() => setGradeCalcOpen(false)}
       />
 
       {/* Optional AI Assistant Panel */}
