@@ -25,6 +25,7 @@ import {
   X,
   ScrollText,
   Calculator,
+  Timer,
 } from 'lucide-react';
 import {
   DocumentProject,
@@ -34,6 +35,7 @@ import {
 import { createInitialWorkspace, loadWorkspace, saveWorkspace, uid } from './services/storage';
 import { MathInsertPayload, MathToolsModal } from './components/MathToolsModal';
 import { GradeCalculatorModal } from './components/GradeCalculatorModal';
+import { LiveClassroomToolsModal } from './components/LiveClassroomToolsModal';
 import { AiAssistantPanel } from './components/AiAssistantPanel';
 import { DashboardModule } from './modules/DashboardModule';
 import { DocumentEditorModule } from './modules/DocumentEditorModule';
@@ -88,6 +90,7 @@ export default function App() {
   const [selectedIds, setSelectedIds] = useState<Partial<Record<ModuleId, string>>>({});
   const [mathOpen, setMathOpen] = useState(false);
   const [gradeCalcOpen, setGradeCalcOpen] = useState(false);
+  const [liveToolsOpen, setLiveToolsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string>('');
   const [savingNow, setSavingNow] = useState(false);
@@ -326,6 +329,15 @@ export default function App() {
             </button>
 
             <button
+              onClick={() => setLiveToolsOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] whitespace-nowrap dark:border-slate-700 dark:text-slate-200"
+              title="Unterrichts-Live-Tools für Beamer & Tafel öffnen"
+            >
+              <Timer className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Live-Tools</span>
+            </button>
+
+            <button
               onClick={() => setGradeCalcOpen(true)}
               className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] whitespace-nowrap dark:border-slate-700 dark:text-slate-200"
               title="Notenrechner öffnen"
@@ -494,6 +506,7 @@ export default function App() {
               classes={workspace.classes}
               students={workspace.students}
               grades={workspace.grades}
+              teacherName={workspace.settings.teacherName}
               onChangeClasses={(classes) => setWorkspace((prev) => (prev ? { ...prev, classes } : prev))}
               onChangeStudents={(students) => setWorkspace((prev) => (prev ? { ...prev, students } : prev))}
             />
@@ -652,6 +665,26 @@ export default function App() {
       <GradeCalculatorModal
         open={gradeCalcOpen}
         onClose={() => setGradeCalcOpen(false)}
+      />
+
+      {/* Live Classroom Tools Modal (Beamer & Tafel) */}
+      <LiveClassroomToolsModal
+        open={liveToolsOpen}
+        onClose={() => setLiveToolsOpen(false)}
+        classes={workspace.classes}
+        students={workspace.students}
+        onSaveGroupsToClass={(classId, groups) =>
+          setWorkspace((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  classes: prev.classes.map((c) =>
+                    c.id === classId ? { ...c, groups } : c
+                  ),
+                }
+              : prev
+          )
+        }
       />
 
       {/* Optional AI Assistant Panel */}

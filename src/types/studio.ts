@@ -571,6 +571,47 @@ export interface StudentGroup {
   studentIds: string[];
 }
 
+export type SeatingDeskKind = 'single' | 'double' | 'group4' | 'teacher';
+
+export interface SeatingDesk {
+  id: string;
+  kind: SeatingDeskKind;
+  x: number; // px on 1000x620 room canvas
+  y: number;
+  width: number;
+  height: number;
+  rotationDeg?: number;
+  label?: string;
+  color?: string;
+  seatIds: (string | null)[]; // studentId per seat slot (1 for single, 2 for double, 4 for group4, 0 for teacher)
+  seatNotes?: (string | undefined)[];
+}
+
+export interface SeatingRoomItem {
+  id: string;
+  kind: 'board' | 'door' | 'window';
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotationDeg?: number;
+}
+
+export interface SeatingPlanConfig {
+  presetName?: string;
+  desks: SeatingDesk[];
+  roomItems: SeatingRoomItem[];
+  colorMode: 'standard' | 'level' | 'print';
+  showSeatNumbers: boolean;
+  showLastNames: boolean;
+  showLevelBadge: boolean;
+  perspective: 'teacher' | 'student';
+  snapToGrid: boolean;
+  note?: string;
+  updatedAt: string;
+}
+
 export interface SchoolClass {
   id: string;
   name: string;
@@ -580,6 +621,7 @@ export interface SchoolClass {
   seatCols: number;
   seatRows: number;
   seats: Record<string, string>; // "r:c" -> studentId
+  seatingPlan?: SeatingPlanConfig;
   groups: StudentGroup[];
   attendance: Record<string, Record<string, 'anwesend' | 'fehlend' | 'verspätet' | 'entschuldigt'>>; // date -> studentId -> status
 }
