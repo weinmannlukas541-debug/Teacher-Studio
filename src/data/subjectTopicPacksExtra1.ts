@@ -818,6 +818,178 @@ export const TOPIC_PACKS_EXTRA_1: TopicPackSpec[] = [
       'I write polite formal emails and contribute respectfully to English discussions.',
     ],
   },
+  {
+    id: 'en_colours_56',
+    subject: 'Englisch',
+    gradeLevel: 'Klasse 5/6',
+    title: 'Colours (Farben)',
+    subtitle: 'Grundfarben, Mischfarben, hell/dunkel (light/dark) & Beschreibungen',
+    description:
+      'Alle wichtigen englischen Farben sicher schreiben, aussprechen und mit light/dark, Kleidung sowie Gegenständen im Klassenzimmer kombinieren.',
+    accentHex: '#7c3aed',
+    objectives: [
+      'Alle Grund- und Mischfarben (red, blue, yellow, green, orange, purple, pink, brown, black, white, grey) sicher beherrschen',
+      'Farbtöne mit „light“ (hell) und „dark“ (dunkel) sowie „colour“ (BE) / „color“ (AE) genau beschreiben',
+      'Einfache Fragen und Antworten bilden: „What colour is your bag?“ – „It’s dark blue.“',
+    ],
+    merksatz:
+      'Im Englischen stehen Farbadjektive immer VOR dem Nomen („a red apple“, „my green bike“). Mit „light“ (hell) und „dark“ (dunkel) beschreibst du den genauen Farbton. Britisch: „colour / grey“ · Amerikanisch: „color / gray“.',
+    cloze: {
+      title: 'Mixing colours and describing things',
+      text: 'When you mix blue and yellow, you get [[1:green]]. Red and white together make [[2:pink]]. A sky at night is usually [[3:black]] or dark blue, and a sunny beach has [[4:yellow]] sand.',
+      words: ['green', 'pink', 'black', 'yellow'],
+      solution: '1. green · 2. pink · 3. black · 4. yellow',
+    },
+    mc: {
+      prompt: 'Which colour do you get when you mix red and blue?',
+      options: ['orange', 'purple', 'grey', 'brown'],
+      correctIndex: 1,
+      solution: 'Correct: red + blue = purple (lila / violett).',
+    },
+    trueFalse: {
+      prompt: 'True or False?',
+      items: [
+        { statement: 'In British English we write „colour“ and „grey“.', isTrue: true },
+        { statement: 'In English, the colour word normally comes after the noun (e.g. „a bag red“).', isTrue: false },
+        { statement: '„light blue“ means „hellblau“ and „dark green“ means „dunkelgrün“.', isTrue: true },
+        { statement: 'When you mix black and white, you get grey (gray).', isTrue: true },
+      ],
+    },
+    matching: {
+      prompt: 'Match the English colour to its German meaning',
+      pairs: [
+        { left: 'purple / violet', right: 'lila / violett' },
+        { left: 'grey (BE) / gray (AE)', right: 'grau' },
+        { left: 'orange & brown', right: 'orange & braun' },
+        { left: 'light blue / dark red', right: 'hellblau / dunkelrot' },
+      ],
+    },
+    openTasks: [
+      {
+        title: 'Farben auf Englisch übersetzen',
+        prompt: 'Schreibe die folgenden 6 Farben fehlerfrei auf Englisch auf:\na) weiß   b) schwarz   c) grün   d) gelb   e) lila   f) braun',
+        solution: 'a) white · b) black · c) green · d) yellow · e) purple · f) brown',
+        expectation: 'Alle 6 Farbwörter korrekt geschrieben.',
+        points: 6,
+        afb: 'AFB I',
+      },
+      {
+        title: 'Farben mischen (Colour equations)',
+        prompt: 'Ergänze die fehlende englische Farbe:\na) red + yellow = ________\nb) blue + yellow = ________\nc) black + white = ________\nd) red + white = ________',
+        solution: 'a) orange · b) green · c) grey (gray) · d) pink',
+        expectation: 'Alle vier Mischfarben korrekt auf Englisch benannt.',
+        points: 4,
+        afb: 'AFB I',
+      },
+      {
+        title: 'Fragen und Antworten über Gegenstände',
+        prompt: 'Formuliere auf Englisch zwei kurze Fragen und passende Antworten über deine Schultasche und dein Lieblings-T-Shirt (nutze „light“ oder „dark“).',
+        solution: 'Example:\n1. What colour is your school bag? – My school bag is dark blue.\n2. What colour is your favourite T-shirt? – It’s light green.',
+        expectation: 'Zwei grammatisch korrekte Frage-Antwort-Paare mit Farbton.',
+        points: 4,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Kurze Beschreibung in ganzen Sätzen',
+        prompt: 'Beschreibe in 4 englischen Sätzen die Farben in deinem Klassenzimmer oder deiner Kleidung (z. B. board, desk, chair, jumper, shoes).',
+        solution: 'Example: The board in our classroom is green and the wall is white. My desk is light brown. Today I am wearing a black jumper and dark blue jeans. My trainers are white and red.',
+        expectation: 'Vier zusammenhängende, korrekte Sätze mit Farben vor dem Nomen.',
+        points: 5,
+        afb: 'AFB III',
+      },
+    ],
+    checklistItems: [
+      'Ich kann alle Grund- und Mischfarben fehlerfrei auf Englisch schreiben.',
+      'Ich benutze „light“ (hell) und „dark“ (dunkel) sowie die richtige Wortstellung (Farbe vor Nomen).',
+      'Ich stelle und beantworte die Frage „What colour is/are …?“ sicher.',
+    ],
+  },
+  {
+    id: 'en_numbers_56',
+    subject: 'Englisch',
+    gradeLevel: 'Klasse 5/6',
+    title: 'Numbers (Zahlen)',
+    subtitle: 'Cardinal numbers (1–1000), -teen vs. -ty & Ordinal numbers (1st–31st)',
+    description:
+      'Zahlen von 1 bis 1000 sicher schreiben, -teen und -ty sauber unterscheiden sowie Ordnungszahlen für Datum, Stockwerk und Platzierung anwenden.',
+    accentHex: '#7c3aed',
+    objectives: [
+      'Grundzahlen von 1 bis 20, Zehnerzahlen bis 100 und zusammengesetzte Zahlen mit Bindestrich (twenty-one) richtig schreiben',
+      'Die häufigen Verwechslungen -teen (13–19) vs. -ty (30–90) sowie Stolperfallen (forty, twelve, fifteen) meistern',
+      'Ordnungszahlen (first, second, third, fifth, twelfth, twentieth) für das Datum und Reihenfolgen nutzen',
+    ],
+    merksatz:
+      'Bei Zahlen zwischen 21 und 99 steht ein Bindestrich: „twenty-one“, „forty-five“ (Achtung: „forty“ OHNE „u“!). Merke den Unterschied: „thirteen“ (13) vs. „thirty“ (30). Bei Ordnungszahlen: 1st = first, 2nd = second, 3rd = third, ab 4 meist „-th“.',
+    cloze: {
+      title: 'Spelling numbers carefully',
+      text: 'The number 12 is spelled [[1:twelve]]. The number 40 is written [[2:forty]] without the letter „u“. Between 21 and 99 we put a hyphen, for example [[3:twenty-five]]. The ordinal number for 1st is [[4:first]].',
+      words: ['twelve', 'forty', 'twenty-five', 'first'],
+      solution: '1. twelve · 2. forty · 3. twenty-five · 4. first',
+    },
+    mc: {
+      prompt: 'Which number is spelled correctly?',
+      options: ['fourty-two', 'fiveteen', 'thirty-seven', 'twelfth-one'],
+      correctIndex: 2,
+      solution: 'Correct: „thirty-seven“ (richtig wäre: forty-two, fifteen, twenty-first).',
+    },
+    trueFalse: {
+      prompt: 'True or False?',
+      items: [
+        { statement: '„forty“ (40) is spelled without a „u“.', isTrue: true },
+        { statement: '15 is spelled „fiveteen“ in English.', isTrue: false },
+        { statement: 'In „one hundred and twenty“, British English uses „and“ after „hundred“.', isTrue: true },
+        { statement: 'The ordinal number 3rd stands for „third“.', isTrue: true },
+      ],
+    },
+    matching: {
+      prompt: 'Match the digits to the correct English word',
+      pairs: [
+        { left: '13 / 30', right: 'thirteen / thirty' },
+        { left: '15 / 50', right: 'fifteen / fifty' },
+        { left: '40 / 14', right: 'forty / fourteen' },
+        { left: '1st / 2nd / 3rd', right: 'first / second / third' },
+      ],
+    },
+    openTasks: [
+      {
+        title: 'Zahlen als englische Wörter schreiben',
+        prompt: 'Schreibe folgende Zahlen ausgeschrieben auf Englisch:\na) 11   b) 12   c) 15   d) 40   e) 68   f) 100',
+        solution: 'a) eleven · b) twelve · c) fifteen · d) forty · e) sixty-eight · f) one hundred (a hundred)',
+        expectation: 'Alle 6 Zahlen inkl. Bindestrich und ohne typische Fehler (forty, fifteen) korrekt.',
+        points: 6,
+        afb: 'AFB I',
+      },
+      {
+        title: 'Rechnen auf Englisch (Write the answer in words)',
+        prompt: 'Löse die Aufgaben und schreibe das Ergebnis als englisches Wort:\na) twelve + nineteen = ________\nb) sixty − twenty-four = ________\nc) seven × eight = ________\nd) ninety ÷ three = ________',
+        solution: 'a) thirty-one · b) thirty-six · c) fifty-six · d) thirty',
+        expectation: 'Korrekt gerechnet und alle Ergebnisse fehlerfrei ausgeschrieben.',
+        points: 4,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Ordnungszahlen (Ordinal numbers) einsetzen',
+        prompt: 'Schreibe die passende englische Ordnungszahl ausgeschrieben auf:\na) 1st   b) 2nd   c) 3rd   d) 5th   e) 12th   f) 20th',
+        solution: 'a) first · b) second · c) third · d) fifth · e) twelfth · f) twentieth',
+        expectation: 'Besondere Schreibweisen (fifth, twelfth, twentieth) richtig beachtet.',
+        points: 6,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Alltags-Sätze mit Zahlen & Datum bilden',
+        prompt: 'Schreibe 4 kurze englische Sätze über dich mit ausgeschriebenen Zahlen: dein Alter, deine Klasse (mit Ordnungszahl, z. B. sixth), dein Geburtstag (z. B. the fourteenth of May) und deine Lieblingszahl.',
+        solution: 'Example:\nI am twelve years old.\nI am in the sixth grade.\nMy birthday is on the fourteenth of May.\nMy favourite number is twenty-seven.',
+        expectation: 'Vier korrekte Sätze mit ausgeschriebenen Grund- und Ordnungszahlen.',
+        points: 5,
+        afb: 'AFB III',
+      },
+    ],
+    checklistItems: [
+      'Ich schreibe die Zahlen 1–100 (inkl. eleven, twelve, fifteen, forty) fehlerfrei.',
+      'Ich verwechsle -teen (13–19) und -ty (30–90) nicht mehr.',
+      'Ich wende die wichtigsten Ordnungszahlen (first, second, third, fifth, twelfth, twentieth) sicher an.',
+    ],
+  },
 
   // ===================== BIOLOGIE (+3 → gesamt 10) =====================
   {

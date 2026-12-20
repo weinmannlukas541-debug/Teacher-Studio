@@ -50,7 +50,7 @@ export const SUBJECT_CATEGORIES: {
     id: 'Englisch',
     label: 'Englisch',
     accentHex: '#7c3aed',
-    tagline: 'Tenses, Modals, Relatives, Gerund, Conditionals, Passive & UK/USA',
+    tagline: 'Farben, Zahlen, Tenses, Modals, Relatives, Gerund, Conditionals & UK/USA',
   },
   {
     id: 'Biologie',
