@@ -6,9 +6,15 @@ import {
   Sparkles,
   Files,
   Scissors,
+  FileText,
 } from 'lucide-react';
+import {
+  HOME_TEMPLATES,
+  HomeTemplateId,
+  renderHomeTemplateHtml,
+} from '../data/extraPrintTemplates';
 
-type ExtrasTab = 'bills' | 'coins' | 'custom';
+type ExtrasTab = 'bills' | 'coins' | 'custom' | HomeTemplateId;
 type BillLayout = 'grid8' | 'grid10' | 'fold4';
 type CoinGridSize = 'large' | 'medium' | 'compact';
 
@@ -255,9 +261,26 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
   const [customBank, setCustomBank] = useState('FAMILIEN-BANK');
   const [customKind, setCustomKind] = useState<'bill' | 'coin'>('bill');
 
+  // Home template states
+  const [customPlanTitle, setCustomPlanTitle] = useState('Wochenplaner');
+  const [paperKind, setPaperKind] = useState<'grid' | 'lined' | 'dots'>('grid');
+  const [cityCols, setCityCols] = useState('Stadt, Land, Fluss, Name, Tier, Beruf');
+
   const effectiveBw = inkSaver || bwMode;
+  const activeHomeMeta = useMemo(
+    () => HOME_TEMPLATES.find((t) => t.id === tab) || null,
+    [tab]
+  );
 
   const previewHtml = useMemo(() => {
+    if (activeHomeMeta) {
+      return renderHomeTemplateHtml(activeHomeMeta.id, {
+        bw: effectiveBw,
+        customTitle: customPlanTitle,
+        paperKind,
+        cityCols,
+      });
+    }
     if (tab === 'bills') {
       const items =
         billMode === 'single'
@@ -309,6 +332,10 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
     customUnit,
     customBank,
     customKind,
+    activeHomeMeta,
+    customPlanTitle,
+    paperKind,
+    cityCols,
   ]);
 
   const handlePrintStarterPack = () => {
@@ -343,46 +370,81 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
           </p>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          {[
-            { id: 'bills' as const, label: 'Geldscheine', sub: '5 € bis 500 € · S/W bereit', icon: Banknote },
-            { id: 'coins' as const, label: 'Quadratische Münzen', sub: '1 ct bis 2 € · gerade schneiden', icon: Square },
-            { id: 'custom' as const, label: 'Eigenes Spielgeld', sub: 'Eigener Wert & eigene Währung', icon: Sparkles },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setTab(item.id)}
-                className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                  active
-                    ? 'bg-[var(--accent)] text-white'
-                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="mt-0.5 h-4 w-4 shrink-0" />
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-semibold">{item.label}</div>
-                  <div className={`mt-0.5 truncate text-[11px] ${active ? 'text-white/80' : 'text-slate-400'}`}>
-                    {item.sub}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+        <nav className="flex-1 space-y-4 overflow-y-auto p-3">
+          <div>
+            <div className="mb-1 px-2 text-[11px] font-semibold text-slate-500">Spielgeld</div>
+            <div className="space-y-0.5">
+              {[
+                { id: 'bills' as const, label: 'Geldscheine', sub: '5 € bis 500 € · S/W bereit', icon: Banknote },
+                { id: 'coins' as const, label: 'Quadratische Münzen', sub: '1 ct bis 2 € · gerade schneiden', icon: Square },
+                { id: 'custom' as const, label: 'Eigenes Spielgeld', sub: 'Eigener Wert & eigene Währung', icon: Sparkles },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setTab(item.id)}
+                    className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${
+                      active
+                        ? 'bg-[var(--accent)] text-white'
+                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold">{item.label}</div>
+                      <div className={`mt-0.5 truncate text-[10.5px] ${active ? 'text-white/80' : 'text-slate-400'}`}>
+                        {item.sub}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {(['Planer & Listen', 'Spiele & Papier'] as const).map((grp) => (
+            <div key={grp}>
+              <div className="mb-1 px-2 text-[11px] font-semibold text-slate-500">{grp}</div>
+              <div className="space-y-0.5">
+                {HOME_TEMPLATES.filter((t) => t.group === grp).map((item) => {
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setTab(item.id)}
+                      className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${
+                        active
+                          ? 'bg-[var(--accent)] text-white'
+                          : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-semibold">{item.label}</div>
+                        <div className={`mt-0.5 truncate text-[10.5px] ${active ? 'text-white/80' : 'text-slate-400'}`}>
+                          {item.sub}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         <div className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-800">
           <div className="flex items-start gap-2 rounded-xl bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
             <Scissors className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-            <span>Tipp: In Schwarz-Weiß drucken, kurz laminieren und gerade an den gestrichelten Linien abschneiden.</span>
+            <span>Tipp: In Schwarz-Weiß drucken, laminieren &amp; gerade an den Linien schneiden.</span>
           </div>
           <button
             onClick={handlePrintStarterPack}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <Files className="h-3.5 w-3.5" /> Starter-Set drucken (2 Seiten)
+            <Files className="h-3.5 w-3.5" /> Spielgeld-Set (2 Seiten)
           </button>
         </div>
       </aside>
@@ -396,6 +458,7 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               { id: 'bills' as const, label: 'Geldscheine' },
               { id: 'coins' as const, label: 'Münzen' },
               { id: 'custom' as const, label: 'Eigenes' },
+              ...HOME_TEMPLATES.map((t) => ({ id: t.id, label: t.label })),
             ].map((t) => (
               <button
                 key={t.id}
@@ -411,10 +474,18 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
 
           <div className="hidden md:block">
             <div className="text-sm font-semibold text-slate-900 dark:text-white">
-              {tab === 'bills' ? 'Spielgeld-Geldscheine' : tab === 'coins' ? 'Quadratische Spielmünzen' : 'Eigenes Spielgeld'}
+              {activeHomeMeta
+                ? activeHomeMeta.label
+                : tab === 'bills'
+                ? 'Spielgeld-Geldscheine'
+                : tab === 'coins'
+                ? 'Quadratische Spielmünzen'
+                : 'Eigenes Spielgeld'}
             </div>
             <div className="text-[11px] text-slate-500">
-              A4 Hochformat · Immer deutlich als „SPIELGELD“ markiert
+              {activeHomeMeta
+                ? `A4 Hochformat · ${activeHomeMeta.sub}`
+                : 'A4 Hochformat · Immer deutlich als „SPIELGELD“ markiert'}
             </div>
           </div>
 
@@ -444,7 +515,13 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               onClick={() =>
                 openPrintDoc(
                   previewHtml,
-                  tab === 'bills' ? 'Spielgeld – Geldscheine' : tab === 'coins' ? 'Spielgeld – Quadratische Münzen' : 'Eigenes Spielgeld'
+                  activeHomeMeta
+                    ? activeHomeMeta.label
+                    : tab === 'bills'
+                    ? 'Spielgeld – Geldscheine'
+                    : tab === 'coins'
+                    ? 'Spielgeld – Quadratische Münzen'
+                    : 'Eigenes Spielgeld'
                 )
               }
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
@@ -685,22 +762,77 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               </>
             )}
 
-            <label className="flex items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-              <input
-                type="checkbox"
-                checked={showCutHint}
-                onChange={(e) => setShowCutHint(e.target.checked)}
-                className="h-4 w-4 accent-[var(--accent)]"
-              />
-              <span>Kleine Schneide-Info oben anzeigen</span>
-            </label>
+            {activeHomeMeta && (
+              <div className="space-y-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100">{activeHomeMeta.label}</div>
+                  <p className="mt-1">{activeHomeMeta.sub} — direkt fertig für A4 Hochformat.</p>
+                </div>
+
+                {activeHomeMeta.id === 'weekPlanner' && (
+                  <div>
+                    <label className="mb-1 block font-medium text-slate-700 dark:text-slate-200">Überschrift</label>
+                    <input
+                      value={customPlanTitle}
+                      onChange={(e) => setCustomPlanTitle(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                )}
+
+                {activeHomeMeta.id === 'cityCountryRiver' && (
+                  <div>
+                    <label className="mb-1 block font-medium text-slate-700 dark:text-slate-200">
+                      Spalten (kommagetrennt, bis 7)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={cityCols}
+                      onChange={(e) => setCityCols(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                )}
+
+                {activeHomeMeta.id === 'paperSheets' && (
+                  <div className="space-y-1.5">
+                    <label className="block font-medium text-slate-700 dark:text-slate-200">Papier-Art</label>
+                    {[
+                      { id: 'grid' as const, label: 'Kariert (5 mm)' },
+                      { id: 'lined' as const, label: 'Liniert (9 mm)' },
+                      { id: 'dots' as const, label: 'Punktraster (5 mm)' },
+                    ].map((p) => (
+                      <button
+                        key={p.id}
+                        onClick={() => setPaperKind(p.id)}
+                        className={`w-full rounded-lg px-3 py-2 text-left font-medium ${paperKind === p.id ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!activeHomeMeta && (
+              <label className="flex items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+                <input
+                  type="checkbox"
+                  checked={showCutHint}
+                  onChange={(e) => setShowCutHint(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
+                <span>Kleine Schneide-Info oben anzeigen</span>
+              </label>
+            )}
           </div>
 
           {/* Live A4 Portrait Preview */}
           <div className="flex flex-1 items-start justify-center overflow-auto bg-[#e9ecf2] p-6 dark:bg-[#0b0d12]">
             <div className="aspect-[210/297] w-full max-w-[580px] overflow-hidden rounded-lg border border-slate-900/20 bg-white p-3 shadow-xl">
               <iframe
-                title="Spielgeld-Vorschau"
+                title="Druckvorschau"
                 srcDoc={`<!doctype html><html lang="de"><head><meta charset="utf-8"/><style>body{margin:0;padding:8px;font-family:"Plus Jakarta Sans",Arial,sans-serif;color:#0f172a;zoom:0.72;}*{box-sizing:border-box;}</style></head><body>${previewHtml}</body></html>`}
                 className="h-full w-full border-0"
               />

@@ -69,7 +69,8 @@ export interface TopicPackSpec {
     TopicOpenTaskSpec,
     TopicOpenTaskSpec,
     TopicOpenTaskSpec,
-    TopicOpenTaskSpec
+    TopicOpenTaskSpec,
+    ...TopicOpenTaskSpec[]
   ];
   checklistItems: string[];
 }
@@ -433,7 +434,7 @@ export function buildTopicWorksheets(
     },
   ];
 
-  return [
+  const worksheets: WorksheetProject[] = [
     {
       ...baseMeta,
       id: uid('ws'),
@@ -463,6 +464,66 @@ export function buildTopicWorksheets(
       updatedAt: now,
     },
   ];
+
+  // Zusätzliche Trainingsblätter (AB 5+) für Themenpakete mit weiteren Aufgaben
+  const extraTasks = pack.openTasks.slice(4);
+  if (extraTasks.length > 0) {
+    const chunkSize = 2;
+    for (let i = 0; i < extraTasks.length; i += chunkSize) {
+      const chunk = extraTasks.slice(i, i + chunkSize);
+      const sheetIndex = 5 + Math.floor(i / chunkSize);
+      const partLabel =
+        extraTasks.length > chunkSize ? ` (Teil ${Math.floor(i / chunkSize) + 1})` : '';
+      const taskHeight = chunk.length === 1 ? 520 : 310;
+      const bonusElements: WorksheetElement[] = [
+        ...makeSheetHeader(
+          pack,
+          `AB ${sheetIndex}: Zusatztraining${partLabel}`,
+          'Intensiv üben & festigen'
+        ),
+      ];
+      let curY = 170;
+      chunk.forEach((task, idx) => {
+        bonusElements.push({
+          id: uid('wse'),
+          type: task.isCalc ? 'calcBox' : 'taskBox',
+          page: 1,
+          x: 40,
+          y: curY,
+          width: 714,
+          height: taskHeight,
+          taskNumber: idx + 1,
+          showTaskNumber: true,
+          showPoints: true,
+          points: task.points,
+          title: task.title,
+          content: task.prompt,
+          solutionText: task.solution,
+        });
+        curY += taskHeight + 18;
+      });
+      bonusElements.push({
+        id: uid('wse'),
+        type: 'pointsBox',
+        page: 1,
+        x: 40,
+        y: Math.min(940, curY + 6),
+        width: 714,
+        height: 60,
+        title: `Auswertung AB ${sheetIndex}`,
+        content: 'Erreichte Punkte: ____ / {{TOTAL}}   Einschätzung: [ ] Sicher  [ ] Weiter üben',
+      });
+      worksheets.push({
+        ...baseMeta,
+        id: uid('ws'),
+        title: `${pack.title} — AB ${sheetIndex}: Zusatztraining${partLabel}`,
+        elements: bonusElements,
+        updatedAt: now,
+      });
+    }
+  }
+
+  return worksheets;
 }
 
 export function buildTopicKurztests(

@@ -45,6 +45,11 @@ import {
   generateUnitConversions,
   svgToDataUrl,
 } from '../data/worksheetToolGenerators';
+import {
+  EXTRA_TOOLS_META,
+  ExtendedToolCategory,
+  ExtraWsToolId,
+} from '../data/extraWorksheetTools';
 
 type WsToolId =
   // Deutsch & Sprache
@@ -79,14 +84,10 @@ type WsToolId =
   | 'qrLinkBox'
   | 'hintCard'
   | 'selfCheck'
-  | 'parentSign';
+  | 'parentSign'
+  | ExtraWsToolId;
 
-type ToolCategory =
-  | 'Deutsch & Sprache'
-  | 'Mathematik & Zahlen'
-  | 'Rätsel & Spiele'
-  | 'Struktur & Methode'
-  | 'Bewertung & Orga';
+type ToolCategory = ExtendedToolCategory;
 
 interface ToolMeta {
   id: WsToolId;
@@ -135,12 +136,22 @@ const TOOL_LIST: ToolMeta[] = [
   { id: 'hintCard', category: 'Bewertung & Orga', label: 'Tipp- & Niveau-Box', hint: 'Differenzierung ★ / ★★ / ★★★', icon: Lightbulb },
   { id: 'selfCheck', category: 'Bewertung & Orga', label: 'Selbsteinschätzung', hint: 'Ich-kann-Ankreuztabelle', icon: CheckSquare },
   { id: 'parentSign', category: 'Bewertung & Orga', label: 'Unterschriftsfeld', hint: 'Rückmeldefeld für Eltern', icon: PenLine },
+  ...EXTRA_TOOLS_META.map((t) => ({
+    id: t.id,
+    category: t.category,
+    label: t.label,
+    hint: t.hint,
+    icon: t.icon,
+    isNew: true,
+  })),
 ];
 
 const CATEGORIES: ToolCategory[] = [
   'Deutsch & Sprache',
   'Mathematik & Zahlen',
+  'Englisch & Sprachen',
   'Rätsel & Spiele',
+  'Sachunterricht & MINT',
   'Struktur & Methode',
   'Bewertung & Orga',
 ];
@@ -285,6 +296,15 @@ export const WorksheetPowerToolsModal: React.FC<WorksheetPowerToolsModalProps> =
   const [qrTitle, setQrTitle] = useState('Selbstkontrolle & Lösung');
   const [qrUrl, setQrUrl] = useState('https://de.wikipedia.org');
   const [qrNote, setQrNote] = useState('Scanne den Code mit dem Tablet, um das Erklärvideo oder die Musterlösung zu öffnen.');
+
+  // Extra 30 tools input map
+  const [extraInputs, setExtraInputs] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    EXTRA_TOOLS_META.forEach((t) => {
+      if (t.defaultInput) map[t.id] = t.defaultInput;
+    });
+    return map;
+  });
 
   const filteredTools = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -790,10 +810,16 @@ export const WorksheetPowerToolsModal: React.FC<WorksheetPowerToolsModalProps> =
         borderStyle: 'dashed',
         fontSize: 11,
       });
+    } else {
+      const extra = EXTRA_TOOLS_META.find((t) => t.id === activeTool);
+      if (extra) {
+        insert(extra.build(baseBox, extraInputs[extra.id] || extra.defaultInput || ''));
+      }
     }
   };
 
   const activeMeta = TOOL_LIST.find((t) => t.id === activeTool) || TOOL_LIST[0];
+  const activeExtraMeta = EXTRA_TOOLS_META.find((t) => t.id === activeTool);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
@@ -1194,6 +1220,39 @@ export const WorksheetPowerToolsModal: React.FC<WorksheetPowerToolsModalProps> =
 
               {activeTool === 'parentSign' && (
                 <input value={signText} onChange={(e) => setSignText(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-900" />
+              )}
+
+              {activeExtraMeta && (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                    {activeExtraMeta.previewNote}
+                  </div>
+                  {activeExtraMeta.inputLabel && (
+                    <div>
+                      <label className="mb-1 block font-medium text-slate-700 dark:text-slate-200">
+                        {activeExtraMeta.inputLabel}
+                      </label>
+                      {(activeExtraMeta.inputRows || 1) > 1 ? (
+                        <textarea
+                          rows={activeExtraMeta.inputRows}
+                          value={extraInputs[activeExtraMeta.id] ?? ''}
+                          onChange={(e) =>
+                            setExtraInputs((p) => ({ ...p, [activeExtraMeta.id]: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+                        />
+                      ) : (
+                        <input
+                          value={extraInputs[activeExtraMeta.id] ?? ''}
+                          onChange={(e) =>
+                            setExtraInputs((p) => ({ ...p, [activeExtraMeta.id]: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
