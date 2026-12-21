@@ -32,6 +32,7 @@ import {
   Printer,
   Droplets,
   BookText,
+  Banknote,
 } from 'lucide-react';
 import {
   DocumentProject,
@@ -62,6 +63,7 @@ import { TemplatesModule } from './modules/TemplatesModule';
 import { BooksModule } from './modules/BooksModule';
 import { ClassbookModule } from './modules/ClassbookModule';
 import { PrintShopModule } from './modules/PrintShopModule';
+import { ExtrasModule } from './modules/ExtrasModule';
 import { SettingsModule } from './modules/SettingsModule';
 
 const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -84,6 +86,7 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ clas
   { id: 'books', label: 'Bücher', icon: BookMarked },
   { id: 'classbook', label: 'Klassenbuch', icon: BookText },
   { id: 'printshop', label: 'Druckerei', icon: Printer },
+  { id: 'extras', label: 'Extra zeugs (Nicht für schule)', icon: Banknote },
   { id: 'settings', label: 'Einstellungen', icon: Settings },
 ];
 
@@ -284,7 +287,7 @@ export default function App() {
 
       {/* Left Sidebar Navigation */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white/95 backdrop-blur-md transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800 dark:bg-[#141720]/95 ${
+        className={`no-print fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white/95 backdrop-blur-md transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800 dark:bg-[#141720]/95 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -313,14 +316,15 @@ export default function App() {
                   setActiveModule(item.id);
                   setMobileNavOpen(false);
                 }}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium whitespace-nowrap transition-colors ${
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-colors ${
                   active
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
                 }`}
+                title={item.label}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
+                <span className="truncate">{item.label}</span>
               </button>
             );
           })}
@@ -730,6 +734,10 @@ export default function App() {
               inkSaver={inkSaver}
               onToggleInkSaver={() => setInkSaver((v) => !v)}
             />
+          )}
+
+          {activeModule === 'extras' && (
+            <ExtrasModule inkSaver={inkSaver} />
           )}
 
           {activeModule === 'settings' && (
