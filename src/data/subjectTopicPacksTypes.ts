@@ -14,7 +14,15 @@ export type SubjectCategoryName =
   | 'Physik'
   | 'Chemie'
   | 'Geschichte'
-  | 'Geografie';
+  | 'Geografie'
+  | 'Wirtschaft'
+  | 'Gemeinschaftskunde'
+  | 'Kunst'
+  | 'Technik'
+  | 'AES'
+  | 'Klassenlehrerstunde'
+  | 'Aufgaben für Langeweile'
+  | 'Musik';
 
 export interface TopicOpenTaskSpec {
   title: string;

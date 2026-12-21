@@ -1741,7 +1741,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
           }`}
         >
           <Layers className="h-3.5 w-3.5" />
-          Alle Fächer (8)
+          Alle Fächer ({SUBJECT_CATEGORIES.length})
         </button>
 
         {SUBJECT_CATEGORIES.map((sub) => {
@@ -1855,7 +1855,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                     Alle Themen für Klasse 6 (inkl. Magnetschwebebahn)
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Gefiltert über alle 8 Fächer — jeweils mit 4 Lernarbeitsblättern, 3 Kurztests, 1 Klassenarbeit &amp; Lösungen.
+                    Gefiltert über alle {SUBJECT_CATEGORIES.length} Fächer — jeweils mit 4 Lernarbeitsblättern, 3 Kurztests, 1 Klassenarbeit &amp; Lösungen.
                   </p>
                 </div>
               </div>

@@ -12,6 +12,8 @@ import { TOPIC_PACKS_PART_2 } from './subjectTopicPacksData2';
 import { TOPIC_PACKS_GRADE_6 } from './subjectTopicPacksGrade6';
 import { TOPIC_PACKS_EXTRA_1 } from './subjectTopicPacksExtra1';
 import { TOPIC_PACKS_EXTRA_2 } from './subjectTopicPacksExtra2';
+import { TOPIC_PACKS_EXTRA_3 } from './subjectTopicPacksExtra3';
+import { TOPIC_PACKS_EXTRA_4 } from './subjectTopicPacksExtra4';
 
 export type {
   SubjectCategoryName,
@@ -82,6 +84,54 @@ export const SUBJECT_CATEGORIES: {
     accentHex: '#059669',
     tagline: 'Deutschland, Agrarräume, Regenwald, Megacitys, Demografie & Klima',
   },
+  {
+    id: 'Wirtschaft',
+    label: 'Wirtschaft',
+    accentHex: '#0369a1',
+    tagline: 'Bedürfnisse, Markt & Preis, Berufe, Bewerbung, Geld & Haushaltsplan',
+  },
+  {
+    id: 'Gemeinschaftskunde',
+    label: 'Gemeinschaftskunde',
+    accentHex: '#4f46e5',
+    tagline: 'Demokratie & Grundrechte, Gemeinde, Wahlen, Parteien, Medien & Recht',
+  },
+  {
+    id: 'Kunst',
+    label: 'Kunst',
+    accentHex: '#db2777',
+    tagline: 'Farbenlehre, Perspektive, Zeichnen & Schattierung, Komposition & Epochen',
+  },
+  {
+    id: 'Technik',
+    label: 'Technik',
+    accentHex: '#ea580c',
+    tagline: 'Werkstatt & Holz, Technisches Zeichnen, Elektronik, Metalle & Maschinen',
+  },
+  {
+    id: 'AES',
+    label: 'AES',
+    accentHex: '#0d9488',
+    tagline: 'Küchenhygiene, Ernährungspyramide, Konsum & Siegel, Textilien & Pflege',
+  },
+  {
+    id: 'Klassenlehrerstunde',
+    label: 'Klassenlehrerstunde',
+    accentHex: '#0284c7',
+    tagline: 'Klassenrat, Klassengemeinschaft, Lernmethoden, Feedback & Konfliktlösung',
+  },
+  {
+    id: 'Aufgaben für Langeweile',
+    label: 'Aufgaben für Langeweile',
+    accentHex: '#d97706',
+    tagline: 'Logikrätsel, Wortspiele, Kreativ-Challenges & gemischte Quiz-Runden',
+  },
+  {
+    id: 'Musik',
+    label: 'Musik',
+    accentHex: '#9333ea',
+    tagline: 'Notenlehre, Rhythmus & Dynamik, Instrumentenkunde, Epochen & Popmusik',
+  },
 ];
 
 export const SUBJECT_TOPIC_PACKS: TopicPackSpec[] = [
@@ -90,4 +140,6 @@ export const SUBJECT_TOPIC_PACKS: TopicPackSpec[] = [
   ...TOPIC_PACKS_EXTRA_1,
   ...TOPIC_PACKS_PART_2,
   ...TOPIC_PACKS_EXTRA_2,
+  ...TOPIC_PACKS_EXTRA_3,
+  ...TOPIC_PACKS_EXTRA_4,
 ];
