@@ -15,6 +15,7 @@ export type ModuleId =
   | 'media'
   | 'pdf'
   | 'templates'
+  | 'books'
   | 'settings';
 
 export type ThemeMode = 'light' | 'dark';

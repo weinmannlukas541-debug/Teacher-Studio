@@ -15,11 +15,13 @@ import {
   SlidersHorizontal,
   ClipboardCheck,
   ArrowLeft,
+  Wrench,
 } from 'lucide-react';
 import { ExamProject, ExamTask, ExamType, TeacherSettings } from '../types/studio';
 import { uid } from '../services/storage';
 import { MathFormula } from '../components/MathFormula';
 import { ClozeRenderer, ClozeTextBuilder } from '../components/ClozeTextBuilder';
+import { ExamPowerToolsModal } from '../components/ExamPowerToolsModal';
 import { exportElementsToPdf, exportStructuredDocx } from '../services/exportService';
 
 interface ExamStudioModuleProps {
@@ -106,6 +108,7 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [showExamSettings, setShowExamSettings] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [powerToolsOpen, setPowerToolsOpen] = useState(false);
 
   const previewRef = useRef<HTMLDivElement | null>(null);
 
@@ -468,6 +471,13 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
               <span className="font-mono-tabular text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Gesamt: {totalPoints} Punkte · {activeExam.durationMinutes} Min.
               </span>
+              <button
+                onClick={() => setPowerToolsOpen(true)}
+                className="flex items-center gap-1 rounded-lg bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors"
+                title="Klassenarbeits-Werkzeuge: A/B/C-Mischer, AFB-Balance, Notenspiegel, Rückgabezettel & mehr"
+              >
+                <Wrench className="h-3.5 w-3.5" /> KA-Werkzeuge
+              </button>
               <button
                 onClick={duplicateExamAsVariantB}
                 className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
@@ -1750,6 +1760,22 @@ export const ExamStudioModule: React.FC<ExamStudioModuleProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {activeExam && (
+        <ExamPowerToolsModal
+          open={powerToolsOpen}
+          onClose={() => setPowerToolsOpen(false)}
+          exam={activeExam}
+          schoolName={settings.schoolName}
+          teacherName={activeExam.teacherName || settings.teacherName}
+          onCreateVariant={(variant) => {
+            onChangeExams([variant, ...exams]);
+            onSelectId(variant.id);
+            setSelectedTaskId(variant.tasks[0]?.id || null);
+          }}
+          onUpdateExam={updateExam}
+        />
       )}
     </div>
   );

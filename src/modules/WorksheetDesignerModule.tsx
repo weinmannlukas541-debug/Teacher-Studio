@@ -66,6 +66,8 @@ import {
   CopyPlus,
   ArrowDownWideNarrow,
   ArrowLeft,
+  ClipboardList,
+  Wrench,
 } from 'lucide-react';
 import {
   MediaItem,
@@ -84,6 +86,9 @@ import { WorksheetAiModal } from '../components/WorksheetAiModal';
 import { WorksheetPrintPreviewModal } from '../components/WorksheetPrintPreviewModal';
 import { WorksheetPrintSetupModal } from '../components/WorksheetPrintSetupModal';
 import { WorksheetImagePickerModal } from '../components/WorksheetImagePickerModal';
+import { PaperTemplateGeneratorModal } from '../components/PaperTemplateGeneratorModal';
+import { RubricChecklistModal } from '../components/RubricChecklistModal';
+import { WorksheetPowerToolsModal } from '../components/WorksheetPowerToolsModal';
 import {
   formatSheetVariables,
   getPagePatternStyle,
@@ -230,6 +235,9 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
   const [printSetupOpen, setPrintSetupOpen] = useState(false);
   const [imagePickerOpen, setImagePickerOpen] = useState(false);
+  const [paperGenOpen, setPaperGenOpen] = useState(false);
+  const [rubricOpen, setRubricOpen] = useState(false);
+  const [wsPowerToolsOpen, setWsPowerToolsOpen] = useState(false);
 
   // Undo / Redo & Clipboard
   const [undoStack, setUndoStack] = useState<WorksheetElement[][]>([]);
@@ -1497,6 +1505,18 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
+                    onClick={() => setPaperGenOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-[#141720] dark:text-slate-200"
+                  >
+                    <Grid className="h-4 w-4" /> Druckpapier
+                  </button>
+                  <button
+                    onClick={() => setRubricOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-[#141720] dark:text-slate-200"
+                  >
+                    <ClipboardList className="h-4 w-4" /> Bewertungsbögen
+                  </button>
+                  <button
                     onClick={() => setLibraryModalOpen(true)}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#141720] dark:text-slate-200"
                   >
@@ -1769,6 +1789,30 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                 className="flex items-center gap-1 rounded-lg bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors"
               >
                 <Sparkles className="h-3.5 w-3.5" /> Aufgabengenerator
+              </button>
+
+              <button
+                onClick={() => setWsPowerToolsOpen(true)}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:text-slate-200"
+                title="Suchsel, Schüttelwörter, Fehlertext, Vokabel-Check, Tipp-Box & Selbsteinschätzung"
+              >
+                <Wrench className="h-3.5 w-3.5" /> Extra-Tools
+              </button>
+
+              <button
+                onClick={() => setPaperGenOpen(true)}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:text-slate-200"
+                title="Druckpapier & Fachvorlagen (Kariert, Liniert, Zahlenstrahl, Brüche, Uhren, Noten)"
+              >
+                <Grid className="h-3.5 w-3.5" /> Papier
+              </button>
+
+              <button
+                onClick={() => setRubricOpen(true)}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:text-slate-200"
+                title="Bewertungsbogen oder Schüler-Checkliste einfügen / drucken"
+              >
+                <ClipboardList className="h-3.5 w-3.5" /> Bewertung
               </button>
 
               <button
@@ -4195,6 +4239,107 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
             </div>
           </div>
         </div>
+      )}
+
+      {/* Printable School Paper Templates Generator */}
+      <PaperTemplateGeneratorModal
+        open={paperGenOpen}
+        onClose={() => setPaperGenOpen(false)}
+        onInsertSvg={
+          activeWs
+            ? ({ dataUrl, title, width, height }) => {
+                const el: WorksheetElement = {
+                  id: uid('wse'),
+                  type: 'image',
+                  page: activePage,
+                  x: 56,
+                  y: suggestedNextY,
+                  width: Math.min(pageWidth - 112, width),
+                  height: Math.min(pageHeight - 120, height),
+                  title,
+                  content: title,
+                  imageUrl: dataUrl,
+                  imageFit: 'contain',
+                  borderWidth: 1,
+                  borderStyle: 'solid',
+                  borderColor: '#cbd5e1',
+                  borderRadius: 6,
+                  paddingPx: 4,
+                };
+                updateWs((ws) => ({ ...ws, elements: [...ws.elements, el] }));
+                setSelectedElIds([el.id]);
+              }
+            : undefined
+        }
+      />
+
+      {/* Rubric & Checklist Generator */}
+      <RubricChecklistModal
+        open={rubricOpen}
+        onClose={() => setRubricOpen(false)}
+        defaultTeacher={settings?.teacherName}
+        onInsertIntoWorksheet={
+          activeWs
+            ? ({ mode, title, rows, checklistItems }) => {
+                const el: WorksheetElement =
+                  mode === 'rubric'
+                    ? {
+                        id: uid('wse'),
+                        type: 'table',
+                        page: activePage,
+                        x: 50,
+                        y: suggestedNextY,
+                        width: 690,
+                        height: Math.max(180, 54 + rows.length * 44),
+                        title,
+                        content: '',
+                        tableData: rows,
+                        bgColor: '#ffffff',
+                        borderColor: '#cbd5e1',
+                        borderWidth: 1,
+                        borderStyle: 'solid',
+                        borderRadius: 8,
+                        paddingPx: 10,
+                      }
+                    : {
+                        id: uid('wse'),
+                        type: 'checklist',
+                        page: activePage,
+                        x: 50,
+                        y: suggestedNextY,
+                        width: 690,
+                        height: Math.max(140, 56 + (checklistItems?.length || 4) * 30),
+                        title,
+                        content: 'Kreuze alle Punkte an, die du bereits erledigt hast.',
+                        checklistItems: checklistItems || [],
+                        bgColor: '#f8fafc',
+                        borderColor: '#cbd5e1',
+                        borderWidth: 1,
+                        borderStyle: 'solid',
+                        borderRadius: 8,
+                        paddingPx: 12,
+                      };
+                updateWs((ws) => ({ ...ws, elements: [...ws.elements, el] }));
+                setSelectedElIds([el.id]);
+              }
+            : undefined
+        }
+      />
+
+      {/* Worksheet Power Tools (Suchsel, Schüttelwörter, Fehlertext, Vokabel-Check, Tipp-Box, Selbsteinschätzung, Unterschrift) */}
+      {activeWs && (
+        <WorksheetPowerToolsModal
+          open={wsPowerToolsOpen}
+          onClose={() => setWsPowerToolsOpen(false)}
+          activePage={activePage}
+          suggestedY={suggestedNextY}
+          onInsertElements={(newEls) => {
+            if (newEls.length === 0) return;
+            updateWs((ws) => ({ ...ws, elements: [...ws.elements, ...newEls] }));
+            setSelectedElIds(newEls.map((e) => e.id));
+            setInspectorTab('content');
+          }}
+        />
       )}
     </div>
   );

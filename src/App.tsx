@@ -26,6 +26,9 @@ import {
   ScrollText,
   Calculator,
   Timer,
+  Grid,
+  ClipboardList,
+  BookMarked,
 } from 'lucide-react';
 import {
   DocumentProject,
@@ -36,6 +39,8 @@ import { createInitialWorkspace, loadWorkspace, saveWorkspace, uid } from './ser
 import { MathInsertPayload, MathToolsModal } from './components/MathToolsModal';
 import { GradeCalculatorModal } from './components/GradeCalculatorModal';
 import { LiveClassroomToolsModal } from './components/LiveClassroomToolsModal';
+import { PaperTemplateGeneratorModal } from './components/PaperTemplateGeneratorModal';
+import { RubricChecklistModal } from './components/RubricChecklistModal';
 import { AiAssistantPanel } from './components/AiAssistantPanel';
 import { DashboardModule } from './modules/DashboardModule';
 import { DocumentEditorModule } from './modules/DocumentEditorModule';
@@ -51,6 +56,7 @@ import { CalendarAndTasksModule } from './modules/CalendarAndTasksModule';
 import { MediaLibraryModule } from './modules/MediaLibraryModule';
 import { PdfStudioModule } from './modules/PdfStudioModule';
 import { TemplatesModule } from './modules/TemplatesModule';
+import { BooksModule } from './modules/BooksModule';
 import { SettingsModule } from './modules/SettingsModule';
 
 const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -70,6 +76,7 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ clas
   { id: 'media', label: 'Medien', icon: ImageIcon },
   { id: 'pdf', label: 'PDF-Werkzeuge', icon: FileUp },
   { id: 'templates', label: 'Vorlagen', icon: Layers },
+  { id: 'books', label: 'Bücher', icon: BookMarked },
   { id: 'settings', label: 'Einstellungen', icon: Settings },
 ];
 
@@ -91,6 +98,8 @@ export default function App() {
   const [mathOpen, setMathOpen] = useState(false);
   const [gradeCalcOpen, setGradeCalcOpen] = useState(false);
   const [liveToolsOpen, setLiveToolsOpen] = useState(false);
+  const [paperGenOpen, setPaperGenOpen] = useState(false);
+  const [rubricOpen, setRubricOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string>('');
   const [savingNow, setSavingNow] = useState(false);
@@ -335,6 +344,24 @@ export default function App() {
             >
               <Timer className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Live-Tools</span>
+            </button>
+
+            <button
+              onClick={() => setPaperGenOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] whitespace-nowrap dark:border-slate-700 dark:text-slate-200"
+              title="Druckpapier- & Fachvorlagen-Generator öffnen"
+            >
+              <Grid className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Druckpapier</span>
+            </button>
+
+            <button
+              onClick={() => setRubricOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] whitespace-nowrap dark:border-slate-700 dark:text-slate-200"
+              title="Bewertungsbögen & Checklisten öffnen"
+            >
+              <ClipboardList className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Bewertung</span>
             </button>
 
             <button
@@ -640,6 +667,10 @@ export default function App() {
             />
           )}
 
+          {activeModule === 'books' && (
+            <BooksModule schoolName={workspace.settings.schoolName} />
+          )}
+
           {activeModule === 'settings' && (
             <SettingsModule
               workspace={workspace}
@@ -685,6 +716,26 @@ export default function App() {
               : prev
           )
         }
+      />
+
+      {/* Printable School Paper Templates Generator */}
+      <PaperTemplateGeneratorModal
+        open={paperGenOpen}
+        onClose={() => setPaperGenOpen(false)}
+        onInsertSvg={(payload) =>
+          handleMathInsert({
+            kind: 'svgImage',
+            dataUrl: payload.dataUrl,
+            label: payload.title,
+          })
+        }
+      />
+
+      {/* Rubric & Checklist Generator */}
+      <RubricChecklistModal
+        open={rubricOpen}
+        onClose={() => setRubricOpen(false)}
+        defaultTeacher={workspace.settings.teacherName}
       />
 
       {/* Optional AI Assistant Panel */}
