@@ -29,6 +29,9 @@ import {
   Grid,
   ClipboardList,
   BookMarked,
+  Printer,
+  Droplets,
+  BookText,
 } from 'lucide-react';
 import {
   DocumentProject,
@@ -57,6 +60,8 @@ import { MediaLibraryModule } from './modules/MediaLibraryModule';
 import { PdfStudioModule } from './modules/PdfStudioModule';
 import { TemplatesModule } from './modules/TemplatesModule';
 import { BooksModule } from './modules/BooksModule';
+import { ClassbookModule } from './modules/ClassbookModule';
+import { PrintShopModule } from './modules/PrintShopModule';
 import { SettingsModule } from './modules/SettingsModule';
 
 const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -77,6 +82,8 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ clas
   { id: 'pdf', label: 'PDF-Werkzeuge', icon: FileUp },
   { id: 'templates', label: 'Vorlagen', icon: Layers },
   { id: 'books', label: 'Bücher', icon: BookMarked },
+  { id: 'classbook', label: 'Klassenbuch', icon: BookText },
+  { id: 'printshop', label: 'Druckerei', icon: Printer },
   { id: 'settings', label: 'Einstellungen', icon: Settings },
 ];
 
@@ -103,6 +110,13 @@ export default function App() {
   const [aiOpen, setAiOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string>('');
   const [savingNow, setSavingNow] = useState(false);
+  const [inkSaver, setInkSaver] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('ts-ink-saver') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   const [pendingInsert, setPendingInsert] = useState<{
     target: ModuleId;
@@ -136,6 +150,16 @@ export default function App() {
     root.style.setProperty('--accent-hover', accent);
     root.style.setProperty('--accent-soft', hexToRgba(accent, 0.12));
   }, [workspace?.settings.theme, workspace?.settings.accentColor]);
+
+  // Sync global ink-saver print preference
+  useEffect(() => {
+    document.documentElement.classList.toggle('ink-saver-global', inkSaver);
+    try {
+      window.localStorage.setItem('ts-ink-saver', String(inkSaver));
+    } catch {
+      // ignore storage errors
+    }
+  }, [inkSaver]);
 
   // Automatic debounced save to IndexedDB
   useEffect(() => {
@@ -391,6 +415,19 @@ export default function App() {
             >
               <Wand2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">KI-Assistent</span>
+            </button>
+
+            <button
+              onClick={() => setInkSaver((v) => !v)}
+              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                inkSaver
+                  ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                  : 'border-slate-200 text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:text-slate-200'
+              }`}
+              title="Globaler Tinten-Spar-Modus für den Ausdruck"
+            >
+              <Droplets className="h-3.5 w-3.5" />
+              <span className="hidden 2xl:inline">Tinte sparen</span>
             </button>
 
             <button
@@ -668,7 +705,31 @@ export default function App() {
           )}
 
           {activeModule === 'books' && (
-            <BooksModule schoolName={workspace.settings.schoolName} />
+            <BooksModule
+              schoolName={workspace.settings.schoolName}
+              inkSaver={inkSaver}
+              onToggleInkSaver={() => setInkSaver((v) => !v)}
+            />
+          )}
+
+          {activeModule === 'classbook' && (
+            <ClassbookModule
+              schoolName={workspace.settings.schoolName}
+              teacherName={workspace.settings.teacherName}
+              classes={workspace.classes}
+              students={workspace.students}
+              inkSaver={inkSaver}
+              onToggleInkSaver={() => setInkSaver((v) => !v)}
+            />
+          )}
+
+          {activeModule === 'printshop' && (
+            <PrintShopModule
+              schoolName={workspace.settings.schoolName}
+              teacherName={workspace.settings.teacherName}
+              inkSaver={inkSaver}
+              onToggleInkSaver={() => setInkSaver((v) => !v)}
+            />
           )}
 
           {activeModule === 'settings' && (

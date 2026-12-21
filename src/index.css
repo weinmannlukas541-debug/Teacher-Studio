@@ -259,6 +259,22 @@ h4,
 }
 
 @media print {
+  html.ink-saver-global body,
+  html.ink-saver-global .print-only-page,
+  html.ink-saver-global .print-flow-page,
+  html.ink-saver-global article {
+    filter: grayscale(100%) contrast(0.95) brightness(1.05) !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  html.ink-saver-global .print-only-page *,
+  html.ink-saver-global .print-flow-page * {
+    box-shadow: none !important;
+  }
+}
+
+@media print {
   .printing-custom-job .print-shell,
   .printing-custom-job .print-shell-source {
     display: none !important;

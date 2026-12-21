@@ -11,11 +11,20 @@ import {
   Lightbulb,
   CheckCircle2,
   FileText,
+  Droplets,
 } from 'lucide-react';
 import { BookChapter, BookDiagramKind, LearningBook, MATH_BOOKS } from '../data/mathBooks';
+import { LANGUAGE_BOOKS } from '../data/languageBooks';
+
+const ALL_BOOKS: LearningBook[] = [...MATH_BOOKS, ...LANGUAGE_BOOKS];
+
+type SubjectFilter = 'Alle' | 'Mathematik' | 'Deutsch' | 'Englisch';
+type PrintFormat = 'A4' | 'A5';
 
 interface BooksModuleProps {
   schoolName?: string;
+  inkSaver?: boolean;
+  onToggleInkSaver?: () => void;
 }
 
 function escapeHtml(s: string): string {
@@ -275,10 +284,12 @@ function renderChapterPrintHtml(
   chapter: BookChapter,
   pageNumber: number,
   includeSolutions: boolean,
-  includeWorkLines: boolean
+  includeWorkLines: boolean,
+  inkSaver: boolean
 ): string {
+  const diagramAccent = inkSaver ? '#0f172a' : book.accentHex;
   const diagramHtml = chapter.diagram
-    ? `<div class="diagram">${getDiagramSvg(chapter.diagram, book.accentHex)}</div>`
+    ? `<div class="diagram">${getDiagramSvg(chapter.diagram, diagramAccent)}</div>`
     : '';
 
   const examplesHtml = chapter.examples
@@ -326,20 +337,29 @@ function renderChapterPrintHtml(
     ${diagramHtml}
     ${chapter.tip ? `<div class="tip"><strong>Tipp:</strong> ${escapeHtml(chapter.tip)}</div>` : ''}
 
-    <h2>Beispiele</h2>
+    <h2>${book.subject === 'Mathematik' ? 'Beispiele mit Rechenweg' : 'Beispiele'}</h2>
     ${examplesHtml}
 
     <h2>Aufgaben zum Üben</h2>
     ${exercisesHtml}
 
     <footer class="page-foot">
-      <span>Mathematik-Lernbuch · ${escapeHtml(book.gradeRange)}</span>
+      <span>${escapeHtml(book.subject)}-Lernbuch · ${escapeHtml(book.gradeRange)}</span>
       <span>Seite ${pageNumber}</span>
     </footer>
   </section>`;
 }
 
-function openBookPrintWindow(htmlContent: string, title: string, accentHex: string) {
+function openBookPrintWindow(
+  htmlContent: string,
+  title: string,
+  accentHex: string,
+  options?: { inkSaver?: boolean; printFormat?: PrintFormat }
+) {
+  const inkSaver = options?.inkSaver ?? false;
+  const isA5 = options?.printFormat === 'A5';
+  const accent = inkSaver ? '#0f172a' : accentHex;
+
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
   iframe.style.width = '0';
@@ -355,40 +375,41 @@ function openBookPrintWindow(htmlContent: string, title: string, accentHex: stri
   doc.open();
   doc.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"/><title>${escapeHtml(title)}</title>
 <style>
-  @page { size: A4 portrait; margin: 14mm 16mm; }
+  @page { size: ${isA5 ? 'A5 portrait' : 'A4 portrait'}; margin: ${isA5 ? '10mm 11mm' : '14mm 16mm'}; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Plus Jakarta Sans", Arial, sans-serif; color: #0f172a; font-size: 10.5pt; line-height: 1.45; }
-  .page { page-break-after: always; display: flex; flex-direction: column; min-height: 265mm; }
+  body { margin: 0; font-family: "Plus Jakarta Sans", Arial, sans-serif; color: #0f172a; font-size: ${isA5 ? '8.5pt' : '10.5pt'}; line-height: ${isA5 ? '1.38' : '1.45'}; background: #fff; }
+  .page { page-break-after: always; display: flex; flex-direction: column; min-height: ${isA5 ? '186mm' : '265mm'}; }
   .page:last-child { page-break-after: auto; }
-  .cover { justify-content: space-between; border: 2px solid ${accentHex}; padding: 18mm 14mm; border-radius: 4mm; }
-  .cover-tag { color: ${accentHex}; font-weight: 700; font-size: 12pt; letter-spacing: 0.04em; text-transform: uppercase; }
-  .cover h1 { font-size: 30pt; margin: 8mm 0 4mm; line-height: 1.15; }
-  .cover p { font-size: 13pt; color: #334155; }
-  .toc { margin-top: 12mm; border-top: 1.5px solid #cbd5e1; padding-top: 6mm; }
-  .toc h2 { margin: 0 0 4mm; font-size: 13pt; }
-  .toc-row { display: flex; justify-content: space-between; padding: 2.5mm 0; border-bottom: 1px dotted #cbd5e1; font-size: 11pt; }
-  .page-head { display: flex; justify-content: space-between; font-size: 8.5pt; color: #64748b; border-bottom: 1px solid #cbd5e1; padding-bottom: 2.5mm; margin-bottom: 5mm; }
-  .page-foot { margin-top: auto; display: flex; justify-content: space-between; font-size: 8.5pt; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 2.5mm; }
-  .kicker { font-size: 9pt; font-weight: 700; color: ${accentHex}; margin-bottom: 1.5mm; }
-  h1 { font-size: 20pt; margin: 0 0 1.5mm; color: #0f172a; }
-  .subtitle { margin: 0 0 4mm; font-size: 10.5pt; color: #475569; }
-  h2 { font-size: 12pt; margin: 4.5mm 0 2mm; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 1mm; }
-  p.body { margin: 0 0 2.5mm; font-size: 9.8pt; }
-  .rule { background: #f8fafc; border: 1.5px solid ${accentHex}; border-radius: 2.5mm; padding: 3.5mm 4.5mm; margin: 3.5mm 0; }
-  .rule-title { font-weight: 700; font-size: 10pt; color: ${accentHex}; margin-bottom: 1mm; }
-  .rule p { margin: 0; font-size: 9.5pt; }
-  .formula { margin-top: 2mm; font-family: "JetBrains Mono", monospace; font-size: 9.5pt; font-weight: 700; background: #fff; padding: 1.5mm 3mm; border-radius: 1.5mm; border: 1px solid #e2e8f0; display: inline-block; }
-  .diagram { margin: 3mm 0; padding: 2.5mm; border: 1px solid #e2e8f0; border-radius: 2.5mm; background: #fff; }
-  .tip { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 2mm; padding: 2.5mm 3.5mm; font-size: 9.2pt; margin: 2.5mm 0; }
-  .example { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 2.5mm; padding: 3mm 4mm; margin-bottom: 3mm; page-break-inside: avoid; }
-  .ex-title { font-weight: 700; font-size: 9.8pt; color: ${accentHex}; }
-  .ex-task { font-size: 9.5pt; margin: 1mm 0; }
-  .steps { margin: 1mm 0; padding-left: 5mm; font-size: 9.3pt; }
-  .ex-result { font-weight: 700; font-size: 9.5pt; margin-top: 1.5mm; color: #0f172a; }
-  .exercise { margin-bottom: 3mm; page-break-inside: avoid; font-size: 9.6pt; }
-  .exo-head span { font-size: 8.5pt; color: #64748b; }
-  .work-line { height: 11mm; border-bottom: 1px dotted #94a3b8; margin-top: 1mm; }
-  .sol { margin-top: 1mm; padding: 1.5mm 2.5mm; background: #ecfdf5; border-radius: 1.5mm; font-size: 9pt; color: #065f46; }
+  .cover { justify-content: space-between; border: 2px solid ${accent}; padding: ${isA5 ? '11mm 9mm' : '18mm 14mm'}; border-radius: 4mm; background: #fff; }
+  .cover-tag { color: ${accent}; font-weight: 700; font-size: ${isA5 ? '9.5pt' : '12pt'}; letter-spacing: 0.04em; text-transform: uppercase; }
+  .cover h1 { font-size: ${isA5 ? '20pt' : '30pt'}; margin: ${isA5 ? '5mm 0 3mm' : '8mm 0 4mm'}; line-height: 1.15; }
+  .cover p { font-size: ${isA5 ? '9.5pt' : '13pt'}; color: #334155; }
+  .toc { margin-top: ${isA5 ? '6mm' : '12mm'}; border-top: 1.5px solid #cbd5e1; padding-top: ${isA5 ? '4mm' : '6mm'}; }
+  .toc h2 { margin: 0 0 ${isA5 ? '2.5mm' : '4mm'}; font-size: ${isA5 ? '10.5pt' : '13pt'}; }
+  .toc-row { display: flex; justify-content: space-between; padding: ${isA5 ? '1.6mm 0' : '2.5mm 0'}; border-bottom: 1px dotted #cbd5e1; font-size: ${isA5 ? '8.5pt' : '11pt'}; }
+  .page-head { display: flex; justify-content: space-between; font-size: ${isA5 ? '7pt' : '8.5pt'}; color: #475569; border-bottom: 1px solid #cbd5e1; padding-bottom: 2mm; margin-bottom: ${isA5 ? '3mm' : '5mm'}; }
+  .page-foot { margin-top: auto; display: flex; justify-content: space-between; font-size: ${isA5 ? '7pt' : '8.5pt'}; color: #475569; border-top: 1px solid #cbd5e1; padding-top: 2mm; }
+  .kicker { font-size: ${isA5 ? '7.5pt' : '9pt'}; font-weight: 700; color: ${accent}; margin-bottom: 1mm; }
+  h1 { font-size: ${isA5 ? '14.5pt' : '20pt'}; margin: 0 0 1mm; color: #0f172a; }
+  .subtitle { margin: 0 0 ${isA5 ? '2.5mm' : '4mm'}; font-size: ${isA5 ? '8.5pt' : '10.5pt'}; color: #475569; }
+  h2 { font-size: ${isA5 ? '9.8pt' : '12pt'}; margin: ${isA5 ? '3mm 0 1.5mm' : '4.5mm 0 2mm'}; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 0.8mm; }
+  p.body { margin: 0 0 ${isA5 ? '1.8mm' : '2.5mm'}; font-size: ${isA5 ? '8.1pt' : '9.8pt'}; }
+  .rule { background: ${inkSaver ? '#fff' : '#f8fafc'}; border: 1.5px solid ${accent}; border-radius: 2mm; padding: ${isA5 ? '2.5mm 3mm' : '3.5mm 4.5mm'}; margin: ${isA5 ? '2.5mm 0' : '3.5mm 0'}; }
+  .rule-title { font-weight: 700; font-size: ${isA5 ? '8.2pt' : '10pt'}; color: ${accent}; margin-bottom: 0.8mm; }
+  .rule p { margin: 0; font-size: ${isA5 ? '7.9pt' : '9.5pt'}; }
+  .formula { margin-top: 1.5mm; font-family: "JetBrains Mono", monospace; font-size: ${isA5 ? '7.9pt' : '9.5pt'}; font-weight: 700; background: #fff; padding: 1.2mm 2.5mm; border-radius: 1.5mm; border: 1px solid ${inkSaver ? '#0f172a' : '#e2e8f0'}; display: inline-block; }
+  .diagram { margin: ${isA5 ? '2mm 0' : '3mm 0'}; padding: 2mm; border: 1px solid ${inkSaver ? '#94a3b8' : '#e2e8f0'}; border-radius: 2mm; background: #fff; }
+  .tip { background: ${inkSaver ? '#fff' : '#fffbeb'}; border: 1px ${inkSaver ? 'dashed #0f172a' : 'solid #fcd34d'}; border-radius: 2mm; padding: ${isA5 ? '1.8mm 2.5mm' : '2.5mm 3.5mm'}; font-size: ${isA5 ? '7.6pt' : '9.2pt'}; margin: 2mm 0; }
+  .example { background: ${inkSaver ? '#fff' : '#f8fafc'}; border: 1px solid ${inkSaver ? '#64748b' : '#e2e8f0'}; border-radius: 2mm; padding: ${isA5 ? '2mm 3mm' : '3mm 4mm'}; margin-bottom: ${isA5 ? '2mm' : '3mm'}; page-break-inside: avoid; }
+  .ex-title { font-weight: 700; font-size: ${isA5 ? '8.1pt' : '9.8pt'}; color: ${accent}; }
+  .ex-task { font-size: ${isA5 ? '7.9pt' : '9.5pt'}; margin: 0.8mm 0; }
+  .steps { margin: 0.8mm 0; padding-left: 4.5mm; font-size: ${isA5 ? '7.7pt' : '9.3pt'}; }
+  .ex-result { font-weight: 700; font-size: ${isA5 ? '7.9pt' : '9.5pt'}; margin-top: 1mm; color: #0f172a; }
+  .exercise { margin-bottom: ${isA5 ? '2mm' : '3mm'}; page-break-inside: avoid; font-size: ${isA5 ? '8pt' : '9.6pt'}; }
+  .exo-head span { font-size: ${isA5 ? '7.2pt' : '8.5pt'}; color: #475569; }
+  .work-line { height: ${isA5 ? '7.5mm' : '11mm'}; border-bottom: 1px dotted #94a3b8; margin-top: 1mm; }
+  .sol { margin-top: 1mm; padding: 1.2mm 2.2mm; background: ${inkSaver ? '#fff' : '#ecfdf5'}; border: ${inkSaver ? '1px solid #0f172a' : 'none'}; border-radius: 1.5mm; font-size: ${isA5 ? '7.5pt' : '9pt'}; color: ${inkSaver ? '#0f172a' : '#065f46'}; }
+  ${inkSaver ? 'svg { filter: grayscale(100%) contrast(1.1); }' : ''}
 </style></head><body>${htmlContent}</body></html>`);
   doc.close();
   window.setTimeout(() => {
@@ -403,101 +424,174 @@ function openBookPrintWindow(htmlContent: string, title: string, accentHex: stri
   }, 180);
 }
 
-export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Schule' }) => {
+export const BooksModule: React.FC<BooksModuleProps> = ({
+  schoolName = 'Meine Schule',
+  inkSaver = false,
+  onToggleInkSaver,
+}) => {
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [chapterIndex, setChapterIndex] = useState(0);
   const [showSolutions, setShowSolutions] = useState(false);
   const [includeWorkLines, setIncludeWorkLines] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>('Alle');
+  const [printFormat, setPrintFormat] = useState<PrintFormat>('A4');
 
   const activeBook = useMemo(
-    () => (selectedBookId ? MATH_BOOKS.find((b) => b.id === selectedBookId) || null : null),
+    () => (selectedBookId ? ALL_BOOKS.find((b) => b.id === selectedBookId) || null : null),
     [selectedBookId]
   );
 
   const filteredBooks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return MATH_BOOKS;
-    return MATH_BOOKS.filter(
-      (b) =>
+    return ALL_BOOKS.filter((b) => {
+      if (subjectFilter !== 'Alle' && b.subject !== subjectFilter) return false;
+      if (!q) return true;
+      return (
         b.title.toLowerCase().includes(q) ||
+        b.subject.toLowerCase().includes(q) ||
         b.gradeRange.toLowerCase().includes(q) ||
         b.chapters.some(
           (c) => c.title.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q)
         )
-    );
-  }, [searchQuery]);
+      );
+    });
+  }, [searchQuery, subjectFilter]);
+
+  const formatBookShortTitle = (book: LearningBook) =>
+    book.title
+      .replace('Mathematik-Lernbuch · ', '')
+      .replace('Deutsch-Lernbuch · ', '')
+      .replace('Englisch-Lernbuch · ', '');
 
   if (!activeBook) {
+    const subjects: SubjectFilter[] = ['Alle', 'Mathematik', 'Deutsch', 'Englisch'];
     return (
       <div className="mx-auto max-w-6xl px-6 py-8">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Lernbücher · Mathematik
+              Lernbücher
             </h1>
             <p className="mt-1.5 text-sm text-slate-500">
-              Fertige Mathe-Lernbücher mit verständlichen Erklärungen, Merksätzen, Rechenbeispielen, Aufgaben und Lösungen — jede Seite direkt druckbar auf A4.
+              Fertige Lernbücher für Mathematik, Deutsch und Englisch mit Erklärungen, Merksätzen, Beispielen, Aufgaben und Lösungen — druckbar als A4 oder A5-Heft.
             </p>
           </div>
-          <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 sm:w-72 dark:border-slate-800 dark:bg-[#141720]">
-            <Search className="h-4 w-4 text-slate-400" />
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Thema oder Klasse suchen…"
-              className="w-full bg-transparent text-xs outline-none dark:text-white"
-            />
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            {onToggleInkSaver && (
+              <button
+                onClick={onToggleInkSaver}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
+                  inkSaver
+                    ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#141720] dark:text-slate-200'
+                }`}
+                title="Tinten-Spar-Modus umschalten"
+              >
+                <Droplets className="h-3.5 w-3.5" />
+                Tinte sparen
+              </button>
+            )}
+            <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 sm:w-64 dark:border-slate-800 dark:bg-[#141720]">
+              <Search className="h-4 w-4 text-slate-400" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Thema oder Klasse suchen…"
+                className="w-full bg-transparent text-xs outline-none dark:text-white"
+              />
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {filteredBooks.map((book) => (
-            <button
-              key={book.id}
-              onClick={() => {
-                setSelectedBookId(book.id);
-                setChapterIndex(0);
-              }}
-              className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white text-left transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-[#141720]"
-            >
-              <div>
-                <div
-                  className="px-6 py-6 text-white"
-                  style={{ backgroundColor: book.accentHex }}
-                >
-                  <div className="flex items-center justify-between text-xs font-medium text-white/85">
-                    <span>{book.subject} · {book.gradeRange}</span>
-                    <span>{book.chapters.length} Kapitel</span>
-                  </div>
-                  <h2 className="font-display mt-3 text-xl font-bold leading-snug">
-                    {book.title.replace('Mathematik-Lernbuch · ', '')}
-                  </h2>
-                  <p className="mt-1.5 text-xs text-white/90">{book.subtitle}</p>
-                </div>
-
-                <div className="p-5">
-                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                    {book.coverDescription}
-                  </p>
-                  <ul className="mt-4 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
-                    {book.chapters.map((ch) => (
-                      <li key={ch.id} className="truncate">
-                        <span className="font-mono-tabular mr-1.5 text-slate-400">{ch.number}.</span>
-                        {ch.title}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3.5 text-xs font-semibold text-[var(--accent)] dark:border-slate-800">
-                <span>Buch öffnen &amp; drucken</span>
-                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </div>
-            </button>
-          ))}
+        {/* Subject Filter Tabs */}
+        <div className="mb-6 flex flex-wrap items-center gap-1.5">
+          {subjects.map((sub) => {
+            const active = subjectFilter === sub;
+            const count =
+              sub === 'Alle'
+                ? ALL_BOOKS.length
+                : ALL_BOOKS.filter((b) => b.subject === sub).length;
+            return (
+              <button
+                key={sub}
+                onClick={() => setSubjectFilter(sub)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  active
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#141720] dark:text-slate-300 dark:hover:bg-slate-800/60'
+                }`}
+              >
+                <span>{sub}</span>
+                <span className="font-mono-tabular text-[11px] opacity-70">{count}</span>
+              </button>
+            );
+          })}
         </div>
+
+        {filteredBooks.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-[#141720]">
+            Keine passenden Lernbücher gefunden.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {filteredBooks.map((book) => (
+              <button
+                key={book.id}
+                onClick={() => {
+                  setSelectedBookId(book.id);
+                  setChapterIndex(0);
+                }}
+                className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white text-left transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-[#141720]"
+              >
+                <div>
+                  <div
+                    className={`px-6 py-6 ${inkSaver ? 'border-b-2 border-slate-900 bg-white text-slate-900' : 'text-white'}`}
+                    style={inkSaver ? undefined : { backgroundColor: book.accentHex }}
+                  >
+                    <div
+                      className={`flex items-center justify-between text-xs font-medium ${
+                        inkSaver ? 'text-slate-600' : 'text-white/85'
+                      }`}
+                    >
+                      <span>{book.subject} · {book.gradeRange}</span>
+                      <span>{book.chapters.length} Kapitel</span>
+                    </div>
+                    <h2 className="font-display mt-3 text-xl font-bold leading-snug">
+                      {formatBookShortTitle(book)}
+                    </h2>
+                    <p className={`mt-1.5 text-xs ${inkSaver ? 'text-slate-600' : 'text-white/90'}`}>
+                      {book.subtitle}
+                    </p>
+                  </div>
+
+                  <div className="p-5">
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      {book.coverDescription}
+                    </p>
+                    <ul className="mt-4 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
+                      {book.chapters.map((ch) => (
+                        <li key={ch.id} className="truncate">
+                          <span className="font-mono-tabular mr-1.5 text-slate-400">{ch.number}.</span>
+                          {ch.title}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div
+                  className={`flex items-center justify-between border-t border-slate-100 px-5 py-3.5 text-xs font-semibold dark:border-slate-800 ${
+                    inkSaver ? 'text-slate-900 dark:text-white' : 'text-[var(--accent)]'
+                  }`}
+                >
+                  <span>Buch öffnen &amp; drucken</span>
+                  <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -506,9 +600,16 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
   const pageNumber = chapterIndex + 1;
   const totalPages = activeBook.chapters.length;
 
+  const displayAccent = inkSaver ? '#0f172a' : activeBook.accentHex;
+
   const handlePrintCurrentPage = () => {
-    const html = renderChapterPrintHtml(activeBook, chapter, pageNumber, showSolutions, includeWorkLines);
-    openBookPrintWindow(html, `${activeBook.title} – Seite ${pageNumber}`, activeBook.accentHex);
+    const html = renderChapterPrintHtml(activeBook, chapter, pageNumber, showSolutions, includeWorkLines, inkSaver);
+    openBookPrintWindow(
+      html,
+      `${activeBook.title} – Seite ${pageNumber} (${printFormat})`,
+      activeBook.accentHex,
+      { inkSaver, printFormat }
+    );
   };
 
   const handlePrintWholeBook = () => {
@@ -518,7 +619,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
           <div class="cover-tag">${escapeHtml(activeBook.subject)} · ${escapeHtml(activeBook.gradeRange)}</div>
           <h1>${escapeHtml(activeBook.title)}</h1>
           <p>${escapeHtml(activeBook.subtitle)}</p>
-          <p style="font-size:10.5pt;color:#475569;margin-top:5mm">${escapeHtml(activeBook.coverDescription)}</p>
+          <p style="font-size:${printFormat === 'A5' ? '8.5pt' : '10.5pt'};color:#475569;margin-top:4mm">${escapeHtml(activeBook.coverDescription)}</p>
           <div class="toc">
             <h2>Inhaltsverzeichnis</h2>
             ${activeBook.chapters
@@ -529,14 +630,14 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
               .join('')}
           </div>
         </div>
-        <div style="font-size:10pt;color:#64748b;display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;padding-top:4mm">
+        <div style="font-size:${printFormat === 'A5' ? '8pt' : '10pt'};color:#64748b;display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;padding-top:3mm">
           <span>${escapeHtml(schoolName)}</span>
           <span>${escapeHtml(activeBook.editionNote)}</span>
         </div>
       </section>`;
 
     const pagesHtml = activeBook.chapters
-      .map((ch, idx) => renderChapterPrintHtml(activeBook, ch, idx + 2, showSolutions, includeWorkLines))
+      .map((ch, idx) => renderChapterPrintHtml(activeBook, ch, idx + 2, showSolutions, includeWorkLines, inkSaver))
       .join('');
 
     const solutionAppendix = !showSolutions
@@ -551,12 +652,12 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
         ${activeBook.chapters
           .map(
             (ch) => `
-          <div style="margin-bottom:4mm;page-break-inside:avoid">
-            <h2 style="margin:2mm 0 1.5mm">Kapitel ${ch.number}: ${escapeHtml(ch.title)}</h2>
+          <div style="margin-bottom:3.5mm;page-break-inside:avoid">
+            <h2 style="margin:2mm 0 1.2mm">Kapitel ${ch.number}: ${escapeHtml(ch.title)}</h2>
             ${ch.exercises
               .map(
                 (ex) =>
-                  `<div style="font-size:9.3pt;margin-bottom:1mm"><strong>${escapeHtml(ex.label)}</strong> ${escapeHtml(ex.solution)}</div>`
+                  `<div style="font-size:${printFormat === 'A5' ? '7.8pt' : '9.3pt'};margin-bottom:1mm"><strong>${escapeHtml(ex.label)}</strong> ${escapeHtml(ex.solution)}</div>`
               )
               .join('')}
           </div>`
@@ -565,7 +666,12 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
       </section>`
       : '';
 
-    openBookPrintWindow(coverHtml + pagesHtml + solutionAppendix, activeBook.title, activeBook.accentHex);
+    openBookPrintWindow(
+      coverHtml + pagesHtml + solutionAppendix,
+      `${activeBook.title} (${printFormat})`,
+      activeBook.accentHex,
+      { inkSaver, printFormat }
+    );
   };
 
   return (
@@ -579,11 +685,11 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Zur Buchübersicht
           </button>
-          <div className="text-[11px] font-medium" style={{ color: activeBook.accentHex }}>
+          <div className="text-[11px] font-medium" style={{ color: displayAccent }}>
             {activeBook.subject} · {activeBook.gradeRange}
           </div>
           <h2 className="font-display mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
-            {activeBook.title.replace('Mathematik-Lernbuch · ', '')}
+            {formatBookShortTitle(activeBook)}
           </h2>
         </div>
 
@@ -602,7 +708,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
               >
                 <span
                   className="font-mono-tabular mt-0.5 shrink-0 font-bold"
-                  style={{ color: active ? activeBook.accentHex : undefined }}
+                  style={{ color: active ? displayAccent : undefined }}
                 >
                   {ch.number}.
                 </span>
@@ -662,6 +768,47 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* A4 / A5 Print Format Toggle */}
+            <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5 text-[11px] font-semibold dark:border-slate-700">
+              <button
+                onClick={() => setPrintFormat('A4')}
+                className={`rounded-md px-2 py-1 transition-colors ${
+                  printFormat === 'A4'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                }`}
+                title="Normaler A4-Druck"
+              >
+                A4
+              </button>
+              <button
+                onClick={() => setPrintFormat('A5')}
+                className={`rounded-md px-2 py-1 transition-colors whitespace-nowrap ${
+                  printFormat === 'A5'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                }`}
+                title="Kompaktes A5-Heft-Format"
+              >
+                A5-Heft
+              </button>
+            </div>
+
+            {onToggleInkSaver && (
+              <button
+                onClick={onToggleInkSaver}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                  inkSaver
+                    ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                    : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200'
+                }`}
+                title="Tinten-Spar-Modus umschalten"
+              >
+                <Droplets className="h-3.5 w-3.5" />
+                Tinte sparen
+              </button>
+            )}
+
             <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
               <input
                 type="checkbox"
@@ -669,7 +816,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
                 onChange={(e) => setIncludeWorkLines(e.target.checked)}
                 className="h-3.5 w-3.5 accent-[var(--accent)]"
               />
-              Platz zum Rechnen
+              {activeBook.subject === 'Mathematik' ? 'Platz zum Rechnen' : 'Schreiblinien'}
             </label>
 
             <button
@@ -688,7 +835,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
               onClick={handlePrintCurrentPage}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
             >
-              <Printer className="h-3.5 w-3.5" /> Diese Seite drucken
+              <Printer className="h-3.5 w-3.5" /> Seite drucken ({printFormat})
             </button>
 
             <button
@@ -700,17 +847,23 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
           </div>
         </div>
 
-        {/* Textbook A4 Page Canvas */}
+        {/* Textbook Page Canvas */}
         <div className="flex-1 overflow-y-auto bg-[#e9ecf2] p-4 sm:p-8 dark:bg-[#0b0d12]">
-          <article className="mx-auto flex min-h-[1040px] w-full max-w-[794px] flex-col rounded-lg bg-white p-8 text-slate-900 shadow-lg sm:p-12">
+          <article
+            className={`mx-auto flex flex-col rounded-lg bg-white text-slate-900 shadow-lg transition-all ${
+              printFormat === 'A5'
+                ? 'min-h-[820px] w-full max-w-[560px] p-6 sm:p-8'
+                : 'min-h-[1040px] w-full max-w-[794px] p-8 sm:p-12'
+            } ${inkSaver ? 'border-2 border-slate-900' : ''}`}
+          >
             {/* Running Header */}
             <header className="mb-6 flex items-center justify-between border-b border-slate-200 pb-2.5 text-[11px] text-slate-500">
               <span>{activeBook.title}</span>
-              <span>Kapitel {chapter.number} · Seite {pageNumber} von {totalPages}</span>
+              <span>Kapitel {chapter.number} · Seite {pageNumber} von {totalPages} ({printFormat})</span>
             </header>
 
             {/* Chapter Title */}
-            <div className="text-xs font-semibold" style={{ color: activeBook.accentHex }}>
+            <div className="text-xs font-semibold" style={{ color: displayAccent }}>
               Kapitel {chapter.number} · ca. {chapter.estimatedMinutes} Minuten
             </div>
             <h1 className="font-display mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
@@ -732,17 +885,17 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
 
             {/* Key Rule Box */}
             <section
-              className="mt-5 rounded-xl border bg-slate-50/70 p-4"
-              style={{ borderColor: activeBook.accentHex }}
+              className={`mt-5 rounded-xl border p-4 ${inkSaver ? 'bg-white' : 'bg-slate-50/70'}`}
+              style={{ borderColor: displayAccent }}
             >
-              <div className="text-xs font-bold" style={{ color: activeBook.accentHex }}>
+              <div className="text-xs font-bold" style={{ color: displayAccent }}>
                 {chapter.keyRule.heading}
               </div>
               <p className="mt-1 text-[13px] leading-relaxed text-slate-800">
                 {chapter.keyRule.text}
               </p>
               {chapter.keyRule.formula && (
-                <div className="mt-2.5 inline-block rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-bold text-slate-900">
+                <div className={`mt-2.5 inline-block rounded-lg border bg-white px-3 py-1.5 font-mono text-xs font-bold text-slate-900 ${inkSaver ? 'border-slate-900' : 'border-slate-200'}`}>
                   {chapter.keyRule.formula}
                 </div>
               )}
@@ -751,17 +904,23 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
             {/* Visual Diagram */}
             {chapter.diagram && (
               <div
-                className="mt-5 rounded-xl border border-slate-200 bg-white p-3"
+                className={`mt-5 rounded-xl border bg-white p-3 ${inkSaver ? 'border-slate-400 grayscale' : 'border-slate-200'}`}
                 dangerouslySetInnerHTML={{
-                  __html: getDiagramSvg(chapter.diagram, activeBook.accentHex),
+                  __html: getDiagramSvg(chapter.diagram, displayAccent),
                 }}
               />
             )}
 
             {/* Study Tip */}
             {chapter.tip && (
-              <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs leading-relaxed text-amber-950">
-                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div
+                className={`mt-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+                  inkSaver
+                    ? 'border-dashed border-slate-900 bg-white text-slate-900'
+                    : 'border-amber-200 bg-amber-50/80 text-amber-950'
+                }`}
+              >
+                <Lightbulb className={`mt-0.5 h-4 w-4 shrink-0 ${inkSaver ? 'text-slate-900' : 'text-amber-600'}`} />
                 <div>
                   <strong>Tipp:</strong> {chapter.tip}
                 </div>
@@ -771,15 +930,17 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
             {/* Worked Examples */}
             <section className="mt-6">
               <h2 className="border-b border-slate-200 pb-1 text-sm font-bold text-slate-900">
-                Beispiele mit Rechenweg
+                {activeBook.subject === 'Mathematik' ? 'Beispiele mit Rechenweg' : 'Beispiele'}
               </h2>
               <div className="mt-3 space-y-3">
                 {chapter.examples.map((ex, i) => (
                   <div
                     key={i}
-                    className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-[13px]"
+                    className={`rounded-xl border p-4 text-[13px] ${
+                      inkSaver ? 'border-slate-500 bg-white' : 'border-slate-200 bg-slate-50/60'
+                    }`}
                   >
-                    <div className="font-bold" style={{ color: activeBook.accentHex }}>
+                    <div className="font-bold" style={{ color: displayAccent }}>
                       Beispiel {i + 1}: {ex.title}
                     </div>
                     <p className="mt-1 text-slate-800">
@@ -817,8 +978,14 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
                       <div className="h-7 border-b border-dotted border-slate-300" />
                     )}
                     {showSolutions && (
-                      <div className="flex items-start gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900">
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <div
+                        className={`flex items-start gap-1.5 rounded-lg px-3 py-1.5 text-xs ${
+                          inkSaver
+                            ? 'border border-slate-900 bg-white text-slate-900'
+                            : 'bg-emerald-50 text-emerald-900'
+                        }`}
+                      >
+                        <CheckCircle2 className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${inkSaver ? 'text-slate-900' : 'text-emerald-600'}`} />
                         <span>
                           <strong>Lösung:</strong> {ex.solution}
                         </span>
@@ -831,7 +998,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({ schoolName = 'Meine Sc
 
             {/* Running Footer */}
             <footer className="mt-10 flex items-center justify-between border-t border-slate-200 pt-3 text-[11px] text-slate-500">
-              <span>{schoolName} · Mathematik-Lernbuch ({activeBook.gradeRange})</span>
+              <span>{schoolName} · {activeBook.subject}-Lernbuch ({activeBook.gradeRange})</span>
               <span className="font-mono-tabular">Seite {pageNumber}</span>
             </footer>
           </article>

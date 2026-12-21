@@ -16,6 +16,8 @@ export type ModuleId =
   | 'pdf'
   | 'templates'
   | 'books'
+  | 'classbook'
+  | 'printshop'
   | 'settings';
 
 export type ThemeMode = 'light' | 'dark';
