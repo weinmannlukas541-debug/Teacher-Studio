@@ -92,56 +92,48 @@ const TEMPLATES: {
   label: string;
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
-  landscape: boolean;
 }[] = [
   {
     id: 'cover',
     label: 'Deckblatt & Stammdaten',
     desc: 'Klassendaten, Fachlehrer-Übersicht & Notfallhinweise',
     icon: BookOpen,
-    landscape: false,
   },
   {
     id: 'week',
     label: 'Wochenübersicht & Lehrstoff',
     desc: 'Mo–Fr, 6 oder 8 Std. mit Thema, Hausaufgaben & Fehlstunden',
     icon: CalendarRange,
-    landscape: true,
   },
   {
     id: 'attendance',
     label: 'Anwesenheitsliste',
     desc: '10 bis 31 Spalten mit Legende & Summenspalte',
     icon: ClipboardCheck,
-    landscape: true,
   },
   {
     id: 'entries',
     label: 'Klassenbucheinträge',
     desc: 'Lob, Hinweise, Tadel, Material & Maßnahmen mit Unterschrift',
     icon: AlertCircle,
-    landscape: true,
   },
   {
     id: 'homework',
     label: 'Hausaufgaben-Kontrollliste',
     desc: 'Name + 12 Kontrollspalten mit Legende',
     icon: BookCheck,
-    landscape: false,
   },
   {
     id: 'excuses',
     label: 'Krankmeldungen & Entschuldigungen',
     desc: 'Fehlzeiten, Grund, Attest-Status & Unterschrift',
     icon: Thermometer,
-    landscape: false,
   },
   {
     id: 'duties',
     label: 'Ämter- & Ordnungsdienstplan',
     desc: 'Tafeldienst, Ordnungsdienst, Klassensprecher & mehr',
     icon: Users,
-    landscape: false,
   },
 ];
 
@@ -176,7 +168,7 @@ function escapeHtml(s: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function openPrintDoc(html: string, title: string, landscape: boolean) {
+function openPrintDoc(html: string, title: string) {
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
   iframe.style.width = '0';
@@ -191,7 +183,7 @@ function openPrintDoc(html: string, title: string, landscape: boolean) {
   doc.open();
   doc.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"/><title>${escapeHtml(title)}</title>
 <style>
-  @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 10mm; }
+  @page { size: A4 portrait; margin: 10mm; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Plus Jakarta Sans", Arial, sans-serif; color: #0f172a; background: #fff; }
   .cb-page { page-break-after: always; }
@@ -317,28 +309,30 @@ function renderTemplateHtml(
 
   if (tplId === 'week') {
     const pCount = draft.periodsPerDay;
-    const rowH = pCount === 8 ? '4.8mm' : '6.8mm';
+    const rowH = pCount === 8 ? '5.4mm' : '7.4mm';
     return `<style>${baseCss}
-      table.cb-t td.day { background: ${dayBg}; font-weight: 700; width: 20mm; vertical-align: middle; text-align: center; }
-      table.cb-t td.slot { height: ${rowH}; font-size: 7.6pt; }
+      table.cb-t { table-layout: fixed; }
+      table.cb-t td.day { background: ${dayBg}; font-weight: 700; width: 17mm; vertical-align: middle; text-align: center; font-size: 7.4pt; }
+      table.cb-t td.slot { height: ${rowH}; font-size: 7pt; padding: 1mm 1.3mm; overflow: hidden; }
+      table.cb-t th { font-size: 7.3pt; padding: 1.5mm 1.2mm; }
     </style>
-    <div class="cb-h1"><span>Klassenbuch · Wochenübersicht &amp; Lehrstoff</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-h1"><span>Klassenbuch · Wochenübersicht</span><span class="badge">${escapeHtml(draft.className)}</span></div>
     <div class="cb-meta">
       <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
-      <span><strong>KW / Zeitraum:</strong> ${escapeHtml(!blank && draft.weekLabel ? draft.weekLabel : '______________________')}</span>
+      <span><strong>KW / Zeitraum:</strong> ${escapeHtml(!blank && draft.weekLabel ? draft.weekLabel : '__________________')}</span>
       <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
-      <span><strong>Raum:</strong> ${escapeHtml(draft.room || '________')}</span>
+      <span><strong>Raum:</strong> ${escapeHtml(draft.room || '_______')}</span>
     </div>
     <table class="cb-t">
       <thead>
         <tr>
-          <th style="width:20mm">Tag</th>
-          <th style="width:10mm;text-align:center">Std.</th>
-          <th style="width:24mm">Fach</th>
-          <th>Stundenthema / Unterrichtsinhalt</th>
-          <th style="width:46mm">Hausaufgaben</th>
-          <th style="width:28mm">Fehlend / Verspätet</th>
-          <th style="width:18mm">Kürzel</th>
+          <th style="width:17mm">Tag</th>
+          <th style="width:8mm;text-align:center">Std.</th>
+          <th style="width:19mm">Fach</th>
+          <th>Stundenthema / Inhalt</th>
+          <th style="width:33mm">Hausaufgaben</th>
+          <th style="width:20mm">Fehlend</th>
+          <th style="width:12mm">Kürz.</th>
         </tr>
       </thead>
       <tbody>
@@ -362,8 +356,8 @@ function renderTemplateHtml(
       </tbody>
     </table>
     <div class="cb-foot">
-      <span>Besondere Vorkommnisse: ________________________________________________________________________________</span>
-      <span>Klassenleitung: ____________________</span>
+      <span>Bemerkungen: _______________________________________________________</span>
+      <span>Klassenleitung: __________________</span>
     </div>`;
   }
 
@@ -373,27 +367,30 @@ function renderTemplateHtml(
         ? studentNames
         : Array.from({ length: draft.blankRows }).map(() => '');
     const cols = draft.attendanceCols;
-    const rowH = Math.max(4.8, Math.min(7.5, 138 / Math.max(12, names.length))).toFixed(1);
+    const rowH = Math.max(5.5, Math.min(8.6, 208 / Math.max(12, names.length))).toFixed(1);
+    const nameWidth = cols === 31 ? '38mm' : cols === 22 ? '44mm' : '50mm';
+    const dayFont = cols === 31 ? '5.4pt' : cols === 22 ? '6.6pt' : '7.4pt';
     return `<style>${baseCss}
-      table.cb-t th, table.cb-t td { padding: 1.2mm; text-align: center; height: ${rowH}mm; font-size: ${cols === 31 ? '6.5pt' : '7.6pt'}; }
-      table.cb-t td.name { text-align: left; width: ${cols === 31 ? '44mm' : '56mm'}; padding-left: 2mm; }
+      table.cb-t { table-layout: fixed; }
+      table.cb-t th, table.cb-t td { padding: ${cols === 31 ? '0.6mm 0.2mm' : '1mm 0.5mm'}; text-align: center; height: ${rowH}mm; font-size: ${dayFont}; }
+      table.cb-t td.name { text-align: left; width: ${nameWidth}; padding-left: 1.5mm; font-size: 7.4pt; overflow: hidden; white-space: nowrap; }
     </style>
     <div class="cb-h1"><span>Anwesenheitsliste</span><span class="badge">${escapeHtml(draft.className)}</span></div>
     <div class="cb-meta">
-      <span><strong>Monat / Zeitraum:</strong> ${escapeHtml(!blank && draft.monthLabel ? draft.monthLabel : '______________________')}</span>
+      <span><strong>Monat:</strong> ${escapeHtml(!blank && draft.monthLabel ? draft.monthLabel : '__________________')}</span>
       <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
-      <span><strong>Legende:</strong> ✓ anwesend · F unentsch. · K krank · E entsch. · V verspätet</span>
+      <span><strong>Legende:</strong> ✓ da · F unentsch. · K krank · E entsch. · V versp.</span>
     </div>
     <table class="cb-t">
       <thead>
         <tr>
-          <th style="width:7mm">Nr.</th>
-          <th style="text-align:left">Name, Vorname</th>
+          <th style="width:6.5mm">Nr.</th>
+          <th style="text-align:left;width:${nameWidth};padding-left:1.5mm;font-size:7.4pt">Name, Vorname</th>
           ${Array.from({ length: cols })
             .map((_, i) => `<th>${cols === 31 ? i + 1 : '&nbsp;'}</th>`)
             .join('')}
-          <th style="width:9mm">F</th>
-          <th style="width:9mm">V</th>
+          <th style="width:6.5mm">F</th>
+          <th style="width:6.5mm">V</th>
         </tr>
       </thead>
       <tbody>
@@ -408,35 +405,37 @@ function renderTemplateHtml(
       </tbody>
     </table>
     <div class="cb-foot">
-      <span>${escapeHtml(schoolName)} · ${escapeHtml(draft.className)} · Anwesenheitskontrolle</span>
-      <span>Unterschrift Klassenleitung: ______________________</span>
+      <span>${escapeHtml(schoolName)} · ${escapeHtml(draft.className)}</span>
+      <span>Unterschrift: ______________________</span>
     </div>`;
   }
 
   if (tplId === 'entries') {
     const filled = !blank ? draft.entries : [];
-    const totalRows = Math.max(14, filled.length + 4);
+    const totalRows = Math.max(17, filled.length + 5);
     return `<style>${baseCss}
-      table.cb-t td { height: 9.8mm; font-size: 8.2pt; vertical-align: middle; }
-      .kind-pill { font-weight: 700; font-size: 7.5pt; }
+      table.cb-t { table-layout: fixed; }
+      table.cb-t th { font-size: 7.2pt; padding: 1.5mm 1.2mm; }
+      table.cb-t td { height: 11.4mm; font-size: 7.4pt; padding: 1.2mm 1.4mm; vertical-align: middle; word-wrap: break-word; }
+      .kind-pill { font-weight: 700; font-size: 6.9pt; }
     </style>
-    <div class="cb-h1"><span>Klassenbucheinträge · Lob, Hinweise &amp; Vorfälle</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-h1"><span>Klassenbucheinträge</span><span class="badge">${escapeHtml(draft.className)}</span></div>
     <div class="cb-meta">
       <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
       <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
-      <span><strong>Arten:</strong> Lob · Hinweis · Material vergessen · Verspätung · Tadel</span>
+      <span><strong>Arten:</strong> Lob · Hinweis · Material · Verspätung · Tadel</span>
     </div>
     <table class="cb-t">
       <thead>
         <tr>
-          <th style="width:20mm">Datum</th>
-          <th style="width:10mm;text-align:center">Std.</th>
-          <th style="width:34mm">Schüler/in</th>
-          <th style="width:22mm">Art</th>
+          <th style="width:17mm">Datum</th>
+          <th style="width:8mm;text-align:center">Std.</th>
+          <th style="width:24mm">Schüler/in</th>
+          <th style="width:16mm">Art</th>
           <th>Eintrag / Sachverhalt</th>
-          <th style="width:38mm">Maßnahme / Folge</th>
-          <th style="width:18mm">Kürzel</th>
-          <th style="width:26mm">Eltern gesehen</th>
+          <th style="width:27mm">Maßnahme</th>
+          <th style="width:12mm">Kürz.</th>
+          <th style="width:18mm">Eltern</th>
         </tr>
       </thead>
       <tbody>
@@ -458,8 +457,8 @@ function renderTemplateHtml(
       </tbody>
     </table>
     <div class="cb-foot">
-      <span>Hinweis: Positive Einträge (Lob) genauso sorgfältig dokumentieren wie Vorfälle.</span>
-      <span>Geprüft: ______________________</span>
+      <span>Positive Einträge (Lob) genauso sorgfältig dokumentieren wie Vorfälle.</span>
+      <span>Geprüft: ____________________</span>
     </div>`;
   }
 
@@ -699,14 +698,22 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
   };
 
   const handlePrintBundle = () => {
-    const portraitOrder: ClassbookTemplateId[] = ['cover', 'homework', 'excuses', 'duties'];
-    const html = portraitOrder
+    const allOrder: ClassbookTemplateId[] = [
+      'cover',
+      'week',
+      'attendance',
+      'entries',
+      'homework',
+      'excuses',
+      'duties',
+    ];
+    const html = allOrder
       .map(
         (id) =>
           `<div class="cb-page">${renderTemplateHtml(id, draft, schoolName, studentNames, accentColor, inkSaver)}</div>`
       )
       .join('');
-    openPrintDoc(html, `Klassenbuch-Paket – ${draft.className}`, false);
+    openPrintDoc(html, `Klassenbuch-Komplettpaket – ${draft.className}`);
   };
 
   return (
@@ -740,7 +747,7 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                 <div className="min-w-0">
                   <div className="truncate text-xs font-semibold">{tpl.label}</div>
                   <div className={`mt-0.5 line-clamp-1 text-[11px] ${active ? 'text-white/80' : 'text-slate-400'}`}>
-                    {tpl.landscape ? 'Querformat' : 'Hochformat'}
+                    A4 Hochformat
                   </div>
                 </div>
               </button>
@@ -752,9 +759,9 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
           <button
             onClick={handlePrintBundle}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            title="Druckt Deckblatt, Hausaufgabenliste, Krankmeldungen & Ämterplan zusammen"
+            title="Druckt alle 7 Klassenbuch-Seiten zusammen auf A4 Hochformat"
           >
-            <Files className="h-3.5 w-3.5" /> Hochformat-Paket (4 Seiten)
+            <Files className="h-3.5 w-3.5" /> Komplettpaket (7 Seiten)
           </button>
         </div>
       </aside>
@@ -817,15 +824,11 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
 
             <button
               onClick={() =>
-                openPrintDoc(
-                  previewHtml,
-                  `Klassenbuch – ${currentTplMeta.label}`,
-                  currentTplMeta.landscape
-                )
+                openPrintDoc(previewHtml, `Klassenbuch – ${currentTplMeta.label}`)
               }
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
             >
-              <Printer className="h-3.5 w-3.5" /> Auf A4 drucken
+              <Printer className="h-3.5 w-3.5" /> A4 Hochformat drucken
             </button>
           </div>
         </div>
@@ -1250,17 +1253,15 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
             </div>
           </div>
 
-          {/* Live A4 Preview Pane */}
+          {/* Live A4 Portrait Preview Pane */}
           <div className="flex flex-1 items-start justify-center overflow-auto bg-[#e9ecf2] p-6 dark:bg-[#0b0d12]">
             <div
-              className={`w-full overflow-hidden rounded-lg bg-white p-3 shadow-xl ${
-                currentTplMeta.landscape ? 'max-w-[820px] aspect-[297/210]' : 'max-w-[580px] aspect-[210/297]'
-              }`}
+              className="aspect-[210/297] w-full max-w-[580px] overflow-hidden rounded-lg bg-white p-3 shadow-xl"
               style={{ border: inkSaver ? '1px solid #0f172a' : undefined }}
             >
               <iframe
                 title="Klassenbuch-Vorschau"
-                srcDoc={`<!doctype html><html lang="de"><head><meta charset="utf-8"/><style>body{margin:0;padding:8px;font-family:"Plus Jakarta Sans",Arial,sans-serif;color:#0f172a;zoom:${currentTplMeta.landscape ? '0.72' : '0.7'};}*{box-sizing:border-box;}</style></head><body>${previewHtml}</body></html>`}
+                srcDoc={`<!doctype html><html lang="de"><head><meta charset="utf-8"/><style>body{margin:0;padding:8px;font-family:"Plus Jakarta Sans",Arial,sans-serif;color:#0f172a;zoom:0.72;}*{box-sizing:border-box;}</style></head><body>${previewHtml}</body></html>`}
                 className="h-full w-full border-0"
               />
             </div>
