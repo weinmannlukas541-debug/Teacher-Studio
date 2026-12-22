@@ -12,16 +12,26 @@ import {
   Plus,
   Trash2,
   Files,
+  LayoutGrid,
+  Clock,
+  FileSpreadsheet,
+  PackageX,
+  PhoneCall,
 } from 'lucide-react';
 import { SchoolClass, Student } from '../types/studio';
 
 type ClassbookTemplateId =
   | 'cover'
+  | 'timetable'
+  | 'seating'
   | 'week'
   | 'attendance'
   | 'entries'
+  | 'lateAndMissing'
   | 'homework'
+  | 'examsLog'
   | 'excuses'
+  | 'parentContacts'
   | 'duties';
 
 interface ClassbookEntryRow {
@@ -72,6 +82,13 @@ interface ClassbookDraft {
   duties: { role: string; names: string; note: string }[];
   subjectTeachers: { subject: string; teacher: string; hours: string }[];
   emergencyNotes: string;
+  seatingRows: number;
+  seatingCols: number;
+  seatingDeskType: 'single' | 'double';
+  seatingAutoFill: boolean;
+  timetableSlots: Record<string, string>;
+  pauseNotes: string;
+  examLogRows: { id: string; date: string; subject: string; topic: string; duration: string; returnDate: string }[];
 }
 
 interface ClassbookModuleProps {
@@ -100,6 +117,18 @@ const TEMPLATES: {
     icon: BookOpen,
   },
   {
+    id: 'timetable',
+    label: 'Stundenplan & Aufsichten',
+    desc: 'Mo–Fr (6 oder 8 Std.), Pausenzeiten & Pausenaufsicht',
+    icon: Clock,
+  },
+  {
+    id: 'seating',
+    label: 'Sitzplan (Klassenzimmer)',
+    desc: 'Einzel- oder Doppeltische mit Tafel, Pult & Namen/Blanko',
+    icon: LayoutGrid,
+  },
+  {
     id: 'week',
     label: 'Wochenübersicht & Lehrstoff',
     desc: 'Mo–Fr, 6 oder 8 Std. mit Thema, Hausaufgaben & Fehlstunden',
@@ -118,16 +147,34 @@ const TEMPLATES: {
     icon: AlertCircle,
   },
   {
+    id: 'lateAndMissing',
+    label: 'Verspätungen & Material',
+    desc: 'Schnellliste für Zuspätkommen, Buch/Heft, Sportzeug & HA',
+    icon: PackageX,
+  },
+  {
     id: 'homework',
     label: 'Hausaufgaben-Kontrollliste',
     desc: 'Name + 12 Kontrollspalten mit Legende',
     icon: BookCheck,
   },
   {
+    id: 'examsLog',
+    label: 'Klassenarbeiten- & Testkalender',
+    desc: 'Alle Termine, Themen, Rückgabe, Schnitt & Unterschrift',
+    icon: FileSpreadsheet,
+  },
+  {
     id: 'excuses',
     label: 'Krankmeldungen & Entschuldigungen',
     desc: 'Fehlzeiten, Grund, Attest-Status & Unterschrift',
     icon: Thermometer,
+  },
+  {
+    id: 'parentContacts',
+    label: 'Elternkontakte & Gespräche',
+    desc: 'Notfall-Telefonliste & Protokoll für Elterngespräche',
+    icon: PhoneCall,
   },
   {
     id: 'duties',
@@ -223,6 +270,13 @@ function createInitialDraft(teacherName: string): ClassbookDraft {
     duties: DEFAULT_DUTIES.map((role) => ({ role, names: '', note: '' })),
     subjectTeachers: DEFAULT_SUBJECT_TEACHERS.map((s) => ({ ...s })),
     emergencyNotes: 'Sekretariat: Durchwahl 10 · Ersthelferraum: Erdgeschoss neben Raum E10',
+    seatingRows: 4,
+    seatingCols: 3,
+    seatingDeskType: 'double',
+    seatingAutoFill: true,
+    timetableSlots: {},
+    pauseNotes: '1. Große Pause: 09:30–09:50 (Schulhof) · 2. Große Pause: 11:25–11:40 (Pausenhalle)',
+    examLogRows: [],
   };
 }
 
@@ -548,6 +602,246 @@ function renderTemplateHtml(
     </div>`;
   }
 
+  if (tplId === 'timetable') {
+    const periods = draft.periodsPerDay;
+    const periodTimes = ['08:00–08:45', '08:50–09:35', '09:55–10:40', '10:45–11:30', '11:45–12:30', '12:35–13:20', '13:45–14:30', '14:35–15:20'];
+    return `<style>${baseCss}
+      table.cb-t th { text-align:center; padding: 2.5mm; font-size: 9pt; }
+      table.cb-t td { height: ${periods === 6 ? '27mm' : '21mm'}; text-align:center; vertical-align:middle; font-size: 9pt; }
+      table.cb-t td.pcol { width: 22mm; background:${dayBg}; font-weight:700; }
+      .cb-box { margin-top: 4mm; border: 1px solid #475569; border-radius: 2mm; padding: 3mm 4mm; background:${softBg}; font-size: 8.5pt; }
+      .cb-box strong { display:block; margin-bottom: 1.5mm; color:${accent}; }
+      .cb-sup { margin-top: 3mm; display:grid; grid-template-columns: repeat(2, 1fr); gap: 3mm; font-size: 8.2pt; }
+      .cb-sup div { border: 1px solid #94a3b8; border-radius: 2mm; padding: 2.5mm 3mm; min-height: 18mm; }
+    </style>
+    <div class="cb-h1"><span>Stundenplan &amp; Pausenaufsichten</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
+      <span><strong>Raum:</strong> ${escapeHtml(draft.room || '________')}</span>
+      <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
+      <span><strong>Gültig ab:</strong> ______________</span>
+    </div>
+    <table class="cb-t">
+      <thead>
+        <tr>
+          <th style="width:22mm">Std. / Zeit</th>
+          ${WEEK_DAYS.map((d) => `<th>${d}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+        ${Array.from({ length: periods }).map((_, p) => `<tr>
+          <td class="pcol">${p + 1}. Std.<div style="font-size:6.8pt;font-weight:500;color:#475569;margin-top:0.8mm;">${periodTimes[p] || ''}</div></td>
+          ${WEEK_DAYS.map((_, dIdx) => {
+            const val = !blank ? draft.timetableSlots?.[`${dIdx}-${p}`] || '' : '';
+            return `<td>${escapeHtml(val)}</td>`;
+          }).join('')}
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="cb-box">
+      <strong>Pausenzeiten &amp; Besonderheiten</strong>
+      <div>${escapeHtml(!blank && draft.pauseNotes ? draft.pauseNotes : '_________________________________________________________________________________')}</div>
+    </div>
+    <div class="cb-sup">
+      <div><strong>Aufsichten / Räume (z. B. Sporthalle, Kunst):</strong><br/><br/>____________________________________________</div>
+      <div><strong>AGs / Förderunterricht / Ganztag:</strong><br/><br/>____________________________________________</div>
+    </div>
+    <div class="cb-foot">
+      <span>Klassenleitung: ${escapeHtml(draft.teacherLine || '__________________')}</span>
+      <span>Stand: ______________</span>
+    </div>`;
+  }
+
+  if (tplId === 'seating') {
+    const rows = Math.max(2, Math.min(6, draft.seatingRows || 4));
+    const cols = Math.max(2, Math.min(4, draft.seatingCols || 3));
+    const isDouble = (draft.seatingDeskType || 'double') === 'double';
+    const seatPool = !blank && draft.seatingAutoFill ? [...studentNames] : [];
+    let seatIdx = 0;
+    const deskH = Math.max(22, Math.floor(175 / rows));
+    return `<style>${baseCss}
+      .board { width: 64%; margin: 4mm auto 3mm; border: 2px solid ${accent}; background:${softBg}; text-align:center; font-weight:800; font-size: 10pt; padding: 2.5mm; border-radius: 2mm; letter-spacing: 0.08em; }
+      .teacher-desk { width: 32%; margin: 0 auto 7mm; border: 1.5px solid #475569; text-align:center; font-size: 8pt; font-weight:700; padding: 2mm; border-radius: 1.5mm; color:#334155; }
+      .room-grid { display:grid; grid-template-columns: repeat(${cols}, 1fr); gap: 6mm 5mm; }
+      .desk { border: 1.8px solid #0f172a; border-radius: 2.5mm; height: ${deskH}mm; display:flex; overflow:hidden; background:#fff; }
+      .seat { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding: 2mm; text-align:center; font-size: 8.5pt; font-weight:600; color:#0f172a; }
+      .seat + .seat { border-left: 1px dashed #64748b; }
+      .seat-line { border-bottom: 1px dotted #94a3b8; width: 82%; margin-top: 3mm; }
+      .door { margin-top: 6mm; display:flex; justify-content:space-between; font-size: 8pt; font-weight:700; color:#475569; }
+      .door span { border: 1px dashed #64748b; padding: 1.5mm 4mm; border-radius: 1.5mm; }
+    </style>
+    <div class="cb-h1"><span>Sitzplan · Klassenzimmer</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Raum:</strong> ${escapeHtml(draft.room || '________')}</span>
+      <span><strong>Gültig ab:</strong> ________________</span>
+      <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
+      <span><strong>Hinweis:</strong> Blickrichtung zur Tafel</span>
+    </div>
+    <div class="board">TAFEL / WHITEBOARD</div>
+    <div class="teacher-desk">Lehrerpult (${escapeHtml(draft.teacherLine || '____________')})</div>
+    <div class="room-grid">
+      ${Array.from({ length: rows * cols }).map(() => {
+        if (!isDouble) {
+          const nm = seatPool[seatIdx++] || '';
+          return `<div class="desk"><div class="seat">${nm ? escapeHtml(nm) : '<span style="color:#94a3b8;font-size:7pt;">Platz</span><div class="seat-line"></div>'}</div></div>`;
+        }
+        const n1 = seatPool[seatIdx++] || '';
+        const n2 = seatPool[seatIdx++] || '';
+        return `<div class="desk">
+          <div class="seat">${n1 ? escapeHtml(n1) : '<span style="color:#94a3b8;font-size:7pt;">Links</span><div class="seat-line"></div>'}</div>
+          <div class="seat">${n2 ? escapeHtml(n2) : '<span style="color:#94a3b8;font-size:7pt;">Rechts</span><div class="seat-line"></div>'}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="door"><span>← Fensterseite</span><span>Tür / Flur →</span></div>
+    <div class="cb-foot">
+      <span>${isDouble ? 'Doppeltische' : 'Einzeltische'} (${rows} Reihen × ${cols} Spalten)</span>
+      <span>Geändert am: ______________</span>
+    </div>`;
+  }
+
+  if (tplId === 'lateAndMissing') {
+    const totalRows = 20;
+    return `<style>${baseCss}
+      table.cb-t td { height: 10mm; vertical-align: middle; font-size: 8pt; }
+      table.cb-t th { font-size: 7.8pt; text-align:center; }
+      .chk { display:inline-block; width:3.2mm; height:3.2mm; border:1px solid #334155; margin-right:0.6mm; vertical-align:middle; }
+    </style>
+    <div class="cb-h1"><span>Verspätungen &amp; fehlendes Material</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
+      <span><strong>Monat / Zeitraum:</strong> ${escapeHtml(!blank && draft.monthLabel ? draft.monthLabel : '________________')}</span>
+      <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
+    </div>
+    <table class="cb-t">
+      <thead>
+        <tr>
+          <th style="width:17mm">Datum</th>
+          <th style="width:10mm">Std.</th>
+          <th style="width:38mm;text-align:left">Schüler/in</th>
+          <th style="width:44mm">Grund (ankreuzen)</th>
+          <th>Min. / Fach / Bemerkung</th>
+          <th style="width:20mm">Kürzel</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${Array.from({ length: totalRows }).map(() => `<tr>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td style="text-align:center;font-size:6.8pt;white-space:nowrap;">
+            <span class="chk"></span>Spät &nbsp;
+            <span class="chk"></span>HA &nbsp;
+            <span class="chk"></span>Mat. &nbsp;
+            <span class="chk"></span>Sport
+          </td>
+          <td></td>
+          <td></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="cb-foot">
+      <span>Kürzel: Spät = Verspätung · HA = Hausaufgabe fehlt · Mat. = Buch/Heft/Stift fehlt · Sport = Sportzeug fehlt</span>
+      <span>Klassenleitung: ________________</span>
+    </div>`;
+  }
+
+  if (tplId === 'examsLog') {
+    const filled = !blank ? draft.examLogRows || [] : [];
+    const totalRows = Math.max(16, filled.length + 6);
+    return `<style>${baseCss}
+      table.cb-t td { height: 12mm; vertical-align: middle; font-size: 8.2pt; }
+    </style>
+    <div class="cb-h1"><span>Klassenarbeiten- &amp; Testkalender</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
+      <span><strong>Halbjahr:</strong> [ ] 1. HJ &nbsp; [ ] 2. HJ</span>
+      <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
+      <span><strong>Regel:</strong> max. 2 Klassenarbeiten pro Woche</span>
+    </div>
+    <table class="cb-t">
+      <thead>
+        <tr>
+          <th style="width:20mm">Datum</th>
+          <th style="width:24mm">Fach</th>
+          <th style="width:16mm">Art (KA/T)</th>
+          <th>Thema / Schwerpunkt</th>
+          <th style="width:16mm">Dauer</th>
+          <th style="width:20mm">Rückgabe</th>
+          <th style="width:15mm">Ø Note</th>
+          <th style="width:20mm">Kürzel</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${Array.from({ length: totalRows }).map((_, i) => {
+          const r = filled[i];
+          return `<tr>
+            <td>${escapeHtml(r?.date || '')}</td>
+            <td>${escapeHtml(r?.subject || '')}</td>
+            <td></td>
+            <td>${escapeHtml(r?.topic || '')}</td>
+            <td>${escapeHtml(r?.duration || '')}</td>
+            <td>${escapeHtml(r?.returnDate || '')}</td>
+            <td></td>
+            <td></td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+    <div class="cb-foot">
+      <span>KA = Klassenarbeit / Schulaufgabe · T = Kurztest / Vokabeltest · Ø = Klassenschnitt</span>
+      <span>Genehmigt / Schulleitung: __________________</span>
+    </div>`;
+  }
+
+  if (tplId === 'parentContacts') {
+    const names = !blank && studentNames.length > 0 ? studentNames : Array.from({ length: 18 }).map(() => '');
+    const rowH = Math.max(8.5, Math.min(12.5, 195 / Math.max(12, names.length))).toFixed(1);
+    return `<style>${baseCss}
+      table.cb-t td { height: ${rowH}mm; vertical-align: middle; font-size: 7.8pt; }
+      .cb-sec { margin-top: 4mm; font-size: 8.8pt; font-weight: 800; color: ${accent}; margin-bottom: 1.5mm; }
+    </style>
+    <div class="cb-h1"><span>Elternkontakte &amp; Gesprächsnotizen</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
+      <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
+      <span><strong>Vertraulich!</strong> Nur für den schulischen Gebrauch</span>
+    </div>
+    <table class="cb-t">
+      <thead>
+        <tr>
+          <th style="width:7mm">Nr.</th>
+          <th style="width:36mm">Schüler/in</th>
+          <th style="width:36mm">Erziehungsberechtigte</th>
+          <th style="width:32mm">Telefon / Notfall</th>
+          <th>E-Mail / Hinweis (Allergie etc.)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${names.slice(0, 22).map((n, i) => `<tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td>${escapeHtml(n)}</td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="cb-sec">Kurzes Gesprächsprotokoll (Telefonate &amp; Elterngespräche)</div>
+    <table class="cb-t">
+      <thead>
+        <tr><th style="width:18mm">Datum</th><th style="width:34mm">Eltern / Schüler/in</th><th>Anlass / getroffene Vereinbarung</th><th style="width:20mm">Kürzel</th></tr>
+      </thead>
+      <tbody>
+        ${Array.from({ length: 4 }).map(() => `<tr><td style="height:10mm;"></td><td></td><td></td><td></td></tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="cb-foot">
+      <span>${escapeHtml(schoolName)} · ${escapeHtml(draft.className)}</span>
+      <span>Klassenleitung: ______________________</span>
+    </div>`;
+  }
+
   // duties
   return `<style>${baseCss}
     table.cb-t td { padding: 3.5mm; height: 18mm; vertical-align: middle; font-size: 9.8pt; }
@@ -700,11 +994,16 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
   const handlePrintBundle = () => {
     const allOrder: ClassbookTemplateId[] = [
       'cover',
+      'timetable',
+      'seating',
       'week',
       'attendance',
       'entries',
+      'lateAndMissing',
       'homework',
+      'examsLog',
       'excuses',
+      'parentContacts',
       'duties',
     ];
     const html = allOrder
@@ -759,9 +1058,9 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
           <button
             onClick={handlePrintBundle}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            title="Druckt alle 7 Klassenbuch-Seiten zusammen auf A4 Hochformat"
+            title={`Druckt alle ${TEMPLATES.length} Klassenbuch-Seiten zusammen auf A4 Hochformat`}
           >
-            <Files className="h-3.5 w-3.5" /> Komplettpaket (7 Seiten)
+            <Files className="h-3.5 w-3.5" /> Komplettpaket ({TEMPLATES.length} Seiten)
           </button>
         </div>
       </aside>
@@ -1249,6 +1548,93 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                     </div>
                   ))}
                 </div>
+              )}
+
+              {activeTpl === 'seating' && (
+                <div className="space-y-2.5">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100">Sitzordnung anpassen</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      onClick={() => setDraft((p) => ({ ...p, seatingDeskType: 'double' }))}
+                      className={`rounded-lg py-1.5 font-medium ${(draft.seatingDeskType || 'double') === 'double' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                    >
+                      Doppeltische
+                    </button>
+                    <button
+                      onClick={() => setDraft((p) => ({ ...p, seatingDeskType: 'single' }))}
+                      className={`rounded-lg py-1.5 font-medium ${draft.seatingDeskType === 'single' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                    >
+                      Einzeltische
+                    </button>
+                  </div>
+                  <div>
+                    <label className="mb-1 flex justify-between text-slate-500"><span>Reihen (hintereinander)</span><span className="font-mono-tabular">{draft.seatingRows || 4}</span></label>
+                    <input type="range" min={2} max={6} value={draft.seatingRows || 4} onChange={(e) => setDraft((p) => ({ ...p, seatingRows: Number(e.target.value) }))} className="w-full accent-[var(--accent)]" />
+                  </div>
+                  <div>
+                    <label className="mb-1 flex justify-between text-slate-500"><span>Spalten (nebeneinander)</span><span className="font-mono-tabular">{draft.seatingCols || 3}</span></label>
+                    <input type="range" min={2} max={4} value={draft.seatingCols || 3} onChange={(e) => setDraft((p) => ({ ...p, seatingCols: Number(e.target.value) }))} className="w-full accent-[var(--accent)]" />
+                  </div>
+                  <label className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={draft.seatingAutoFill ?? true}
+                      onChange={(e) => setDraft((p) => ({ ...p, seatingAutoFill: e.target.checked }))}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                    Schülernamen der gewählten Klasse eintragen
+                  </label>
+                </div>
+              )}
+
+              {activeTpl === 'timetable' && (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {([6, 8] as const).map((n) => (
+                      <button
+                        key={n}
+                        onClick={() => setDraft((p) => ({ ...p, periodsPerDay: n }))}
+                        className={`rounded-lg py-1.5 font-medium ${draft.periodsPerDay === n ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        {n} Stunden
+                      </button>
+                    ))}
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-slate-500">Pausenzeiten-Hinweis</label>
+                    <textarea
+                      rows={2}
+                      value={draft.pauseNotes || ''}
+                      onChange={(e) => setDraft((p) => ({ ...p, pauseNotes: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500">Tipp: Im Blanko-Modus wird der Stundenplan sauber zum Ausfüllen per Hand gedruckt.</p>
+                </div>
+              )}
+
+              {activeTpl === 'examsLog' && (
+                <p className="text-[11px] text-slate-500">
+                  Übersichtliche A4-Hochformat-Vorlage für alle Klassenarbeiten, Tests, Rückgabetermine und Klassenschnitte eines Halbjahres.
+                </p>
+              )}
+
+              {activeTpl === 'lateAndMissing' && (
+                <div>
+                  <label className="mb-1 block text-slate-500">Monat / Zeitraum</label>
+                  <input
+                    value={draft.monthLabel}
+                    onChange={(e) => setDraft((p) => ({ ...p, monthLabel: e.target.value }))}
+                    placeholder="z. B. Oktober 2026"
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </div>
+              )}
+
+              {activeTpl === 'parentContacts' && (
+                <p className="text-[11px] text-slate-500">
+                  Wähle oben eine Klasse aus, um die Namen automatisch einzufügen — oder nutze den Blanko-Modus für leere Zeilen.
+                </p>
               )}
             </div>
           </div>

@@ -70,7 +70,23 @@ export type ExtraWsToolId =
   | 'flashcardStrip'
   | 'errorAnalysis'
   | 'partnerInterview'
-  | 'studyTipsBox';
+  | 'studyTipsBox'
+  // 15 neue Werkzeuge: Aufgaben & Gestalten
+  | 'numberLine'
+  | 'fractionCircles'
+  | 'coordGrid'
+  | 'columnCalc'
+  | 'syllableArcs'
+  | 'germanCases'
+  | 'germanTenses'
+  | 'enReadColour'
+  | 'enTimeClocks'
+  | 'enPrepositions'
+  | 'cutAndSort'
+  | 'magicSquare'
+  | 'comicStrip'
+  | 'cornellNotes'
+  | 'sectionBanner';
 
 export type ExtendedToolCategory =
   | 'Deutsch & Sprache'
@@ -1040,6 +1056,532 @@ export const EXTRA_TOOLS_META: ExtraToolMeta[] = [
         'Das muss ich sicher können:\n• ____________________________________________________________\n• ____________________________________________________________\n\nWichtige Regel / Formel:\n______________________________________________________________\n\nSo übe ich zu Hause:  ☐ Karteikarten   ☐ Nochmal rechnen   ☐ Jemandem erklären',
       bgColor: '#f8fafc',
       borderColor: '#0f172a',
+    }),
+  },
+  // ─── 15 NEUE WERKZEUGE (Aufgaben erstellen & Arbeitsblatt gestalten) ───
+  {
+    id: 'numberLine',
+    category: 'Mathematik & Zahlen',
+    label: 'Zahlenstrahl (SVG)',
+    hint: 'Markierte Skala zum Ablesen & Eintragen',
+    icon: ListOrdered,
+    inputLabel: 'Zahlenbereich (z. B. 0-10, 0-20, 0-100 oder -10-10)',
+    defaultInput: '0-20',
+    inputRows: 1,
+    previewNote: 'Druckscharfer SVG-Zahlenstrahl mit klaren Teilstrichen und Eintragsauftrag.',
+    build: (base, input) => {
+      const m = input.match(/(-?\d+)\s*[-–bis]+\s*(-?\d+)/i);
+      const minV = m ? Number(m[1]) : 0;
+      const maxV = m ? Number(m[2]) : 20;
+      const span = Math.max(4, maxV - minV);
+      const steps = span <= 20 ? span : 10;
+      const stepVal = span / steps;
+      const svgW = 640;
+      const x0 = 36;
+      const x1 = svgW - 36;
+      const ticks: string[] = [];
+      for (let i = 0; i <= steps; i++) {
+        const x = x0 + ((x1 - x0) * i) / steps;
+        const val = Math.round(minV + stepVal * i);
+        const showLabel = i === 0 || i === steps || i === Math.floor(steps / 2) || (steps <= 10 && i % 2 === 0);
+        ticks.push(`<line x1="${x}" y1="${showLabel ? 26 : 32}" x2="${x}" y2="${showLabel ? 54 : 48}" stroke="#0f172a" stroke-width="${showLabel ? 2 : 1.3}"/>`);
+        if (showLabel) {
+          ticks.push(`<text x="${x}" y="72" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#0f172a">${val}</text>`);
+        } else {
+          ticks.push(`<rect x="${x - 14}" y="58" width="28" height="18" rx="3" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="3,2"/>`);
+        }
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="92" viewBox="0 0 ${svgW} 92">
+        <line x1="20" y1="40" x2="${svgW - 18}" y2="40" stroke="#0f172a" stroke-width="2.6"/>
+        <polygon points="${svgW - 10},40 ${svgW - 22},33 ${svgW - 22},47" fill="#0f172a"/>
+        ${ticks.join('')}
+      </svg>`;
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'image',
+        height: 185,
+        title: `Zahlenstrahl von ${minV} bis ${maxV}`,
+        content: 'a) Ergänze die fehlenden Zahlen in den Kästchen.  b) Markiere die Mitte mit einem farbigen Punkt.',
+        imageUrl: svgToDataUrl(svg),
+        showPoints: true,
+        points: 5,
+      };
+    },
+  },
+  {
+    id: 'fractionCircles',
+    category: 'Mathematik & Zahlen',
+    label: 'Bruchkreise zum Anmalen (SVG)',
+    hint: '4 geteilte Kreise (Halbe, Viertel, Sechstel, Achtel)',
+    icon: Target,
+    previewNote: 'Erzeugt 4 klare SVG-Bruchkreise inklusive Malauftrag.',
+    build: (base) => {
+      const specs = [
+        { n: 2, label: '1/2 anmalen' },
+        { n: 4, label: '3/4 anmalen' },
+        { n: 6, label: '4/6 anmalen' },
+        { n: 8, label: '5/8 anmalen' },
+      ];
+      const circles = specs
+        .map((sp, idx) => {
+          const cx = 80 + idx * 155;
+          const cy = 58;
+          const r = 42;
+          const lines: string[] = [];
+          for (let k = 0; k < sp.n; k++) {
+            const ang = (Math.PI * 2 * k) / sp.n - Math.PI / 2;
+            lines.push(`<line x1="${cx}" y1="${cy}" x2="${(cx + Math.cos(ang) * r).toFixed(1)}" y2="${(cy + Math.sin(ang) * r).toFixed(1)}" stroke="#0f172a" stroke-width="1.6"/>`);
+          }
+          return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+            ${lines.join('')}
+            <text x="${cx}" y="122" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#0f172a">${sp.label}</text>`;
+        })
+        .join('');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="136" viewBox="0 0 640 136">${circles}</svg>`;
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'image',
+        height: 225,
+        title: 'Brüche erkennen & anmalen',
+        content: 'Male bei jedem Kreis genau den angegebenen Bruchteil sauber aus.',
+        imageUrl: svgToDataUrl(svg),
+        showPoints: true,
+        points: 4,
+      };
+    },
+  },
+  {
+    id: 'coordGrid',
+    category: 'Mathematik & Zahlen',
+    label: 'Koordinatensystem (SVG)',
+    hint: 'Sauberes 0–8 × 0–8 Raster mit Achsenpfeilen',
+    icon: Grid3x3,
+    previewNote: 'Druckscharfes Koordinatenraster (1. Quadrant) für Punkte & Figuren.',
+    build: (base) => {
+      const size = 8;
+      const cell = 28;
+      const ox = 48;
+      const oy = 24;
+      const w = ox + size * cell + 36;
+      const h = oy + size * cell + 42;
+      const grid: string[] = [];
+      for (let i = 0; i <= size; i++) {
+        const x = ox + i * cell;
+        const y = oy + i * cell;
+        grid.push(`<line x1="${x}" y1="${oy}" x2="${x}" y2="${oy + size * cell}" stroke="#94a3b8" stroke-width="${i === 0 ? 0 : 1}"/>`);
+        grid.push(`<line x1="${ox}" y1="${y}" x2="${ox + size * cell}" y2="${y}" stroke="#94a3b8" stroke-width="${i === size ? 0 : 1}"/>`);
+        grid.push(`<text x="${x}" y="${oy + size * cell + 16}" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#0f172a">${i}</text>`);
+        grid.push(`<text x="${ox - 12}" y="${oy + (size - i) * cell + 4}" text-anchor="end" font-family="Arial,sans-serif" font-size="11" fill="#0f172a">${i}</text>`);
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+        ${grid.join('')}
+        <line x1="${ox}" y1="${oy + size * cell}" x2="${ox + size * cell + 14}" y2="${oy + size * cell}" stroke="#0f172a" stroke-width="2.2"/>
+        <polygon points="${ox + size * cell + 20},${oy + size * cell} ${ox + size * cell + 10},${oy + size * cell - 5} ${ox + size * cell + 10},${oy + size * cell + 5}" fill="#0f172a"/>
+        <text x="${ox + size * cell + 24}" y="${oy + size * cell + 4}" font-family="Arial,sans-serif" font-size="12" font-weight="700">x</text>
+        <line x1="${ox}" y1="${oy + size * cell}" x2="${ox}" y2="${oy - 10}" stroke="#0f172a" stroke-width="2.2"/>
+        <polygon points="${ox},${oy - 18} ${ox - 5},${oy - 8} ${ox + 5},${oy - 8}" fill="#0f172a"/>
+        <text x="${ox - 14}" y="${oy - 10}" font-family="Arial,sans-serif" font-size="12" font-weight="700">y</text>
+      </svg>`;
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'image',
+        height: 310,
+        title: 'Punkte ins Koordinatensystem eintragen',
+        content: 'Zeichne ein und verbinde der Reihe nach: A(1|1) → B(6|1) → C(6|5) → D(1|5) → A. Was entsteht?  Antwort: ______________',
+        imageUrl: svgToDataUrl(svg),
+        solutionText: 'Ein Rechteck mit Breite 5 und Höhe 4.',
+        showPoints: true,
+        points: 5,
+      };
+    },
+  },
+  {
+    id: 'columnCalc',
+    category: 'Mathematik & Zahlen',
+    label: 'Schriftliches Rechnen (H/Z/E)',
+    hint: '4 sauber ausgerichtete Stellenwert-Aufgaben',
+    icon: Hash,
+    previewNote: 'Erstellt 4 schriftliche Plus-/Minus-Aufgaben mit Übertragszeile.',
+    build: (base) => {
+      const cells = [
+        ['a)  H Z E', '  4 5 8\n+ 2 7 6\n───────\n  _ _ _'],
+        ['b)  H Z E', '  8 3 4\n− 3 6 9\n───────\n  _ _ _'],
+        ['c)  H Z E', '  3 8 7\n+ 4 4 5\n───────\n  _ _ _'],
+        ['d)  H Z E', '  9 0 2\n− 5 4 8\n───────\n  _ _ _'],
+      ];
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'table',
+        content: '',
+        height: 195,
+        title: 'Schriftlich addieren & subtrahieren (Stellenwerte beachten!)',
+        showPoints: true,
+        points: 8,
+        tableData: [
+          cells.map((c) => c[0]),
+          cells.map((c) => c[1]),
+        ],
+        solutionText: 'a) 734 · b) 465 · c) 832 · d) 354',
+      };
+    },
+  },
+  {
+    id: 'syllableArcs',
+    category: 'Deutsch & Sprache',
+    label: 'Silbenbögen-Training',
+    hint: 'Wörter weit auseinander zum Schwingen & Markieren',
+    icon: PenTool,
+    inputLabel: 'Wörter (Komma oder Zeilenumbruch)',
+    defaultInput: 'Schmetterling, Fahrrad, Banane, Schokolade, Fenster, Blumenwiese, Kindergarten, Sonnenblume',
+    inputRows: 2,
+    previewNote: 'Stellt Wörter groß und luftig dar, ideal für Silbenbögen und Königsbuchstaben.',
+    build: (base, input) => {
+      const words = input
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 12);
+      const list = words.length ? words : ['Schmetterling', 'Fahrrad', 'Banane', 'Sonnenblume'];
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'taskBox',
+        height: 195,
+        title: 'Silben schwingen & Vokale (a, e, i, o, u) einkreisen',
+        content:
+          'Zeichne unter jedes Wort die Silbenbögen ein und schreibe die Anzahl dahinter:\n\n' +
+          list.map((w) => `${w}   [ ___ Silben ]`).join('        '),
+        showPoints: true,
+        points: list.length,
+        fontSize: 13,
+      };
+    },
+  },
+  {
+    id: 'germanCases',
+    category: 'Deutsch & Sprache',
+    label: 'Die 4 Fälle (Kasus-Tabelle)',
+    hint: 'Nominativ, Genitiv, Dativ & Akkusativ bestimmen',
+    icon: Table,
+    previewNote: 'Übersichtliche Kasus-Übung mit Fragewörtern & Lösungsbeispielen.',
+    build: (base) => ({
+      ...base,
+      id: uid('wse'),
+      type: 'table',
+      content: '',
+      height: 225,
+      title: 'Die 4 Fälle (Kasus) üben — Fragewort & Beispiel einsetzen',
+      showPoints: true,
+      points: 8,
+      tableData: [
+        ['Fall (Kasus)', 'Fragewort', 'Markiertes Wort im Satz', 'Bestimmter Fall'],
+        ['1. Nominativ', 'Wer oder was?', 'Der Hund bellt laut.', '____________________'],
+        ['2. Genitiv', '_________________', 'Das Fell des Hundes ist weich.', '____________________'],
+        ['3. Dativ', '_________________', 'Anna gibt dem Hund Wasser.', '____________________'],
+        ['4. Akkusativ', '_________________', 'Paul streichelt den Hund.', '____________________'],
+      ],
+      solutionText: '2. Wessen? · 3. Wem? · 4. Wen oder was? | Fälle: Nominativ, Genitiv, Dativ, Akkusativ',
+    }),
+  },
+  {
+    id: 'germanTenses',
+    category: 'Deutsch & Sprache',
+    label: 'Zeitformen-Tabelle (Deutsch)',
+    hint: 'Präsens, Präteritum, Perfekt & Futur I üben',
+    icon: BookOpenCheck,
+    inputLabel: 'Verben (Komma-getrennt)',
+    defaultInput: 'gehen, lesen, schreiben, schwimmen, essen, kaufen',
+    inputRows: 2,
+    previewNote: 'Erzeugt eine leere Zeitformen-Tabelle in der ich-Form.',
+    build: (base, input) => {
+      const verbs = input
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 7);
+      const list = verbs.length ? verbs : ['gehen', 'lesen', 'schreiben', 'essen', 'kaufen'];
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'table',
+        content: '',
+        height: 60 + (list.length + 1) * 32,
+        title: 'Zeitformen bilden (immer in der „ich“-Form)',
+        showPoints: true,
+        points: list.length * 3,
+        tableData: [
+          ['Infinitiv', 'Präsens (jetzt)', 'Präteritum (früher)', 'Perfekt (geschehen)', 'Futur I (Zukunft)'],
+          ...list.map((v) => [v, '', '', '', '']),
+        ],
+      };
+    },
+  },
+  {
+    id: 'enReadColour',
+    category: 'Englisch & Sprachen',
+    label: 'EN: Read & Colour! (SVG)',
+    hint: '6 Formen zum Ausmalen nach englischen Anweisungen',
+    icon: Palette,
+    previewNote: 'Kombiniert englisches Leseverständnis mit Farben & light/dark.',
+    build: (base) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="128" viewBox="0 0 640 128">
+        <circle cx="62" cy="56" r="34" fill="#fff" stroke="#0f172a" stroke-width="2.2"/>
+        <text x="62" y="112" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700">1. circle</text>
+        <rect x="132" y="22" width="68" height="68" fill="#fff" stroke="#0f172a" stroke-width="2.2"/>
+        <text x="166" y="112" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700">2. square</text>
+        <polygon points="270,22 232,90 308,90" fill="#fff" stroke="#0f172a" stroke-width="2.2"/>
+        <text x="270" y="112" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700">3. triangle</text>
+        <polygon points="374,20 385,46 414,48 392,66 399,94 374,78 349,94 356,66 334,48 363,46" fill="#fff" stroke="#0f172a" stroke-width="2.2"/>
+        <text x="374" y="112" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700">4. star</text>
+        <path d="M478,90 C442,66 442,30 464,28 C472,28 478,36 478,36 C478,36 484,28 492,28 C514,30 514,66 478,90 Z" fill="#fff" stroke="#0f172a" stroke-width="2.2"/>
+        <text x="478" y="112" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700">5. heart</text>
+        <polygon points="580,20 614,56 580,92 546,56" fill="#fff" stroke="#0f172a" stroke-width="2.2"/>
+        <text x="580" y="112" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700">6. diamond</text>
+      </svg>`;
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'image',
+        height: 245,
+        title: 'Read and colour! (Lies genau und male richtig aus)',
+        content:
+          '1. Colour the circle light blue.   2. Colour the square dark green.   3. Colour the triangle yellow.\n' +
+          '4. Colour the star orange.   5. Colour the heart red or pink.   6. Colour the diamond purple.',
+        imageUrl: svgToDataUrl(svg),
+        solutionText: '1 hellblau · 2 dunkelgrün · 3 gelb · 4 orange · 5 rot oder rosa · 6 lila',
+        showPoints: true,
+        points: 6,
+      };
+    },
+  },
+  {
+    id: 'enTimeClocks',
+    category: 'Englisch & Sprachen',
+    label: 'EN: What time is it? (SVG)',
+    hint: '4 analoge Uhren auf Englisch ablesen',
+    icon: Clock,
+    previewNote: 'Übt o’clock, quarter past, half past und quarter to.',
+    build: (base) => {
+      const clocks = [
+        { h: 8, m: 0, label: 'a)' },
+        { h: 3, m: 15, label: 'b)' },
+        { h: 6, m: 30, label: 'c)' },
+        { h: 10, m: 45, label: 'd)' },
+      ];
+      const drawn = clocks
+        .map((c, idx) => {
+          const cx = 80 + idx * 155;
+          const cy = 54;
+          const r = 40;
+          const mAng = ((c.m / 60) * 360 - 90) * (Math.PI / 180);
+          const hAng = (((c.h % 12) + c.m / 60) / 12 * 360 - 90) * (Math.PI / 180);
+          const marks = Array.from({ length: 12 }).map((_, k) => {
+            const a = ((k * 30 - 90) * Math.PI) / 180;
+            return `<line x1="${(cx + Math.cos(a) * (r - 6)).toFixed(1)}" y1="${(cy + Math.sin(a) * (r - 6)).toFixed(1)}" x2="${(cx + Math.cos(a) * (r - 1)).toFixed(1)}" y2="${(cy + Math.sin(a) * (r - 1)).toFixed(1)}" stroke="#0f172a" stroke-width="${k % 3 === 0 ? 2 : 1}"/>`;
+          }).join('');
+          return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#0f172a" stroke-width="2.2"/>
+            ${marks}
+            <line x1="${cx}" y1="${cy}" x2="${(cx + Math.cos(hAng) * 20).toFixed(1)}" y2="${(cy + Math.sin(hAng) * 20).toFixed(1)}" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+            <line x1="${cx}" y1="${cy}" x2="${(cx + Math.cos(mAng) * 30).toFixed(1)}" y2="${(cy + Math.sin(mAng) * 30).toFixed(1)}" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="${cx}" cy="${cy}" r="2.6" fill="#0f172a"/>
+            <text x="${cx}" y="114" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700">${c.label} It is ______________</text>`;
+        })
+        .join('');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="126" viewBox="0 0 640 126">${drawn}</svg>`;
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'image',
+        height: 220,
+        title: 'What time is it? (Write the English time!)',
+        content: 'Tipp: o’clock = volle Stunde · quarter past = Viertel nach · half past = halb nach · quarter to = Viertel vor.',
+        imageUrl: svgToDataUrl(svg),
+        solutionText: 'a) eight o’clock · b) quarter past three · c) half past six · d) quarter to eleven',
+        showPoints: true,
+        points: 4,
+      };
+    },
+  },
+  {
+    id: 'enPrepositions',
+    category: 'Englisch & Sprachen',
+    label: 'EN: in, on, under, next to',
+    hint: 'Ortspräpositionen mit Lückensätzen & Lösung',
+    icon: Languages,
+    previewNote: 'Wichtige englische Ortsangaben direkt mit Beispielen üben.',
+    build: (base) => ({
+      ...base,
+      id: uid('wse'),
+      type: 'taskBox',
+      height: 205,
+      title: 'Prepositions of place: in · on · under · next to · behind',
+      content:
+        'Setze die richtige englische Präposition ein:\n\n' +
+        '1. The books are _____ (in) my school bag.\n' +
+        '2. The blue pencil is _____ (auf) the desk.\n' +
+        '3. The cat is sleeping _____ (unter) the chair.\n' +
+        '4. Lisa is sitting _____ (neben) her best friend Tom.\n' +
+        '5. The garden is _____ (hinter) the house.',
+      solutionText: '1. in · 2. on · 3. under · 4. next to · 5. behind',
+      showPoints: true,
+      points: 5,
+    }),
+  },
+  {
+    id: 'cutAndSort',
+    category: 'Rätsel & Spiele',
+    label: 'Ausschneiden, Sortieren & Kleben',
+    hint: '2 Klebespalten + 8 Schneidekärtchen unten',
+    icon: Scissors,
+    inputLabel: 'Überschriften & Begriffe (Zeile 1: Kategorie A|B, danach je Zeile Wort)',
+    defaultInput: 'Nomen|Verben\nHund\nlachen\nSchule\nschwimmen\nApfel\nschreiben\nFahrrad\nsingen',
+    inputRows: 6,
+    previewNote: 'Erstellt eine Klebetabelle plus 8 gestrichelte Kärtchen zum Ausschneiden.',
+    build: (base, input) => {
+      const lines = input.split('\n').map((l) => l.trim()).filter(Boolean);
+      const cats = (lines[0] || 'Gruppe A|Gruppe B').split('|').map((s) => s.trim());
+      const words = lines.slice(1, 9);
+      while (words.length < 8) words.push('Begriff');
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'table',
+        content: '',
+        height: 265,
+        title: `Ausschneiden & richtig einkleben: ${cats[0] || 'A'} vs. ${cats[1] || 'B'}`,
+        showPoints: true,
+        points: 8,
+        tableData: [
+          [cats[0] || 'Gruppe A', cats[1] || 'Gruppe B'],
+          ['\n\n\n', '\n\n\n'],
+          ['✂ ' + words[0], '✂ ' + words[1]],
+          ['✂ ' + words[2], '✂ ' + words[3]],
+          ['✂ ' + words[4], '✂ ' + words[5]],
+          ['✂ ' + words[6], '✂ ' + words[7]],
+        ],
+      };
+    },
+  },
+  {
+    id: 'magicSquare',
+    category: 'Rätsel & Spiele',
+    label: 'Magisches Quadrat (3×3)',
+    hint: 'Jede Zeile, Spalte & Diagonale ergibt 15!',
+    icon: Grid2x2,
+    previewNote: 'Beliebte Knobelaufgabe für schnelle Rechner mit Lösung.',
+    build: (base) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="380" height="170" viewBox="0 0 380 170">
+        <g transform="translate(20,16)">
+          <rect x="0" y="0" width="138" height="138" fill="#fff" stroke="#0f172a" stroke-width="2.4"/>
+          <line x1="46" y1="0" x2="46" y2="138" stroke="#0f172a" stroke-width="1.6"/>
+          <line x1="92" y1="0" x2="92" y2="138" stroke="#0f172a" stroke-width="1.6"/>
+          <line x1="0" y1="46" x2="138" y2="46" stroke="#0f172a" stroke-width="1.6"/>
+          <line x1="0" y1="92" x2="138" y2="92" stroke="#0f172a" stroke-width="1.6"/>
+          <text x="23" y="30" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700">8</text>
+          <text x="115" y="30" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700">6</text>
+          <text x="69" y="76" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700">5</text>
+          <text x="23" y="122" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700">4</text>
+        </g>
+        <g transform="translate(205,16)">
+          <rect x="0" y="0" width="138" height="138" fill="#fff" stroke="#0f172a" stroke-width="2.4"/>
+          <line x1="46" y1="0" x2="46" y2="138" stroke="#0f172a" stroke-width="1.6"/>
+          <line x1="92" y1="0" x2="92" y2="138" stroke="#0f172a" stroke-width="1.6"/>
+          <line x1="0" y1="46" x2="138" y2="46" stroke="#0f172a" stroke-width="1.6"/>
+          <line x1="0" y1="92" x2="138" y2="92" stroke="#0f172a" stroke-width="1.6"/>
+          <text x="69" y="30" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700">9</text>
+          <text x="23" y="76" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700">7</text>
+          <text x="115" y="76" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700">3</text>
+          <text x="69" y="122" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700">1</text>
+        </g>
+        <text x="89" y="166" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700">Quadrat A (Summe = 15)</text>
+        <text x="274" y="166" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700">Quadrat B (Summe = 15)</text>
+      </svg>`;
+      return {
+        ...base,
+        id: uid('wse'),
+        type: 'image',
+        height: 255,
+        title: 'Magisches Quadrat: Nutze die Zahlen 1 bis 9 (jede nur 1×!)',
+        content: 'In jeder Zeile, jeder Spalte und jeder Diagonale muss die Summe genau 15 ergeben.',
+        imageUrl: svgToDataUrl(svg),
+        solutionText: 'A: [8,1,6 / 3,5,7 / 4,9,2] · B: [2,9,4 / 7,5,3 / 6,1,8]',
+        showPoints: true,
+        points: 6,
+      };
+    },
+  },
+  {
+    id: 'comicStrip',
+    category: 'Struktur & Methode',
+    label: 'Comic- & Bildergeschichte (6 Felder)',
+    hint: 'Zeichenkästen + Textzeilen für kreative Geschichten',
+    icon: Shapes,
+    inputLabel: 'Thema / Titel (optional)',
+    defaultInput: 'Zeichne und erzähle deine Geschichte in 6 Bildern',
+    inputRows: 1,
+    previewNote: 'Erstellt 6 sauber gerahmte Comic-Kästen mit Schreiblinien.',
+    build: (base, input) => ({
+      ...base,
+      id: uid('wse'),
+      type: 'table',
+      content: '',
+      height: 310,
+      title: input.trim() || 'Comic- & Bildergeschichte',
+      tableData: [
+        ['1. Anfang', '2. Dann passiert…', '3. Oh nein!'],
+        ['\n\n\n\n_________________', '\n\n\n\n_________________', '\n\n\n\n_________________'],
+        ['4. Eine Idee!', '5. Lösung', '6. Ende'],
+        ['\n\n\n\n_________________', '\n\n\n\n_________________', '\n\n\n\n_________________'],
+      ],
+    }),
+  },
+  {
+    id: 'cornellNotes',
+    category: 'Struktur & Methode',
+    label: 'Cornell-Notizblatt (Lernstruktur)',
+    hint: 'Stichworte links · Notizen rechts · Fazit unten',
+    icon: NotebookPen,
+    previewNote: 'Beliebte Lernmethode zum übersichtlichen Mitschreiben und Wiederholen.',
+    build: (base) => ({
+      ...base,
+      id: uid('wse'),
+      type: 'table',
+      content: '',
+      height: 295,
+      title: 'Mein Lern- & Notizblatt (Cornell-Methode)',
+      tableData: [
+        ['Schlüsselwörter / Fragen', 'Ausführliche Notizen & Beispiele'],
+        ['\n\n\n\n\n\n\n', '\n\n\n\n\n\n\n'],
+        ['Zusammenfassung in 2 Sätzen', '___________________________________________________________\n___________________________________________________________'],
+      ],
+    }),
+  },
+  {
+    id: 'sectionBanner',
+    category: 'Bewertung & Orga',
+    label: 'Kapitel-Trennbanner (Gestalten)',
+    hint: 'Schicker Abschnittstitel mit Niveau, Zeit & Sozialform',
+    icon: Sparkles,
+    inputLabel: 'Abschnittstitel',
+    defaultInput: 'TEIL B · Übung & Anwendung',
+    inputRows: 1,
+    previewNote: 'Ideal zum übersichtlichen Gliedern langer Arbeitsblätter.',
+    build: (base, input) => ({
+      ...base,
+      id: uid('wse'),
+      type: 'infoBox',
+      height: 78,
+      title: input.trim() || 'TEIL B · Übung & Anwendung',
+      content: 'Niveau:  ☐ ★ Basis   ☐ ★★ Mittel   ☐ ★★★ Profi      ·      Sozialform:  ☐ allein   ☐ Partner   ☐ Gruppe      ·      Zeit: ____ Min.',
+      bgColor: '#f1f5f9',
+      borderColor: '#0f172a',
+      borderWidth: 2,
+      borderRadius: 10,
+      fontSize: 10,
     }),
   },
 ];

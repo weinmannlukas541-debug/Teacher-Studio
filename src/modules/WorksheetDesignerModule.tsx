@@ -96,6 +96,7 @@ import {
 } from '../components/WorksheetSheetDecorations';
 import { SUBJECT_WORKSHEET_TEMPLATES } from '../data/worksheetTemplates';
 import { SHEET_DESIGN_PRESETS, SheetDesignPreset } from '../data/worksheetDesigns';
+import { EXTRA_BAUSTEINE } from '../data/extraWorksheetBausteine';
 
 interface WorksheetDesignerModuleProps {
   worksheets: WorksheetProject[];
@@ -1395,6 +1396,40 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                 </button>
               );
             })}
+          </div>
+          <div className="mt-4">
+            <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <span>Neue Bausteine (15)</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {EXTRA_BAUSTEINE.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    disabled={!activeWs || viewMode !== 'editor'}
+                    onClick={() => {
+                      if (!activeWs) return;
+                      const nextTaskNum =
+                        activeWs.elements.filter((e) => e.taskNumber || e.showTaskNumber).length + 1;
+                      const el = item.build({
+                        page: activePage,
+                        x: 44,
+                        y: suggestedNextY,
+                        fullW: pageWidth - 88,
+                        nextTaskNum,
+                      });
+                      updateWs((ws) => ({ ...ws, elements: [...ws.elements, el] }));
+                      setSelectedElIds([el.id]);
+                    }}
+                    className="flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent)]/5 px-2 py-2 text-left text-[11px] font-medium text-slate-700 hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--accent)] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200"
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
           {media.length > 0 && activeWs && (
             <div className="mt-4">
@@ -3884,6 +3919,126 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                             <option value={12}>Standard (12 mm)</option>
                             <option value={18}>Breit (18 mm)</option>
                           </select>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-900/50">
+                        <div className="mb-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          Gestalten &amp; Schnell-Aktionen
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                          <button
+                            onClick={() =>
+                              updateWs((ws) => ({
+                                ...ws,
+                                pageBgColor: '#ffffff',
+                                elements: ws.elements.map((el) =>
+                                  el.type === 'headerBanner'
+                                    ? { ...el, bgColor: '#ffffff', textColor: '#0f172a', borderColor: '#0f172a', borderWidth: 2, borderStyle: 'solid' }
+                                    : { ...el, bgColor: '#ffffff', borderColor: '#0f172a', borderWidth: el.borderWidth ? Math.min(el.borderWidth, 1.5) : 1 }
+                                ),
+                              }))
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            Alle Boxen S/W
+                          </button>
+                          <button
+                            onClick={() =>
+                              updateWs((ws) => ({
+                                ...ws,
+                                elements: ws.elements.map((el) => ({
+                                  ...el,
+                                  borderRadius: 12,
+                                  borderWidth: el.type === 'headerBanner' ? 0 : 1,
+                                  borderColor: el.type === 'headerBanner' ? el.borderColor : '#cbd5e1',
+                                  bgColor: el.type === 'headerBanner' ? el.bgColor : '#f8fafc',
+                                })),
+                              }))
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            Soft &amp; Rund
+                          </button>
+                          <button
+                            onClick={() =>
+                              updateWs((ws) => ({
+                                ...ws,
+                                elements: ws.elements.map((el) => ({
+                                  ...el,
+                                  borderRadius: 2,
+                                  borderColor: '#0f172a',
+                                  borderWidth: el.type === 'headerBanner' ? 2 : 1,
+                                  borderStyle: 'solid',
+                                })),
+                              }))
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            Kantig &amp; Klassisch
+                          </button>
+                          <button
+                            onClick={() =>
+                              updateWs((ws) => {
+                                const onPage = ws.elements
+                                  .filter((e) => e.page === activePage)
+                                  .sort((a, b) => a.y - b.y);
+                                const isLandscape = ws.orientation === 'landscape';
+                                const targetW = isLandscape ? 1042 : 714;
+                                let curY = 34;
+                                const updated = new Map<string, WorksheetElement>();
+                                onPage.forEach((el) => {
+                                  updated.set(el.id, { ...el, x: 40, y: curY, width: targetW });
+                                  curY += el.height + 14;
+                                });
+                                return {
+                                  ...ws,
+                                  elements: ws.elements.map((e) => updated.get(e.id) || e),
+                                };
+                              })
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            Sauber stapeln
+                          </button>
+                          <button
+                            onClick={() =>
+                              updateWs((ws) => {
+                                let num = 1;
+                                const orderedIds = [...ws.elements]
+                                  .filter((e) => e.showTaskNumber || e.taskNumber)
+                                  .sort((a, b) => (a.page !== b.page ? a.page - b.page : a.y - b.y))
+                                  .map((e) => e.id);
+                                const mapNum = new Map<string, number>();
+                                orderedIds.forEach((id) => mapNum.set(id, num++));
+                                return {
+                                  ...ws,
+                                  elements: ws.elements.map((el) =>
+                                    mapNum.has(el.id) ? { ...el, showTaskNumber: true, taskNumber: mapNum.get(el.id) } : el
+                                  ),
+                                };
+                              })
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            Aufgaben 1, 2, 3…
+                          </button>
+                          <button
+                            onClick={() =>
+                              updateWs((ws) => {
+                                const anyOn = ws.elements.some((e) => e.showPoints);
+                                return {
+                                  ...ws,
+                                  elements: ws.elements.map((el) =>
+                                    el.points && el.points > 0 ? { ...el, showPoints: !anyOn } : el
+                                  ),
+                                };
+                              })
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            Punkte an/aus
+                          </button>
                         </div>
                       </div>
 
