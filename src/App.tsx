@@ -33,6 +33,7 @@ import {
   Droplets,
   BookText,
   Banknote,
+  Gauge,
 } from 'lucide-react';
 import {
   DocumentProject,
@@ -63,6 +64,7 @@ import { TemplatesModule } from './modules/TemplatesModule';
 import { BooksModule } from './modules/BooksModule';
 import { ClassbookModule } from './modules/ClassbookModule';
 import { PrintShopModule } from './modules/PrintShopModule';
+import { PrinterTesterModule } from './modules/PrinterTesterModule';
 import { ExtrasModule } from './modules/ExtrasModule';
 import { SettingsModule } from './modules/SettingsModule';
 
@@ -86,6 +88,7 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ clas
   { id: 'books', label: 'Bücher', icon: BookMarked },
   { id: 'classbook', label: 'Klassenbuch', icon: BookText },
   { id: 'printshop', label: 'Druckerei', icon: Printer },
+  { id: 'printerTester', label: 'Drucker Tester', icon: Gauge },
   { id: 'extras', label: 'Extra zeugs (Nicht für schule)', icon: Banknote },
   { id: 'settings', label: 'Einstellungen', icon: Settings },
 ];
@@ -731,6 +734,13 @@ export default function App() {
             <PrintShopModule
               schoolName={workspace.settings.schoolName}
               teacherName={workspace.settings.teacherName}
+              inkSaver={inkSaver}
+              onToggleInkSaver={() => setInkSaver((v) => !v)}
+            />
+          )}
+
+          {activeModule === 'printerTester' && (
+            <PrinterTesterModule
               inkSaver={inkSaver}
               onToggleInkSaver={() => setInkSaver((v) => !v)}
             />

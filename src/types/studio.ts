@@ -18,6 +18,7 @@ export type ModuleId =
   | 'books'
   | 'classbook'
   | 'printshop'
+  | 'printerTester'
   | 'extras'
   | 'settings';
 
