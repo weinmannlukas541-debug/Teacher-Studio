@@ -21,7 +21,9 @@ import {
   ArrowUp,
   ArrowDown,
   Bookmark,
+  Columns2,
 } from 'lucide-react';
+import { PdfTwoUpTool } from '../components/PdfTwoUpTool';
 import {
   AwardStyleId,
   BOOKMARK_PRESETS,
@@ -54,7 +56,8 @@ type PrintShopCategory =
   | 'labels'
   | 'folderCovers'
   | 'tableOfContents'
-  | 'bookmarks';
+  | 'bookmarks'
+  | 'pdfTwoUp';
 
 interface PrintShopModuleProps {
   schoolName?: string;
@@ -82,6 +85,7 @@ const SHOP_TABS: {
   { id: 'folderCovers', label: 'Ordner-Deckblätter (Fach)', group: 'Orga & Hefte', icon: BookOpen },
   { id: 'tableOfContents', label: 'Inhaltsverzeichnis (A4)', group: 'Orga & Hefte', icon: ListOrdered },
   { id: 'bookmarks', label: 'Lesezeichen (Set)', group: 'Orga & Hefte', icon: Bookmark },
+  { id: 'pdfTwoUp', label: 'PDF → 2× A5 (A4 quer)', group: 'Orga & Hefte', icon: Columns2 },
   { id: 'nameTents', label: 'Tisch-Namensschilder', group: 'Orga & Hefte', icon: UserSquare2 },
   { id: 'labels', label: 'Heft- & Ordner-Etiketten', group: 'Orga & Hefte', icon: Tag },
 ];
@@ -1525,15 +1529,22 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
               <Droplets className="h-3.5 w-3.5" />
               {inkSaver ? 'Tinte sparen: AN' : 'Tinte sparen'}
             </button>
-            <button
-              onClick={() => openPrintDoc(printHtmlPayload.html, printHtmlPayload.title, printHtmlPayload.landscape)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
-            >
-              <Printer className="h-3.5 w-3.5" /> Auf A4 drucken
-            </button>
+            {category !== 'pdfTwoUp' && (
+              <button
+                onClick={() => openPrintDoc(printHtmlPayload.html, printHtmlPayload.title, printHtmlPayload.landscape)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+              >
+                <Printer className="h-3.5 w-3.5" /> Auf A4 drucken
+              </button>
+            )}
           </div>
         </div>
 
+        {category === 'pdfTwoUp' ? (
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <PdfTwoUpTool embedded inkSaver={inkSaver} />
+          </div>
+        ) : (
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           {/* Controls Column */}
           <div className="w-full shrink-0 space-y-3.5 overflow-y-auto border-b border-slate-200 bg-white p-4 lg:w-96 lg:border-r lg:border-b-0 dark:border-slate-800 dark:bg-[#141720]">
@@ -2648,6 +2659,7 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
             <div className="hidden" aria-hidden="true" style={{ color: effectiveAccent }} />
           </div>
         </div>
+        )}
       </div>
     </div>
   );

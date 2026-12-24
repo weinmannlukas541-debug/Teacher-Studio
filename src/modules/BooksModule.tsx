@@ -20,6 +20,7 @@ import { BookChapter, BookDiagramKind, LearningBook, MATH_BOOKS } from '../data/
 import { LANGUAGE_BOOKS } from '../data/languageBooks';
 import { EXTRA_LANGUAGE_BOOKS } from '../data/extraLanguageBooks';
 import { SCIENCE_AND_HUMANITIES_BOOKS } from '../data/scienceAndHumanitiesBooks';
+import { PdfTwoUpTool } from '../components/PdfTwoUpTool';
 
 const ALL_BOOKS: LearningBook[] = [
   ...MATH_BOOKS,
@@ -557,6 +558,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
   onToggleInkSaver,
 }) => {
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
+  const [showPdfTwoUp, setShowPdfTwoUp] = useState(false);
   const [chapterIndex, setChapterIndex] = useState(0);
   const [showSolutions, setShowSolutions] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -646,6 +648,17 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
       'Geschichte',
       'Geografie',
     ];
+    if (showPdfTwoUp) {
+      return (
+        <PdfTwoUpTool
+          embedded
+          inkSaver={inkSaver}
+          onBack={() => setShowPdfTwoUp(false)}
+          backLabel="Zu den Büchern"
+        />
+      );
+    }
+
     return (
       <div className="mx-auto max-w-6xl px-6 py-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -654,10 +667,18 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
               Lernbücher ({ALL_BOOKS.length})
             </h1>
             <p className="mt-1.5 text-sm text-slate-500">
-              Reine Lern- und Nachschlagebücher zum Lesen und Drucken (ohne Schreiblinien – Aufgaben werden ins Heft gelöst) als A4-Buch oder A5-Heft.
+              Reine Lern- und Nachschlagebücher (ohne Schreiblinien) — als A4, A5 oder <strong>2× A5 auf A4 quer</strong>. Oder eigene PDFs direkt umwandeln.
             </p>
           </div>
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setShowPdfTwoUp(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[var(--accent-hover)]"
+            >
+              <Columns2 className="h-3.5 w-3.5" />
+              Eigene PDF → 2× A5
+            </button>
             {onToggleInkSaver && (
               <button
                 onClick={onToggleInkSaver}
@@ -672,7 +693,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
                 Tinte sparen
               </button>
             )}
-            <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 sm:w-64 dark:border-slate-800 dark:bg-[#141720]">
+            <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 sm:w-56 dark:border-slate-800 dark:bg-[#141720]">
               <Search className="h-4 w-4 text-slate-400" />
               <input
                 value={searchQuery}
