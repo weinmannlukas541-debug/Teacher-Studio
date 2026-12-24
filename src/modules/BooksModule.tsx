@@ -12,6 +12,9 @@ import {
   CheckCircle2,
   FileText,
   Droplets,
+  ImagePlus,
+  Trash2,
+  Columns2,
 } from 'lucide-react';
 import { BookChapter, BookDiagramKind, LearningBook, MATH_BOOKS } from '../data/mathBooks';
 import { LANGUAGE_BOOKS } from '../data/languageBooks';
@@ -35,7 +38,65 @@ type SubjectFilter =
   | 'Chemie'
   | 'Geschichte'
   | 'Geografie';
-type PrintFormat = 'A4' | 'A5';
+type PrintFormat = 'A4' | 'A5' | 'A5x2';
+
+interface BookPhoto {
+  id: string;
+  dataUrl: string;
+  caption: string;
+  widthPct: 50 | 75 | 100;
+}
+
+const BOOK_PHOTOS_STORAGE_KEY = 'eduprint_book_photos_v1';
+
+function loadStoredBookPhotos(): Record<string, BookPhoto[]> {
+  try {
+    const raw = localStorage.getItem(BOOK_PHOTOS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveStoredBookPhotos(map: Record<string, BookPhoto[]>) {
+  try {
+    localStorage.setItem(BOOK_PHOTOS_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore quota errors; photos remain available in memory for printing
+  }
+}
+
+function compressImageFile(file: File, maxWidth = 1100): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden.'));
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const img = new Image();
+      img.onerror = () => resolve(result);
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(result);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const isPng = file.type === 'image/png';
+        resolve(canvas.toDataURL(isPng ? 'image/png' : 'image/jpeg', 0.82));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 interface BooksModuleProps {
   schoolName?: string;
@@ -295,16 +356,29 @@ function getDiagramSvg(kind: BookDiagramKind, accent: string): string {
   }
 }
 
-function renderChapterPrintHtml(
+function renderChapterInnerHtml(
   book: LearningBook,
   chapter: BookChapter,
   pageNumber: number,
   includeSolutions: boolean,
-  inkSaver: boolean
+  inkSaver: boolean,
+  photos: BookPhoto[]
 ): string {
   const diagramAccent = inkSaver ? '#0f172a' : book.accentHex;
   const diagramHtml = chapter.diagram
     ? `<div class="diagram">${getDiagramSvg(chapter.diagram, diagramAccent)}</div>`
+    : '';
+
+  const photosHtml = photos.length
+    ? `<div class="photos-block">${photos
+        .map(
+          (ph) => `
+      <figure class="book-photo" style="width:${ph.widthPct}%">
+        <img src="${ph.dataUrl}" alt="${escapeHtml(ph.caption || 'Foto')}" />
+        ${ph.caption.trim() ? `<figcaption>${escapeHtml(ph.caption)}</figcaption>` : ''}
+      </figure>`
+        )
+        .join('')}</div>`
     : '';
 
   const examplesHtml = chapter.examples
@@ -330,7 +404,6 @@ function renderChapterPrintHtml(
     .join('');
 
   return `
-  <section class="page">
     <header class="page-head">
       <span>${escapeHtml(book.title)}</span>
       <span>Kapitel ${chapter.number} · Seite ${pageNumber}</span>
@@ -349,6 +422,7 @@ function renderChapterPrintHtml(
     </div>
 
     ${diagramHtml}
+    ${photosHtml}
     ${chapter.tip ? `<div class="tip"><strong>Tipp:</strong> ${escapeHtml(chapter.tip)}</div>` : ''}
 
     <h2>${book.subject === 'Mathematik' ? 'Beispiele mit Rechenweg' : 'Beispiele'}</h2>
@@ -361,8 +435,34 @@ function renderChapterPrintHtml(
     <footer class="page-foot">
       <span>${escapeHtml(book.subject)}-Lernbuch · ${escapeHtml(book.gradeRange)}</span>
       <span>Seite ${pageNumber}</span>
-    </footer>
-  </section>`;
+    </footer>`;
+}
+
+function renderChapterPrintHtml(
+  book: LearningBook,
+  chapter: BookChapter,
+  pageNumber: number,
+  includeSolutions: boolean,
+  inkSaver: boolean,
+  photos: BookPhoto[]
+): string {
+  return `<section class="page">${renderChapterInnerHtml(book, chapter, pageNumber, includeSolutions, inkSaver, photos)}</section>`;
+}
+
+function wrapPagesAsTwoUpSpreads(pageInnerHtmls: string[], showCutLine: boolean): string {
+  const sheets: string[] = [];
+  for (let i = 0; i < pageInnerHtmls.length; i += 2) {
+    const left = pageInnerHtmls[i];
+    const right = pageInnerHtmls[i + 1];
+    sheets.push(`
+      <section class="spread-sheet">
+        <div class="spread-slot">${left}</div>
+        <div class="${showCutLine ? 'spread-divider' : 'spread-gap'}"></div>
+        <div class="spread-slot">${right ? right : '<div class="spread-empty"></div>'}</div>
+      </section>
+    `);
+  }
+  return sheets.join('');
 }
 
 function openBookPrintWindow(
@@ -372,7 +472,9 @@ function openBookPrintWindow(
   options?: { inkSaver?: boolean; printFormat?: PrintFormat }
 ) {
   const inkSaver = options?.inkSaver ?? false;
-  const isA5 = options?.printFormat === 'A5';
+  const format = options?.printFormat ?? 'A4';
+  const isCompact = format === 'A5' || format === 'A5x2';
+  const isSpread = format === 'A5x2';
   const accent = inkSaver ? '#0f172a' : accentHex;
 
   const iframe = document.createElement('iframe');
@@ -390,40 +492,50 @@ function openBookPrintWindow(
   doc.open();
   doc.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"/><title>${escapeHtml(title)}</title>
 <style>
-  @page { size: ${isA5 ? 'A5 portrait' : 'A4 portrait'}; margin: ${isA5 ? '10mm 11mm' : '14mm 16mm'}; }
+  @page { size: ${isSpread ? 'A4 landscape' : format === 'A5' ? 'A5 portrait' : 'A4 portrait'}; margin: ${isSpread ? '8mm 8mm' : isCompact ? '10mm 11mm' : '14mm 16mm'}; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Plus Jakarta Sans", Arial, sans-serif; color: #0f172a; font-size: ${isA5 ? '8.5pt' : '10.5pt'}; line-height: ${isA5 ? '1.38' : '1.45'}; background: #fff; }
-  .page { page-break-after: always; display: flex; flex-direction: column; min-height: ${isA5 ? '186mm' : '265mm'}; }
+  body { margin: 0; font-family: "Plus Jakarta Sans", Arial, sans-serif; color: #0f172a; font-size: ${isSpread ? '7.8pt' : isCompact ? '8.5pt' : '10.5pt'}; line-height: ${isSpread ? '1.33' : isCompact ? '1.38' : '1.45'}; background: #fff; }
+  .page { page-break-after: always; display: flex; flex-direction: column; min-height: ${isCompact ? '186mm' : '265mm'}; }
   .page:last-child { page-break-after: auto; }
-  .cover { justify-content: space-between; border: 2px solid ${accent}; padding: ${isA5 ? '11mm 9mm' : '18mm 14mm'}; border-radius: 4mm; background: #fff; }
-  .cover-tag { color: ${accent}; font-weight: 700; font-size: ${isA5 ? '9.5pt' : '12pt'}; letter-spacing: 0.04em; text-transform: uppercase; }
-  .cover h1 { font-size: ${isA5 ? '20pt' : '30pt'}; margin: ${isA5 ? '5mm 0 3mm' : '8mm 0 4mm'}; line-height: 1.15; }
-  .cover p { font-size: ${isA5 ? '9.5pt' : '13pt'}; color: #334155; }
-  .toc { margin-top: ${isA5 ? '6mm' : '12mm'}; border-top: 1.5px solid #cbd5e1; padding-top: ${isA5 ? '4mm' : '6mm'}; }
-  .toc h2 { margin: 0 0 ${isA5 ? '2.5mm' : '4mm'}; font-size: ${isA5 ? '10.5pt' : '13pt'}; }
-  .toc-row { display: flex; justify-content: space-between; padding: ${isA5 ? '1.6mm 0' : '2.5mm 0'}; border-bottom: 1px dotted #cbd5e1; font-size: ${isA5 ? '8.5pt' : '11pt'}; }
-  .page-head { display: flex; justify-content: space-between; font-size: ${isA5 ? '7pt' : '8.5pt'}; color: #475569; border-bottom: 1px solid #cbd5e1; padding-bottom: 2mm; margin-bottom: ${isA5 ? '3mm' : '5mm'}; }
-  .page-foot { margin-top: auto; display: flex; justify-content: space-between; font-size: ${isA5 ? '7pt' : '8.5pt'}; color: #475569; border-top: 1px solid #cbd5e1; padding-top: 2mm; }
-  .kicker { font-size: ${isA5 ? '7.5pt' : '9pt'}; font-weight: 700; color: ${accent}; margin-bottom: 1mm; }
-  h1 { font-size: ${isA5 ? '14.5pt' : '20pt'}; margin: 0 0 1mm; color: #0f172a; }
-  .subtitle { margin: 0 0 ${isA5 ? '2.5mm' : '4mm'}; font-size: ${isA5 ? '8.5pt' : '10.5pt'}; color: #475569; }
-  h2 { font-size: ${isA5 ? '9.8pt' : '12pt'}; margin: ${isA5 ? '3mm 0 1.5mm' : '4.5mm 0 2mm'}; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 0.8mm; }
-  p.body { margin: 0 0 ${isA5 ? '1.8mm' : '2.5mm'}; font-size: ${isA5 ? '8.1pt' : '9.8pt'}; }
-  .rule { background: ${inkSaver ? '#fff' : '#f8fafc'}; border: 1.5px solid ${accent}; border-radius: 2mm; padding: ${isA5 ? '2.5mm 3mm' : '3.5mm 4.5mm'}; margin: ${isA5 ? '2.5mm 0' : '3.5mm 0'}; }
-  .rule-title { font-weight: 700; font-size: ${isA5 ? '8.2pt' : '10pt'}; color: ${accent}; margin-bottom: 0.8mm; }
-  .rule p { margin: 0; font-size: ${isA5 ? '7.9pt' : '9.5pt'}; }
-  .formula { margin-top: 1.5mm; font-family: "JetBrains Mono", monospace; font-size: ${isA5 ? '7.9pt' : '9.5pt'}; font-weight: 700; background: #fff; padding: 1.2mm 2.5mm; border-radius: 1.5mm; border: 1px solid ${inkSaver ? '#0f172a' : '#e2e8f0'}; display: inline-block; }
-  .diagram { margin: ${isA5 ? '2mm 0' : '3mm 0'}; padding: 2mm; border: 1px solid ${inkSaver ? '#94a3b8' : '#e2e8f0'}; border-radius: 2mm; background: #fff; }
-  .tip { background: ${inkSaver ? '#fff' : '#fffbeb'}; border: 1px ${inkSaver ? 'dashed #0f172a' : 'solid #fcd34d'}; border-radius: 2mm; padding: ${isA5 ? '1.8mm 2.5mm' : '2.5mm 3.5mm'}; font-size: ${isA5 ? '7.6pt' : '9.2pt'}; margin: 2mm 0; }
-  .example { background: ${inkSaver ? '#fff' : '#f8fafc'}; border: 1px solid ${inkSaver ? '#64748b' : '#e2e8f0'}; border-radius: 2mm; padding: ${isA5 ? '2mm 3mm' : '3mm 4mm'}; margin-bottom: ${isA5 ? '2mm' : '3mm'}; page-break-inside: avoid; }
-  .ex-title { font-weight: 700; font-size: ${isA5 ? '8.1pt' : '9.8pt'}; color: ${accent}; }
-  .ex-task { font-size: ${isA5 ? '7.9pt' : '9.5pt'}; margin: 0.8mm 0; }
-  .steps { margin: 0.8mm 0; padding-left: 4.5mm; font-size: ${isA5 ? '7.7pt' : '9.3pt'}; }
-  .ex-result { font-weight: 700; font-size: ${isA5 ? '7.9pt' : '9.5pt'}; margin-top: 1mm; color: #0f172a; }
-  .exercise { margin-bottom: ${isA5 ? '2.2mm' : '3.2mm'}; page-break-inside: avoid; font-size: ${isA5 ? '8pt' : '9.7pt'}; }
-  .exo-head span { font-size: ${isA5 ? '7.2pt' : '8.5pt'}; color: #475569; }
-  .book-note { margin: 0 0 ${isA5 ? '2mm' : '2.6mm'}; font-size: ${isA5 ? '7.2pt' : '8.5pt'}; font-style: italic; color: #64748b; }
-  .sol { margin-top: 1mm; padding: 1.2mm 2.2mm; background: ${inkSaver ? '#fff' : '#ecfdf5'}; border: ${inkSaver ? '1px solid #0f172a' : 'none'}; border-radius: 1.5mm; font-size: ${isA5 ? '7.5pt' : '9pt'}; color: ${inkSaver ? '#0f172a' : '#065f46'}; }
+  .spread-sheet { page-break-after: always; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 5mm; height: 192mm; align-items: stretch; }
+  .spread-sheet:last-child { page-break-after: auto; }
+  .spread-slot { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding: 1mm 2mm; }
+  .spread-divider { border-left: 1px dashed #94a3b8; height: 100%; }
+  .spread-gap { width: 4mm; }
+  .spread-empty { height: 100%; }
+  .cover { justify-content: space-between; border: 2px solid ${accent}; padding: ${isSpread ? '8mm 7mm' : isCompact ? '11mm 9mm' : '18mm 14mm'}; border-radius: 4mm; background: #fff; height: 100%; display: flex; flex-direction: column; }
+  .cover-tag { color: ${accent}; font-weight: 700; font-size: ${isSpread ? '8.5pt' : isCompact ? '9.5pt' : '12pt'}; letter-spacing: 0.04em; text-transform: uppercase; }
+  .cover h1 { font-size: ${isSpread ? '17pt' : isCompact ? '20pt' : '30pt'}; margin: ${isSpread ? '4mm 0 2.5mm' : isCompact ? '5mm 0 3mm' : '8mm 0 4mm'}; line-height: 1.15; }
+  .cover p { font-size: ${isSpread ? '8.6pt' : isCompact ? '9.5pt' : '13pt'}; color: #334155; }
+  .toc { margin-top: ${isSpread ? '4.5mm' : isCompact ? '6mm' : '12mm'}; border-top: 1.5px solid #cbd5e1; padding-top: ${isSpread ? '3mm' : isCompact ? '4mm' : '6mm'}; }
+  .toc h2 { margin: 0 0 ${isCompact ? '2.5mm' : '4mm'}; font-size: ${isSpread ? '9.5pt' : isCompact ? '10.5pt' : '13pt'}; }
+  .toc-row { display: flex; justify-content: space-between; padding: ${isSpread ? '1.3mm 0' : isCompact ? '1.6mm 0' : '2.5mm 0'}; border-bottom: 1px dotted #cbd5e1; font-size: ${isSpread ? '7.9pt' : isCompact ? '8.5pt' : '11pt'}; }
+  .page-head { display: flex; justify-content: space-between; font-size: ${isSpread ? '6.6pt' : isCompact ? '7pt' : '8.5pt'}; color: #475569; border-bottom: 1px solid #cbd5e1; padding-bottom: 1.5mm; margin-bottom: ${isSpread ? '2.2mm' : isCompact ? '3mm' : '5mm'}; }
+  .page-foot { margin-top: auto; display: flex; justify-content: space-between; font-size: ${isSpread ? '6.6pt' : isCompact ? '7pt' : '8.5pt'}; color: #475569; border-top: 1px solid #cbd5e1; padding-top: 1.5mm; }
+  .kicker { font-size: ${isSpread ? '6.8pt' : isCompact ? '7.5pt' : '9pt'}; font-weight: 700; color: ${accent}; margin-bottom: 0.8mm; }
+  h1 { font-size: ${isSpread ? '12.5pt' : isCompact ? '14.5pt' : '20pt'}; margin: 0 0 0.8mm; color: #0f172a; }
+  .subtitle { margin: 0 0 ${isSpread ? '2mm' : isCompact ? '2.5mm' : '4mm'}; font-size: ${isSpread ? '7.7pt' : isCompact ? '8.5pt' : '10.5pt'}; color: #475569; }
+  h2 { font-size: ${isSpread ? '8.8pt' : isCompact ? '9.8pt' : '12pt'}; margin: ${isSpread ? '2.2mm 0 1.2mm' : isCompact ? '3mm 0 1.5mm' : '4.5mm 0 2mm'}; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 0.6mm; }
+  p.body { margin: 0 0 ${isSpread ? '1.3mm' : isCompact ? '1.8mm' : '2.5mm'}; font-size: ${isSpread ? '7.5pt' : isCompact ? '8.1pt' : '9.8pt'}; }
+  .rule { background: ${inkSaver ? '#fff' : '#f8fafc'}; border: 1.4px solid ${accent}; border-radius: 2mm; padding: ${isSpread ? '1.9mm 2.5mm' : isCompact ? '2.5mm 3mm' : '3.5mm 4.5mm'}; margin: ${isSpread ? '1.8mm 0' : isCompact ? '2.5mm 0' : '3.5mm 0'}; }
+  .rule-title { font-weight: 700; font-size: ${isSpread ? '7.6pt' : isCompact ? '8.2pt' : '10pt'}; color: ${accent}; margin-bottom: 0.6mm; }
+  .rule p { margin: 0; font-size: ${isSpread ? '7.3pt' : isCompact ? '7.9pt' : '9.5pt'}; }
+  .formula { margin-top: 1.2mm; font-family: "JetBrains Mono", monospace; font-size: ${isSpread ? '7.3pt' : isCompact ? '7.9pt' : '9.5pt'}; font-weight: 700; background: #fff; padding: 1mm 2mm; border-radius: 1.5mm; border: 1px solid ${inkSaver ? '#0f172a' : '#e2e8f0'}; display: inline-block; }
+  .diagram { margin: ${isSpread ? '1.5mm 0' : isCompact ? '2mm 0' : '3mm 0'}; padding: 1.5mm; border: 1px solid ${inkSaver ? '#94a3b8' : '#e2e8f0'}; border-radius: 2mm; background: #fff; }
+  .photos-block { display: flex; flex-wrap: wrap; gap: 2mm; justify-content: center; margin: ${isSpread ? '1.6mm 0' : '2.5mm 0'}; }
+  .book-photo { margin: 0; text-align: center; page-break-inside: avoid; }
+  .book-photo img { width: 100%; max-height: ${isSpread ? '36mm' : isCompact ? '48mm' : '75mm'}; object-fit: contain; border-radius: 1.5mm; border: 1px solid #cbd5e1; background: #fff; ${inkSaver ? 'filter: grayscale(100%) contrast(1.08);' : ''} }
+  .book-photo figcaption { font-size: ${isSpread ? '6.4pt' : '7.4pt'}; color: #475569; margin-top: 0.6mm; font-style: italic; }
+  .tip { background: ${inkSaver ? '#fff' : '#fffbeb'}; border: 1px ${inkSaver ? 'dashed #0f172a' : 'solid #fcd34d'}; border-radius: 2mm; padding: ${isSpread ? '1.4mm 2mm' : isCompact ? '1.8mm 2.5mm' : '2.5mm 3.5mm'}; font-size: ${isSpread ? '7pt' : isCompact ? '7.6pt' : '9.2pt'}; margin: 1.6mm 0; }
+  .example { background: ${inkSaver ? '#fff' : '#f8fafc'}; border: 1px solid ${inkSaver ? '#64748b' : '#e2e8f0'}; border-radius: 2mm; padding: ${isSpread ? '1.6mm 2.4mm' : isCompact ? '2mm 3mm' : '3mm 4mm'}; margin-bottom: ${isSpread ? '1.5mm' : isCompact ? '2mm' : '3mm'}; page-break-inside: avoid; }
+  .ex-title { font-weight: 700; font-size: ${isSpread ? '7.5pt' : isCompact ? '8.1pt' : '9.8pt'}; color: ${accent}; }
+  .ex-task { font-size: ${isSpread ? '7.3pt' : isCompact ? '7.9pt' : '9.5pt'}; margin: 0.6mm 0; }
+  .steps { margin: 0.6mm 0; padding-left: 4mm; font-size: ${isSpread ? '7.1pt' : isCompact ? '7.7pt' : '9.3pt'}; }
+  .ex-result { font-weight: 700; font-size: ${isSpread ? '7.3pt' : isCompact ? '7.9pt' : '9.5pt'}; margin-top: 0.8mm; color: #0f172a; }
+  .exercise { margin-bottom: ${isSpread ? '1.5mm' : isCompact ? '2.2mm' : '3.2mm'}; page-break-inside: avoid; font-size: ${isSpread ? '7.3pt' : isCompact ? '8pt' : '9.7pt'}; }
+  .exo-head span { font-size: ${isSpread ? '6.6pt' : isCompact ? '7.2pt' : '8.5pt'}; color: #475569; }
+  .book-note { margin: 0 0 ${isSpread ? '1.4mm' : isCompact ? '2mm' : '2.6mm'}; font-size: ${isSpread ? '6.6pt' : isCompact ? '7.2pt' : '8.5pt'}; font-style: italic; color: #64748b; }
+  .sol { margin-top: 0.8mm; padding: 1mm 1.8mm; background: ${inkSaver ? '#fff' : '#ecfdf5'}; border: ${inkSaver ? '1px solid #0f172a' : 'none'}; border-radius: 1.5mm; font-size: ${isSpread ? '6.9pt' : isCompact ? '7.5pt' : '9pt'}; color: ${inkSaver ? '#0f172a' : '#065f46'}; }
   ${inkSaver ? 'svg { filter: grayscale(100%) contrast(1.1); }' : ''}
 </style></head><body>${htmlContent}</body></html>`);
   doc.close();
@@ -449,7 +561,54 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
   const [showSolutions, setShowSolutions] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>('Alle');
-  const [printFormat, setPrintFormat] = useState<PrintFormat>('A4');
+  const [printFormat, setPrintFormat] = useState<PrintFormat>('A5x2');
+  const [showCutLine, setShowCutLine] = useState(true);
+  const [photosByChapter, setPhotosByChapter] = useState<Record<string, BookPhoto[]>>(loadStoredBookPhotos);
+  const [uploadTargetChapterId, setUploadTargetChapterId] = useState<string | null>(null);
+  const photoInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const getChapterPhotos = (bookId: string, chapterId: string): BookPhoto[] =>
+    photosByChapter[`${bookId}:${chapterId}`] || [];
+
+  const updateChapterPhotos = (bookId: string, chapterId: string, updater: (prev: BookPhoto[]) => BookPhoto[]) => {
+    const key = `${bookId}:${chapterId}`;
+    setPhotosByChapter((prev) => {
+      const nextList = updater(prev[key] || []);
+      const next = { ...prev, [key]: nextList };
+      saveStoredBookPhotos(next);
+      return next;
+    });
+  };
+
+  const triggerPhotoUpload = (chapterId: string) => {
+    setUploadTargetChapterId(chapterId);
+    window.setTimeout(() => photoInputRef.current?.click(), 0);
+  };
+
+  const handlePhotoFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length || !selectedBookId || !uploadTargetChapterId) return;
+    const book = ALL_BOOKS.find((b) => b.id === selectedBookId);
+    if (!book) return;
+    const loaded: BookPhoto[] = [];
+    for (const f of files) {
+      try {
+        const dataUrl = await compressImageFile(f);
+        loaded.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          dataUrl,
+          caption: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
+          widthPct: 75,
+        });
+      } catch {
+        // skip unreadable image
+      }
+    }
+    if (loaded.length) {
+      updateChapterPhotos(book.id, uploadTargetChapterId, (prev) => [...prev, ...loaded]);
+    }
+  };
 
   const activeBook = useMemo(
     () => (selectedBookId ? ALL_BOOKS.find((b) => b.id === selectedBookId) || null : null),
@@ -618,13 +777,55 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
   }
 
   const chapter = activeBook.chapters[chapterIndex] || activeBook.chapters[0];
+  const nextChapter =
+    printFormat === 'A5x2' ? activeBook.chapters[chapterIndex + 1] || null : null;
   const pageNumber = chapterIndex + 1;
   const totalPages = activeBook.chapters.length;
+  const pageStep = printFormat === 'A5x2' ? 2 : 1;
 
   const displayAccent = inkSaver ? '#0f172a' : activeBook.accentHex;
 
   const handlePrintCurrentPage = () => {
-    const html = renderChapterPrintHtml(activeBook, chapter, pageNumber, showSolutions, inkSaver);
+    if (printFormat === 'A5x2') {
+      const leftInner = renderChapterInnerHtml(
+        activeBook,
+        chapter,
+        pageNumber,
+        showSolutions,
+        inkSaver,
+        getChapterPhotos(activeBook.id, chapter.id)
+      );
+      const rightInner = nextChapter
+        ? renderChapterInnerHtml(
+            activeBook,
+            nextChapter,
+            pageNumber + 1,
+            showSolutions,
+            inkSaver,
+            getChapterPhotos(activeBook.id, nextChapter.id)
+          )
+        : undefined;
+      const html = wrapPagesAsTwoUpSpreads(
+        rightInner ? [leftInner, rightInner] : [leftInner],
+        showCutLine
+      );
+      openBookPrintWindow(
+        html,
+        `${activeBook.title} – Seiten ${pageNumber}${nextChapter ? `–${pageNumber + 1}` : ''} (2× A5 auf A4)`,
+        activeBook.accentHex,
+        { inkSaver, printFormat: 'A5x2' }
+      );
+      return;
+    }
+
+    const html = renderChapterPrintHtml(
+      activeBook,
+      chapter,
+      pageNumber,
+      showSolutions,
+      inkSaver,
+      getChapterPhotos(activeBook.id, chapter.id)
+    );
     openBookPrintWindow(
       html,
       `${activeBook.title} – Seite ${pageNumber} (${printFormat})`,
@@ -634,13 +835,13 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
   };
 
   const handlePrintWholeBook = () => {
-    const coverHtml = `
-      <section class="page cover">
+    const coverInner = `
+      <div class="cover">
         <div>
           <div class="cover-tag">${escapeHtml(activeBook.subject)} · ${escapeHtml(activeBook.gradeRange)}</div>
           <h1>${escapeHtml(activeBook.title)}</h1>
           <p>${escapeHtml(activeBook.subtitle)}</p>
-          <p style="font-size:${printFormat === 'A5' ? '8.5pt' : '10.5pt'};color:#475569;margin-top:4mm">${escapeHtml(activeBook.coverDescription)}</p>
+          <p style="font-size:${printFormat === 'A5x2' ? '8pt' : printFormat === 'A5' ? '8.5pt' : '10.5pt'};color:#475569;margin-top:4mm">${escapeHtml(activeBook.coverDescription)}</p>
           <div class="toc">
             <h2>Inhaltsverzeichnis</h2>
             ${activeBook.chapters
@@ -651,19 +852,25 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
               .join('')}
           </div>
         </div>
-        <div style="font-size:${printFormat === 'A5' ? '8pt' : '10pt'};color:#64748b;display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;padding-top:3mm">
+        <div style="font-size:${printFormat === 'A5x2' ? '7.4pt' : printFormat === 'A5' ? '8pt' : '10pt'};color:#64748b;display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;padding-top:3mm">
           <span>${escapeHtml(schoolName)}</span>
           <span>Reines Lernbuch · Nicht zum Reinschreiben</span>
         </div>
-      </section>`;
+      </div>`;
 
-    const pagesHtml = activeBook.chapters
-      .map((ch, idx) => renderChapterPrintHtml(activeBook, ch, idx + 2, showSolutions, inkSaver))
-      .join('');
+    const chapterInners = activeBook.chapters.map((ch, idx) =>
+      renderChapterInnerHtml(
+        activeBook,
+        ch,
+        idx + 2,
+        showSolutions,
+        inkSaver,
+        getChapterPhotos(activeBook.id, ch.id)
+      )
+    );
 
-    const solutionAppendix = !showSolutions
+    const solutionInner = !showSolutions
       ? `
-      <section class="page">
         <header class="page-head">
           <span>${escapeHtml(activeBook.title)}</span>
           <span>Lösungsanhang</span>
@@ -673,25 +880,262 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
         ${activeBook.chapters
           .map(
             (ch) => `
-          <div style="margin-bottom:3.5mm;page-break-inside:avoid">
-            <h2 style="margin:2mm 0 1.2mm">Kapitel ${ch.number}: ${escapeHtml(ch.title)}</h2>
+          <div style="margin-bottom:2.8mm;page-break-inside:avoid">
+            <h2 style="margin:1.8mm 0 1mm">Kapitel ${ch.number}: ${escapeHtml(ch.title)}</h2>
             ${ch.exercises
               .map(
                 (ex) =>
-                  `<div style="font-size:${printFormat === 'A5' ? '7.8pt' : '9.3pt'};margin-bottom:1mm"><strong>${escapeHtml(ex.label)}</strong> ${escapeHtml(ex.solution)}</div>`
+                  `<div style="font-size:${printFormat === 'A5x2' ? '7.2pt' : printFormat === 'A5' ? '7.8pt' : '9.3pt'};margin-bottom:0.8mm"><strong>${escapeHtml(ex.label)}</strong> ${escapeHtml(ex.solution)}</div>`
               )
               .join('')}
           </div>`
           )
-          .join('')}
-      </section>`
-      : '';
+          .join('')}`
+      : null;
 
+    const allPageInners = [coverInner, ...chapterInners, ...(solutionInner ? [solutionInner] : [])];
+
+    const finalHtml =
+      printFormat === 'A5x2'
+        ? wrapPagesAsTwoUpSpreads(allPageInners, showCutLine)
+        : allPageInners.map((p) => `<section class="page">${p}</section>`).join('');
+
+    const formatLabel = printFormat === 'A5x2' ? '2× A5 auf A4 quer' : printFormat;
     openBookPrintWindow(
-      coverHtml + pagesHtml + solutionAppendix,
-      `${activeBook.title} (${printFormat})`,
+      finalHtml,
+      `${activeBook.title} (${formatLabel})`,
       activeBook.accentHex,
       { inkSaver, printFormat }
+    );
+  };
+
+  const renderChapterCard = (ch: BookChapter, chPageNum: number, compactMode: boolean) => {
+    const chPhotos = getChapterPhotos(activeBook.id, ch.id);
+    return (
+      <article
+        key={ch.id}
+        className={`flex flex-col bg-white text-slate-900 ${
+          compactMode
+            ? 'h-full p-5 sm:p-6'
+            : printFormat === 'A5'
+              ? 'mx-auto min-h-[820px] w-full max-w-[560px] rounded-lg p-6 shadow-lg sm:p-8'
+              : 'mx-auto min-h-[1040px] w-full max-w-[794px] rounded-lg p-8 shadow-lg sm:p-12'
+        } ${!compactMode && inkSaver ? 'border-2 border-slate-900' : ''}`}
+      >
+        {/* Running Header */}
+        <header className={`flex items-center justify-between border-b border-slate-200 pb-2 text-slate-500 ${compactMode ? 'mb-3.5 text-[10px]' : 'mb-6 text-[11px]'}`}>
+          <span className="truncate pr-2">{activeBook.title}</span>
+          <span className="shrink-0">Kap. {ch.number} · S. {chPageNum}/{totalPages}</span>
+        </header>
+
+        {/* Chapter Title */}
+        <div className={compactMode ? 'text-[10px] font-semibold' : 'text-xs font-semibold'} style={{ color: displayAccent }}>
+          Kapitel {ch.number} · ca. {ch.estimatedMinutes} Minuten
+        </div>
+        <h1 className={`font-display mt-0.5 font-bold tracking-tight text-slate-900 ${compactMode ? 'text-lg leading-snug' : 'text-2xl sm:text-3xl'}`}>
+          {ch.title}
+        </h1>
+        <p className={`mt-0.5 text-slate-500 ${compactMode ? 'text-[11px]' : 'text-sm'}`}>{ch.subtitle}</p>
+
+        {/* Explanation */}
+        <section className={compactMode ? 'mt-3.5' : 'mt-6'}>
+          <h2 className={`border-b border-slate-200 pb-1 font-bold text-slate-900 ${compactMode ? 'text-xs' : 'text-sm'}`}>
+            Erklärung
+          </h2>
+          <div className={`mt-2 space-y-1.5 leading-relaxed text-slate-800 ${compactMode ? 'text-[11px]' : 'text-[13.5px]'}`}>
+            {ch.explanation.map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
+          </div>
+        </section>
+
+        {/* Key Rule Box */}
+        <section
+          className={`rounded-xl border ${compactMode ? 'mt-3 p-2.5' : 'mt-5 p-4'} ${inkSaver ? 'bg-white' : 'bg-slate-50/70'}`}
+          style={{ borderColor: displayAccent }}
+        >
+          <div className={compactMode ? 'text-[11px] font-bold' : 'text-xs font-bold'} style={{ color: displayAccent }}>
+            {ch.keyRule.heading}
+          </div>
+          <p className={`mt-0.5 leading-relaxed text-slate-800 ${compactMode ? 'text-[10.5px]' : 'text-[13px]'}`}>
+            {ch.keyRule.text}
+          </p>
+          {ch.keyRule.formula && (
+            <div className={`mt-2 inline-block rounded-lg border bg-white px-2.5 py-1 font-mono font-bold text-slate-900 ${compactMode ? 'text-[10px]' : 'text-xs'} ${inkSaver ? 'border-slate-900' : 'border-slate-200'}`}>
+              {ch.keyRule.formula}
+            </div>
+          )}
+        </section>
+
+        {/* Visual Diagram */}
+        {ch.diagram && (
+          <div
+            className={`rounded-xl border bg-white p-2.5 ${compactMode ? 'mt-3' : 'mt-5'} ${inkSaver ? 'border-slate-400 grayscale' : 'border-slate-200'}`}
+            dangerouslySetInnerHTML={{
+              __html: getDiagramSvg(ch.diagram, displayAccent),
+            }}
+          />
+        )}
+
+        {/* User Photos */}
+        {chPhotos.length > 0 && (
+          <section className={`flex flex-wrap justify-center gap-3 ${compactMode ? 'mt-3' : 'mt-5'}`}>
+            {chPhotos.map((ph) => (
+              <figure
+                key={ph.id}
+                className="group relative rounded-xl border border-slate-200 bg-slate-50/60 p-2 text-center"
+                style={{ width: `${ph.widthPct}%` }}
+              >
+                <img
+                  src={ph.dataUrl}
+                  alt={ph.caption || 'Eingefügtes Foto'}
+                  className={`mx-auto max-h-56 w-full rounded-lg border border-slate-200 bg-white object-contain ${inkSaver ? 'grayscale' : ''}`}
+                />
+                <input
+                  value={ph.caption}
+                  onChange={(e) =>
+                    updateChapterPhotos(activeBook.id, ch.id, (prev) =>
+                      prev.map((x) => (x.id === ph.id ? { ...x, caption: e.target.value } : x))
+                    )
+                  }
+                  placeholder="Bildunterschrift (optional)…"
+                  className="no-print mt-1.5 w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-center text-[11px] italic text-slate-600 hover:border-slate-300 focus:border-[var(--accent)] focus:bg-white focus:outline-none"
+                />
+                <div className="no-print mt-1 flex items-center justify-center gap-1">
+                  {([50, 75, 100] as const).map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() =>
+                        updateChapterPhotos(activeBook.id, ch.id, (prev) =>
+                          prev.map((x) => (x.id === ph.id ? { ...x, widthPct: w } : x))
+                        )
+                      }
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                        ph.widthPct === w
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {w}%
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateChapterPhotos(activeBook.id, ch.id, (prev) => prev.filter((x) => x.id !== ph.id))
+                    }
+                    className="ml-1 rounded p-0.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    title="Foto entfernen"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </figure>
+            ))}
+          </section>
+        )}
+
+        {/* Quick add photo action inside page */}
+        <div className="no-print mt-2.5 flex justify-end">
+          <button
+            type="button"
+            onClick={() => triggerPhotoUpload(ch.id)}
+            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 py-1 text-[10px] font-medium text-slate-500 hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            <ImagePlus className="h-3 w-3" /> Foto auf Seite {chPageNum} einfügen
+          </button>
+        </div>
+
+        {/* Study Tip */}
+        {ch.tip && (
+          <div
+            className={`flex items-start gap-2 rounded-xl border leading-relaxed ${compactMode ? 'mt-2.5 px-3 py-2 text-[10.5px]' : 'mt-4 px-4 py-3 text-xs'} ${
+              inkSaver
+                ? 'border-dashed border-slate-900 bg-white text-slate-900'
+                : 'border-amber-200 bg-amber-50/80 text-amber-950'
+            }`}
+          >
+            <Lightbulb className={`mt-0.5 shrink-0 ${compactMode ? 'h-3.5 w-3.5' : 'h-4 w-4'} ${inkSaver ? 'text-slate-900' : 'text-amber-600'}`} />
+            <div>
+              <strong>Tipp:</strong> {ch.tip}
+            </div>
+          </div>
+        )}
+
+        {/* Worked Examples */}
+        <section className={compactMode ? 'mt-3.5' : 'mt-6'}>
+          <h2 className={`border-b border-slate-200 pb-1 font-bold text-slate-900 ${compactMode ? 'text-xs' : 'text-sm'}`}>
+            {activeBook.subject === 'Mathematik' ? 'Beispiele mit Rechenweg' : 'Beispiele'}
+          </h2>
+          <div className={`mt-2 space-y-2 ${compactMode ? 'text-[10.5px]' : 'text-[13px]'}`}>
+            {ch.examples.map((ex, i) => (
+              <div
+                key={i}
+                className={`rounded-xl border ${compactMode ? 'p-2.5' : 'p-4'} ${
+                  inkSaver ? 'border-slate-500 bg-white' : 'border-slate-200 bg-slate-50/60'
+                }`}
+              >
+                <div className="font-bold" style={{ color: displayAccent }}>
+                  Beispiel {i + 1}: {ex.title}
+                </div>
+                <p className="mt-0.5 text-slate-800">
+                  <strong>Aufgabe:</strong> {ex.task}
+                </p>
+                <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-slate-700">
+                  {ex.steps.map((s, si) => (
+                    <li key={si}>{s}</li>
+                  ))}
+                </ol>
+                <div className="mt-1.5 font-bold text-slate-900">Ergebnis: {ex.result}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Practice Exercises */}
+        <section className={`${compactMode ? 'mt-3.5' : 'mt-6'} flex-1`}>
+          <h2 className={`border-b border-slate-200 pb-1 font-bold text-slate-900 ${compactMode ? 'text-xs' : 'text-sm'}`}>
+            Aufgaben fürs Heft
+          </h2>
+          <p className={`mt-1 italic text-slate-500 ${compactMode ? 'text-[9.5px]' : 'text-[11px]'}`}>
+            Bearbeite die Aufgaben in deinem eigenen Heft – dieses Buch ist nicht zum Reinschreiben gedacht.
+          </p>
+          <div className={`mt-2 space-y-2 ${compactMode ? 'text-[10.5px]' : 'text-[13px]'}`}>
+            {ch.exercises.map((ex, i) => (
+              <div key={i} className="space-y-1">
+                <div className="leading-relaxed text-slate-900">
+                  <span className="font-bold">{ex.label}</span>{' '}
+                  <span className={`${compactMode ? 'text-[9.5px]' : 'text-[11px]'} font-medium text-slate-500`}>
+                    ({ex.level})
+                  </span>{' '}
+                  {ex.prompt}
+                </div>
+                {showSolutions && (
+                  <div
+                    className={`flex items-start gap-1.5 rounded-lg px-2.5 py-1 ${compactMode ? 'text-[10px]' : 'text-xs'} ${
+                      inkSaver
+                        ? 'border border-slate-900 bg-white text-slate-900'
+                        : 'bg-emerald-50 text-emerald-900'
+                    }`}
+                  >
+                    <CheckCircle2 className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${inkSaver ? 'text-slate-900' : 'text-emerald-600'}`} />
+                    <span>
+                      <strong>Lösung:</strong> {ex.solution}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Running Footer */}
+        <footer className={`flex items-center justify-between border-t border-slate-200 pt-2 text-slate-500 ${compactMode ? 'mt-5 text-[9.5px]' : 'mt-10 text-[11px]'}`}>
+          <span>{schoolName} · {activeBook.subject}-Lernbuch ({activeBook.gradeRange})</span>
+          <span className="font-mono-tabular">Seite {chPageNum}</span>
+        </footer>
+      </article>
     );
   };
 
@@ -716,7 +1160,9 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
 
         <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
           {activeBook.chapters.map((ch, idx) => {
-            const active = idx === chapterIndex;
+            const active =
+              idx === chapterIndex || (printFormat === 'A5x2' && idx === chapterIndex + 1);
+            const photoCount = getChapterPhotos(activeBook.id, ch.id).length;
             return (
               <button
                 key={ch.id}
@@ -733,10 +1179,15 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
                 >
                   {ch.number}.
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="truncate">{ch.title}</div>
-                  <div className="mt-0.5 text-[11px] font-normal text-slate-400">
-                    Seite {idx + 1} · {ch.exercises.length} Aufgaben
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-normal text-slate-400">
+                    <span>Seite {idx + 1} · {ch.exercises.length} Aufgaben</span>
+                    {photoCount > 0 && (
+                      <span className="inline-flex items-center gap-0.5 font-medium text-[var(--accent)]">
+                        · {photoCount} Foto{photoCount > 1 ? 's' : ''}
+                      </span>
+                    )}
                   </div>
                 </div>
               </button>
@@ -749,7 +1200,8 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
             onClick={handlePrintWholeBook}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <BookOpen className="h-3.5 w-3.5" /> Ganzes Buch drucken
+            <BookOpen className="h-3.5 w-3.5" />{' '}
+            {printFormat === 'A5x2' ? 'Buch drucken (2× A5/A4)' : `Ganzes Buch (${printFormat})`}
           </button>
         </div>
       </aside>
@@ -758,6 +1210,16 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Reader Toolbar */}
         <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-[#141720]">
+          {/* Hidden file input for photo uploads */}
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handlePhotoFilesSelected}
+            className="hidden"
+          />
+
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSelectedBookId(null)}
@@ -767,19 +1229,21 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
             </button>
             <div className="flex items-center gap-1 rounded-lg border border-slate-200 p-0.5 dark:border-slate-700">
               <button
-                onClick={() => setChapterIndex((i) => Math.max(0, i - 1))}
+                onClick={() => setChapterIndex((i) => Math.max(0, i - pageStep))}
                 disabled={chapterIndex === 0}
                 className="rounded-md p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-200 dark:hover:bg-slate-800"
                 title="Vorherige Seite"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="font-mono-tabular px-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Seite {pageNumber} / {totalPages}
+              <span className="font-mono-tabular px-2 text-xs font-semibold text-slate-700 whitespace-nowrap dark:text-slate-200">
+                {printFormat === 'A5x2'
+                  ? `S. ${pageNumber}${nextChapter ? `–${pageNumber + 1}` : ''} / ${totalPages}`
+                  : `Seite ${pageNumber} / ${totalPages}`}
               </span>
               <button
-                onClick={() => setChapterIndex((i) => Math.min(totalPages - 1, i + 1))}
-                disabled={chapterIndex === totalPages - 1}
+                onClick={() => setChapterIndex((i) => Math.min(totalPages - 1, i + pageStep))}
+                disabled={printFormat === 'A5x2' ? chapterIndex + 1 >= totalPages : chapterIndex === totalPages - 1}
                 className="rounded-md p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-200 dark:hover:bg-slate-800"
                 title="Nächste Seite"
               >
@@ -789,7 +1253,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* A4 / A5 Print Format Toggle */}
+            {/* Format Toggle: A4 / A5 / 2× A5 on A4 */}
             <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5 text-[11px] font-semibold dark:border-slate-700">
               <button
                 onClick={() => setPrintFormat('A4')}
@@ -798,7 +1262,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
                 }`}
-                title="Normaler A4-Druck"
+                title="1 Seite pro A4 Hochformat"
               >
                 A4
               </button>
@@ -809,11 +1273,44 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
                 }`}
-                title="Kompaktes A5-Heft-Format"
+                title="1 Seite pro A5 Hochformat"
               >
-                A5-Heft
+                A5
+              </button>
+              <button
+                onClick={() => setPrintFormat('A5x2')}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition-colors whitespace-nowrap ${
+                  printFormat === 'A5x2'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                }`}
+                title="Automatisch 2 A5-Seiten nebeneinander pro A4-Querformat-Blatt (einseitig)"
+              >
+                <Columns2 className="h-3 w-3" /> 2× A5 auf A4
               </button>
             </div>
+
+            {printFormat === 'A5x2' && (
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={showCutLine}
+                  onChange={(e) => setShowCutLine(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[var(--accent)]"
+                />
+                Trennlinie
+              </label>
+            )}
+
+            <button
+              type="button"
+              onClick={() => triggerPhotoUpload(chapter.id)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              title="Foto in das aktuelle Kapitel einfügen"
+            >
+              <ImagePlus className="h-3.5 w-3.5" />
+              Foto
+            </button>
 
             {onToggleInkSaver && (
               <button
@@ -830,27 +1327,24 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
               </button>
             )}
 
-            <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
-              Reines Lernbuch
-            </span>
-
             <button
               onClick={() => setShowSolutions((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                 showSolutions
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                   : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200'
               }`}
             >
               {showSolutions ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              {showSolutions ? 'Lösungen verbergen' : 'Lösungen zeigen'}
+              {showSolutions ? 'Lösungen aus' : 'Lösungen'}
             </button>
 
             <button
               onClick={handlePrintCurrentPage}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-white whitespace-nowrap hover:bg-[var(--accent-hover)]"
             >
-              <Printer className="h-3.5 w-3.5" /> Seite drucken ({printFormat})
+              <Printer className="h-3.5 w-3.5" />{' '}
+              {printFormat === 'A5x2' ? 'Blatt drucken (2× A5)' : `Seite drucken (${printFormat})`}
             </button>
 
             <button
@@ -864,159 +1358,40 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
 
         {/* Textbook Page Canvas */}
         <div className="flex-1 overflow-y-auto bg-[#e9ecf2] p-4 sm:p-8 dark:bg-[#0b0d12]">
-          <article
-            className={`mx-auto flex flex-col rounded-lg bg-white text-slate-900 shadow-lg transition-all ${
-              printFormat === 'A5'
-                ? 'min-h-[820px] w-full max-w-[560px] p-6 sm:p-8'
-                : 'min-h-[1040px] w-full max-w-[794px] p-8 sm:p-12'
-            } ${inkSaver ? 'border-2 border-slate-900' : ''}`}
-          >
-            {/* Running Header */}
-            <header className="mb-6 flex items-center justify-between border-b border-slate-200 pb-2.5 text-[11px] text-slate-500">
-              <span>{activeBook.title}</span>
-              <span>Kapitel {chapter.number} · Seite {pageNumber} von {totalPages} ({printFormat})</span>
-            </header>
-
-            {/* Chapter Title */}
-            <div className="text-xs font-semibold" style={{ color: displayAccent }}>
-              Kapitel {chapter.number} · ca. {chapter.estimatedMinutes} Minuten
-            </div>
-            <h1 className="font-display mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              {chapter.title}
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">{chapter.subtitle}</p>
-
-            {/* Explanation */}
-            <section className="mt-6">
-              <h2 className="border-b border-slate-200 pb-1 text-sm font-bold text-slate-900">
-                Erklärung
-              </h2>
-              <div className="mt-3 space-y-2.5 text-[13.5px] leading-relaxed text-slate-800">
-                {chapter.explanation.map((p, i) => (
-                  <p key={i}>{p}</p>
-                ))}
-              </div>
-            </section>
-
-            {/* Key Rule Box */}
-            <section
-              className={`mt-5 rounded-xl border p-4 ${inkSaver ? 'bg-white' : 'bg-slate-50/70'}`}
-              style={{ borderColor: displayAccent }}
-            >
-              <div className="text-xs font-bold" style={{ color: displayAccent }}>
-                {chapter.keyRule.heading}
-              </div>
-              <p className="mt-1 text-[13px] leading-relaxed text-slate-800">
-                {chapter.keyRule.text}
+          {printFormat === 'A5x2' ? (
+            <div className="mx-auto max-w-[1160px]">
+              <p className="no-print mb-2.5 text-center text-[11px] font-medium text-slate-500">
+                A4-Querformat · Einseitig (ohne Rückseite) · Jedes Blatt legt automatisch 2 A5-Seiten nebeneinander an.
               </p>
-              {chapter.keyRule.formula && (
-                <div className={`mt-2.5 inline-block rounded-lg border bg-white px-3 py-1.5 font-mono text-xs font-bold text-slate-900 ${inkSaver ? 'border-slate-900' : 'border-slate-200'}`}>
-                  {chapter.keyRule.formula}
-                </div>
-              )}
-            </section>
-
-            {/* Visual Diagram */}
-            {chapter.diagram && (
               <div
-                className={`mt-5 rounded-xl border bg-white p-3 ${inkSaver ? 'border-slate-400 grayscale' : 'border-slate-200'}`}
-                dangerouslySetInnerHTML={{
-                  __html: getDiagramSvg(chapter.diagram, displayAccent),
-                }}
-              />
-            )}
-
-            {/* Study Tip */}
-            {chapter.tip && (
-              <div
-                className={`mt-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
-                  inkSaver
-                    ? 'border-dashed border-slate-900 bg-white text-slate-900'
-                    : 'border-amber-200 bg-amber-50/80 text-amber-950'
+                className={`grid grid-cols-1 overflow-hidden rounded-lg bg-white shadow-xl lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] ${
+                  inkSaver ? 'border-2 border-slate-900' : ''
                 }`}
               >
-                <Lightbulb className={`mt-0.5 h-4 w-4 shrink-0 ${inkSaver ? 'text-slate-900' : 'text-amber-600'}`} />
-                <div>
-                  <strong>Tipp:</strong> {chapter.tip}
+                <div className="min-w-0">{renderChapterCard(chapter, pageNumber, true)}</div>
+                <div
+                  className={`hidden lg:block ${
+                    showCutLine ? 'border-l border-dashed border-slate-300' : 'w-4 bg-white'
+                  }`}
+                />
+                <div className="min-w-0 border-t border-dashed border-slate-300 lg:border-t-0">
+                  {nextChapter ? (
+                    renderChapterCard(nextChapter, pageNumber + 1, true)
+                  ) : (
+                    <div className="flex h-full min-h-[360px] flex-col items-center justify-center p-8 text-center text-xs text-slate-400">
+                      <FileText className="mb-2 h-8 w-8 opacity-40" />
+                      <p className="font-medium text-slate-500">Letzte rechte Seite leer</p>
+                      <p className="mt-1 max-w-xs">
+                        Beim kompletten Buchdruck wird hier automatisch der Lösungsanhang platziert.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
-
-            {/* Worked Examples */}
-            <section className="mt-6">
-              <h2 className="border-b border-slate-200 pb-1 text-sm font-bold text-slate-900">
-                {activeBook.subject === 'Mathematik' ? 'Beispiele mit Rechenweg' : 'Beispiele'}
-              </h2>
-              <div className="mt-3 space-y-3">
-                {chapter.examples.map((ex, i) => (
-                  <div
-                    key={i}
-                    className={`rounded-xl border p-4 text-[13px] ${
-                      inkSaver ? 'border-slate-500 bg-white' : 'border-slate-200 bg-slate-50/60'
-                    }`}
-                  >
-                    <div className="font-bold" style={{ color: displayAccent }}>
-                      Beispiel {i + 1}: {ex.title}
-                    </div>
-                    <p className="mt-1 text-slate-800">
-                      <strong>Aufgabe:</strong> {ex.task}
-                    </p>
-                    <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-slate-700">
-                      {ex.steps.map((s, si) => (
-                        <li key={si}>{s}</li>
-                      ))}
-                    </ol>
-                    <div className="mt-2 font-bold text-slate-900">
-                      Ergebnis: {ex.result}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Practice Exercises */}
-            <section className="mt-6 flex-1">
-              <h2 className="border-b border-slate-200 pb-1 text-sm font-bold text-slate-900">
-                Aufgaben fürs Heft
-              </h2>
-              <p className="mt-1.5 text-[11px] italic text-slate-500">
-                Bearbeite die Aufgaben in deinem eigenen Heft – dieses Buch ist nicht zum Reinschreiben gedacht.
-              </p>
-              <div className="mt-3 space-y-3 text-[13px]">
-                {chapter.exercises.map((ex, i) => (
-                  <div key={i} className="space-y-1.5">
-                    <div className="leading-relaxed text-slate-900">
-                      <span className="font-bold">{ex.label}</span>{' '}
-                      <span className="text-[11px] font-medium text-slate-500">
-                        ({ex.level})
-                      </span>{' '}
-                      {ex.prompt}
-                    </div>
-                    {showSolutions && (
-                      <div
-                        className={`flex items-start gap-1.5 rounded-lg px-3 py-1.5 text-xs ${
-                          inkSaver
-                            ? 'border border-slate-900 bg-white text-slate-900'
-                            : 'bg-emerald-50 text-emerald-900'
-                        }`}
-                      >
-                        <CheckCircle2 className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${inkSaver ? 'text-slate-900' : 'text-emerald-600'}`} />
-                        <span>
-                          <strong>Lösung:</strong> {ex.solution}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Running Footer */}
-            <footer className="mt-10 flex items-center justify-between border-t border-slate-200 pt-3 text-[11px] text-slate-500">
-              <span>{schoolName} · {activeBook.subject}-Lernbuch ({activeBook.gradeRange})</span>
-              <span className="font-mono-tabular">Seite {pageNumber}</span>
-            </footer>
-          </article>
+            </div>
+          ) : (
+            renderChapterCard(chapter, pageNumber, false)
+          )}
         </div>
       </div>
     </div>
