@@ -1777,7 +1777,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
           }`}
         >
           <Search className="h-3.5 w-3.5" />
-          Detektivrätsel (10 Fälle)
+          Detektivrätsel (14 Fälle)
         </button>
 
         <button
@@ -1858,10 +1858,10 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
               </span>
               <div>
                 <h3 className="font-display text-base font-semibold">
-                  Extra: Detektivrätsel-Pack (10 kurze Fälle)
+                  Extra: Detektivrätsel-Pack (10 Kurz-Fälle + 4 Große Duplex-Fälle)
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-300">
-                  Echte kurze Detektivgeschichten mit Zeugenaussagen &amp; Fragen — maximal ½ A4-Seite pro Fall (2 pro Blatt mit Schnittlinie) und separates Lösungsblatt.
+                  Kurze Fälle (½ A4-Seite, 2 pro Blatt) und große Fälle (Vorderseite Text, ganze Rückseite Fragen) — inkl. ausschneidbarer Tipp-Karten &amp; separatem Lösungsblatt.
                 </p>
               </div>
             </div>
