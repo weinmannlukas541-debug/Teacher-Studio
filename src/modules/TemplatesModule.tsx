@@ -46,6 +46,7 @@ import {
   TopicPackSpec,
 } from '../data/subjectTopicPacks';
 import { createDefaultTimetableConfig } from '../components/TimetableDesigner';
+import { DetectiveRiddlesPack } from '../components/DetectiveRiddlesPack';
 
 interface TemplatesModuleProps {
   settings: TeacherSettings;
@@ -79,7 +80,7 @@ const GENERAL_CATEGORIES = [
   'Monatspläne',
 ] as const;
 
-type TopCategoryTab = 'all_subjects' | SubjectCategoryName | 'general';
+type TopCategoryTab = 'all_subjects' | SubjectCategoryName | 'detective' | 'general';
 
 interface TemplateCard {
   id: string;
@@ -348,6 +349,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
     return SUBJECT_TOPIC_PACKS.filter((p) => {
       const subjectMatch =
         activeTab === 'all_subjects' ||
+        activeTab === 'detective' ||
         activeTab === 'general' ||
         p.subject === activeTab;
       if (!subjectMatch) return false;
@@ -1707,7 +1709,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
             type="button"
             onClick={() => {
               setOnlyGrade6((prev) => !prev);
-              if (activeTab === 'general') setActiveTab('all_subjects');
+              if (activeTab === 'general' || activeTab === 'detective') setActiveTab('all_subjects');
             }}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
               onlyGrade6
@@ -1765,6 +1767,18 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
             </button>
           );
         })}
+
+        <button
+          onClick={() => handleSelectTab('detective')}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+            activeTab === 'detective'
+              ? 'bg-slate-900 text-amber-300 dark:bg-amber-500 dark:text-slate-950'
+              : 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200'
+          }`}
+        >
+          <Search className="h-3.5 w-3.5" />
+          Detektivrätsel (10 Fälle)
+        </button>
 
         <button
           onClick={() => handleSelectTab('general')}
@@ -1837,11 +1851,37 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
               </button>
             </div>
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-300/80 bg-gradient-to-r from-slate-900 to-slate-800 p-5 text-white dark:border-amber-600/50">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
+                <Search className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="font-display text-base font-semibold">
+                  Extra: Detektivrätsel-Pack (10 kurze Fälle)
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  Echte kurze Detektivgeschichten mit Zeugenaussagen &amp; Fragen — maximal ½ A4-Seite pro Fall (2 pro Blatt mit Schnittlinie) und separates Lösungsblatt.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSelectTab('detective')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-300"
+            >
+              Detektivrätsel öffnen
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
+      {/* VIEW D: STANDALONE HALF-A4 DETECTIVE RIDDLES */}
+      {activeTab === 'detective' && <DetectiveRiddlesPack />}
+
       {/* VIEW B: TOPICS LIST FOR SELECTED SUBJECT OR SEARCH/GRADE FILTER RESULTS */}
-      {((activeTab !== 'all_subjects' && activeTab !== 'general') ||
+      {((activeTab !== 'all_subjects' && activeTab !== 'general' && activeTab !== 'detective') ||
         (activeTab === 'all_subjects' && (Boolean(normalizedQuery) || onlyGrade6))) && (
         <div className="space-y-4">
           {activeTab === 'all_subjects' && onlyGrade6 && !normalizedQuery && (
