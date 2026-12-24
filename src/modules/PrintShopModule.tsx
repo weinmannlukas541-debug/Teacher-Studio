@@ -14,7 +14,25 @@ import {
   HeartHandshake,
   Sparkles,
   LayoutGrid,
+  BookOpen,
+  ListOrdered,
+  Plus,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
+import {
+  AwardStyleId,
+  CoverStyleId,
+  IdCardStyleId,
+  PRINT_ICON_OPTIONS,
+  renderBinderCoverPageHtml,
+  renderPrintIconSvg,
+  renderTocPageHtml,
+  RoomStyleId,
+  SUBJECT_COVER_PRESETS,
+  TocRowEntry,
+} from '../services/printShopBuilders';
 
 type PrintShopCategory =
   | 'vouchers'
@@ -28,7 +46,9 @@ type PrintShopCategory =
   | 'roomSigns'
   | 'stationSigns'
   | 'nameTents'
-  | 'labels';
+  | 'labels'
+  | 'folderCovers'
+  | 'tableOfContents';
 
 interface PrintShopModuleProps {
   schoolName?: string;
@@ -53,19 +73,21 @@ const SHOP_TABS: {
   { id: 'boardCards', label: 'Tafel-Kärtchen (Laminieren)', group: 'Tafel & Raum', icon: LayoutGrid },
   { id: 'roomSigns', label: 'Raumschilder (z. B. E10)', group: 'Tafel & Raum', icon: DoorOpen },
   { id: 'stationSigns', label: 'Stationen & Bereiche', group: 'Tafel & Raum', icon: MapPin },
+  { id: 'folderCovers', label: 'Ordner-Deckblätter (Fach)', group: 'Orga & Hefte', icon: BookOpen },
+  { id: 'tableOfContents', label: 'Inhaltsverzeichnis (A4)', group: 'Orga & Hefte', icon: ListOrdered },
   { id: 'nameTents', label: 'Tisch-Namensschilder', group: 'Orga & Hefte', icon: UserSquare2 },
   { id: 'labels', label: 'Heft- & Ordner-Etiketten', group: 'Orga & Hefte', icon: Tag },
 ];
 
 const ROOM_PRESETS = [
-  { code: 'Raum E10', label: 'Klassenraum', sub: 'Erdgeschoss · Hauptgebäude' },
-  { code: 'Raum 104', label: 'Klasse 6a', sub: '1. Obergeschoss · Altbau' },
-  { code: 'Raum 208', label: 'Mathematik / Physik', sub: '2. Obergeschoss · MINT-Flügel' },
-  { code: 'LZ', label: 'Lehrerzimmer', sub: 'Bitte anklopfen' },
-  { code: 'Bücherei', label: 'Schulbibliothek', sub: 'Ruhezone · Ausleihe' },
-  { code: 'Kunst', label: 'Kunstraum', sub: 'Erdgeschoss · Nebengebäude' },
-  { code: 'Musik', label: 'Musikraum', sub: '1. Obergeschoss' },
-  { code: 'WC', label: 'Toiletten', sub: 'Bitte sauber halten' },
+  { code: 'Raum E10', label: 'Klassenraum', sub: 'Erdgeschoss · Hauptgebäude', icon: 'door' },
+  { code: 'Raum 104', label: 'Klasse 6a', sub: '1. Obergeschoss · Altbau', icon: 'book' },
+  { code: 'Raum 208', label: 'Mathematik / Physik', sub: '2. Obergeschoss · MINT-Flügel', icon: 'math' },
+  { code: 'LZ', label: 'Lehrerzimmer', sub: 'Bitte anklopfen', icon: 'heart' },
+  { code: 'Bücherei', label: 'Schulbibliothek', sub: 'Ruhezone · Ausleihe', icon: 'book' },
+  { code: 'Kunst', label: 'Kunstraum', sub: 'Erdgeschoss · Nebengebäude', icon: 'palette' },
+  { code: 'Musik', label: 'Musikraum', sub: '1. Obergeschoss', icon: 'music' },
+  { code: 'WC', label: 'Toiletten', sub: 'Bitte sauber halten', icon: 'door' },
 ];
 
 const VOUCHER_PRESETS = [
@@ -99,34 +121,46 @@ const DEFAULT_LABELS = [
 
 const AWARD_PRESETS = [
   {
+    heading: 'URKUNDE',
     title: 'Rechenkönig / Rechenkönigin',
     subtitle: 'für herausragende Leistungen in Mathematik',
     reason: 'Du hast Aufgaben sicher gelöst, toll geübt und beim Kopfrechnen richtig geglänzt. Weiter so!',
+    icon: 'trophy',
   },
   {
+    heading: 'URKUNDE',
     title: 'Englisch-Profi',
     subtitle: 'for great English skills!',
     reason: 'Du kennst schon richtig viele Farben, Zahlen und Wörter auf Englisch und traust dich mutig zu sprechen. Great job!',
+    icon: 'globe',
   },
   {
+    heading: 'AUSZEICHNUNG',
     title: 'Schönschrift-Star',
     subtitle: 'für ein besonders ordentliches Heft',
     reason: 'Deine Schrift ist sauber, klar und richtig schön zu lesen. Dein Heft ist ein echtes Vorbild!',
+    icon: 'star',
   },
   {
+    heading: 'URKUNDE',
     title: 'Super-Leser / Super-Leserin',
     subtitle: 'für fleißiges und flüssiges Lesen',
     reason: 'Du liest sicher, betont und mit viel Freude. Bleib weiter so neugierig auf Geschichten!',
+    icon: 'book',
   },
   {
+    heading: 'EHRENURKUNDE',
     title: 'Ordnungs-Weltmeister',
     subtitle: 'für Hilfsbereitschaft & Ordnung im Klassenzimmer',
     reason: 'Dein Platz ist immer aufgeräumt und du hilfst anderen sofort weiter. Danke für deine Zuverlässigkeit!',
+    icon: 'crown',
   },
   {
+    heading: 'URKUNDE',
     title: 'Beste Verbesserung',
     subtitle: 'für tollen Fleiß und Durchhaltevermögen',
     reason: 'Du bist drangeblieben, hast nicht aufgegeben und dich sichtbar gesteigert. Du kannst stolz auf dich sein!',
+    icon: 'star',
   },
 ];
 
@@ -156,13 +190,27 @@ const REWARD_STAMP_PRESETS = [
   { label: 'HA TOP!', sub: 'Hausaufgabe' },
 ];
 
-type BoardCardItem = { label: string; sub?: string; iconKey: string };
+interface BoardCardItem {
+  id: string;
+  label: string;
+  sub: string;
+  iconKey: string;
+}
+
+interface IdCardPerson {
+  firstName: string;
+  lastName: string;
+  birth: string;
+  classLabel: string;
+  address: string;
+  serial: string;
+}
 
 const BOARD_CARD_SETS: {
-  id: 'subjects' | 'phases' | 'calendar' | 'custom';
+  id: 'subjects' | 'phases' | 'calendar';
   label: string;
   desc: string;
-  items: BoardCardItem[];
+  items: Omit<BoardCardItem, 'id'>[];
 }[] = [
   {
     id: 'subjects',
@@ -221,70 +269,14 @@ const BOARD_CARD_SETS: {
       { label: 'Wetter heute:', sub: 'Karte anheften', iconKey: 'sun' },
     ],
   },
-  {
-    id: 'custom',
-    label: 'Eigene Tafelkarten',
-    desc: 'Eigene Begriffe für die Tafel eingeben',
-    items: [],
-  },
 ];
 
-function boardIconSvg(iconKey: string, stroke: string): string {
-  const s = `width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
-  switch (iconKey) {
-    case 'math':
-      return `<svg ${s}><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="10" y2="16"/><line x1="14" y1="16" x2="16" y2="16"/></svg>`;
-    case 'book':
-      return `<svg ${s}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`;
-    case 'globe':
-      return `<svg ${s}><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 0 18 13 13 0 0 1 0-18"/></svg>`;
-    case 'leaf':
-      return `<svg ${s}><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></svg>`;
-    case 'palette':
-      return `<svg ${s}><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><circle cx="9.5" cy="14.5" r="1.2"/></svg>`;
-    case 'music':
-      return `<svg ${s}><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
-    case 'ball':
-      return `<svg ${s}><circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17M12 3c2.5 3 2.5 15 0 18"/></svg>`;
-    case 'circle':
-      return `<svg ${s}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></svg>`;
-    case 'apple':
-      return `<svg ${s}><path d="M12 7c2-2 6-1.5 6 4 0 5-3 9-6 9s-6-4-6-9c0-5.5 4-6 6-4Z"/><path d="M12 7V3"/></svg>`;
-    case 'sun':
-      return `<svg ${s}><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>`;
-    case 'cloud':
-      return `<svg ${s}><path d="M17.5 19H7a4.5 4.5 0 1 1 1.1-8.85A6 6 0 0 1 19 12a3.5 3.5 0 0 1-1.5 7Z"/></svg>`;
-    case 'rain':
-      return `<svg ${s}><path d="M17 15H7a4 4 0 1 1 1-7.8A5 5 0 0 1 17.5 9 3 3 0 0 1 17 15Z"/><path d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/></svg>`;
-    case 'wind':
-      return `<svg ${s}><path d="M3 9h11a3 3 0 1 0-3-3M3 13h14a3 3 0 1 1-3 3M3 17h7"/></svg>`;
-    case 'snow':
-      return `<svg ${s}><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>`;
-    case 'chat':
-      return `<svg ${s}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`;
-    case 'check':
-      return `<svg ${s}><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`;
-    case 'user':
-      return `<svg ${s}><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`;
-    case 'users':
-      return `<svg ${s}><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4.5 4.5 0 0 1 7-3.5"/></svg>`;
-    case 'team':
-      return `<svg ${s}><circle cx="12" cy="7" r="3"/><circle cx="6" cy="10" r="2.2"/><circle cx="18" cy="10" r="2.2"/><path d="M7 20a5 5 0 0 1 10 0M2 20a4 4 0 0 1 4-4M18 16a4 4 0 0 1 4 4"/></svg>`;
-    case 'mute':
-      return `<svg ${s}><path d="M11 5L6 9H2v6h4l5 4V5Z"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`;
-    case 'hand':
-      return `<svg ${s}><path d="M18 11V6a1.5 1.5 0 0 0-3 0v4M15 10V4.5a1.5 1.5 0 0 0-3 0V10M12 10V5.5a1.5 1.5 0 0 0-3 0V12M9 12V8a1.5 1.5 0 0 0-3 0v7a6 6 0 0 0 12 0v-4"/></svg>`;
-    case 'stop':
-      return `<svg ${s}><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`;
-    case 'calendar':
-      return `<svg ${s}><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
-    default:
-      return `<svg ${s}><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>`;
-  }
+function boardIconSvg(iconKey: string, stroke: string, size = 26): string {
+  return renderPrintIconSvg(iconKey, stroke, size);
 }
 
 function escapeHtml(s: string): string {
-  return s
+  return String(s ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -307,8 +299,8 @@ function openPrintDoc(html: string, title: string, landscape = false) {
   doc.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"/><title>${escapeHtml(title)}</title>
 <style>
   @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 10mm; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Plus Jakarta Sans", Arial, sans-serif; color: #0f172a; background: #fff; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { margin: 0; font-family: "Plus Jakarta Sans", Inter, Arial, sans-serif; color: #0f172a; background: #fff; }
 </style></head><body>${html}</body></html>`);
   doc.close();
   window.setTimeout(() => {
@@ -318,9 +310,19 @@ function openPrintDoc(html: string, title: string, landscape = false) {
     } finally {
       window.setTimeout(() => {
         if (document.body.contains(iframe)) document.body.removeChild(iframe);
-      }, 1000);
+      }, 1200);
     }
-  }, 150);
+  }, 180);
+}
+
+function makeBoardItemsFromSet(setId: 'subjects' | 'phases' | 'calendar'): BoardCardItem[] {
+  const found = BOARD_CARD_SETS.find((s) => s.id === setId) || BOARD_CARD_SETS[0];
+  return found.items.map((it, idx) => ({
+    id: `${setId}-${idx}`,
+    label: it.label,
+    sub: it.sub,
+    iconKey: it.iconKey,
+  }));
 }
 
 export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
@@ -329,8 +331,10 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
   inkSaver,
   onToggleInkSaver,
 }) => {
-  const [category, setCategory] = useState<PrintShopCategory>('vouchers');
+  const [category, setCategory] = useState<PrintShopCategory>('folderCovers');
   const [accentColor, setAccentColor] = useState('#0284c7');
+  const [customSchoolName, setCustomSchoolName] = useState(schoolName);
+  const [customTeacherName, setCustomTeacherName] = useState(teacherName);
   const [schoolYear, setSchoolYear] = useState('2026/27');
   const [className, setClassName] = useState('Klasse 6a');
 
@@ -339,16 +343,37 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
   const [voucherMode, setVoucherMode] = useState<'mix' | 'single'>('mix');
   const [voucherText, setVoucherText] = useState('1× Hausaufgabe frei');
 
-  // Student ID (Schülerausweis)
+  // Student ID (Schülerausweis) — ALL fields & ALL 4 cards editable
   const [idLayout, setIdLayout] = useState<'id1' | 'large'>('id1');
+  const [idStyle, setIdStyle] = useState<IdCardStyleId>('classic');
   const [idIssuer, setIdIssuer] = useState('Deutschland · Schulamt');
+  const [idTitleText, setIdTitleText] = useState('SCHÜLERAUSWEIS');
+  const [idSubTitleText, setIdSubTitleText] = useState('STUDENT ID');
   const [idValidUntil, setIdValidUntil] = useState('31.07.2027');
+  const [idSealText, setIdSealText] = useState('SCHUL-\nSTEMPEL');
   const [idSchoolAddr, setIdSchoolAddr] = useState('Musterstraße 12 · 12345 Musterstadt');
   const [idSecretariatPhone, setIdSecretariatPhone] = useState('0123 / 456 789');
-  const [idSampleName, setIdSampleName] = useState('');
-  const [idSampleBirth, setIdSampleBirth] = useState('');
-  const [idSampleAddr, setIdSampleAddr] = useState('');
+  const [idBackHeading, setIdBackHeading] = useState('VERMERKE & GÜLTIGKEITSSTEMPEL');
+  const [idBackNote, setIdBackNote] = useState(
+    'Dieser Schülerausweis ist nur für die eingetragene Person gültig und nicht übertragbar. Gültigkeit nur in Verbindung mit einem aktuellen Schulstempel.'
+  );
+  const [idLostNote, setIdLostNote] = useState('Bei Verlust bitte im Sekretariat der Schule abgeben!');
+  const [idEmergencyLabel, setIdEmergencyLabel] = useState('Notfallkontakt (Eltern):');
+  const [idSignLeft, setIdSignLeft] = useState('Unterschrift Inhaber/in');
+  const [idSignRight, setIdSignRight] = useState('Schulleitung / Stempel');
+  const [idStampYears, setIdStampYears] = useState('2026/27, 2027/28, 2028/29');
+  const [idShowBack, setIdShowBack] = useState(true);
+  const [idShowChip, setIdShowChip] = useState(true);
+  const [idShowBarcode, setIdShowBarcode] = useState(true);
+  const [idShowMagstripe, setIdShowMagstripe] = useState(true);
   const [idStartNo, setIdStartNo] = useState(2026001);
+  const [activeIdCardIdx, setActiveIdCardIdx] = useState(0);
+  const [idCards, setIdCards] = useState<IdCardPerson[]>([
+    { firstName: '', lastName: '', birth: '', classLabel: '', address: '', serial: '' },
+    { firstName: '', lastName: '', birth: '', classLabel: '', address: '', serial: '' },
+    { firstName: '', lastName: '', birth: '', classLabel: '', address: '', serial: '' },
+    { firstName: '', lastName: '', birth: '', classLabel: '', address: '', serial: '' },
+  ]);
 
   // Stamp cards
   const [stampTitle, setStampTitle] = useState('Hausaufgaben-Stempelkarte');
@@ -360,12 +385,19 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
   const [passSingle, setPassSingle] = useState('Flurpass');
   const [passMix, setPassMix] = useState(true);
 
-  // Room signs
+  // Room signs (Klassenraum / Raumschilder) — fully customizable
   const [roomCode, setRoomCode] = useState('Raum E10');
   const [roomTitle, setRoomTitle] = useState('Klassenraum 6a');
   const [roomSub, setRoomSub] = useState('Erdgeschoss · Hauptgebäude');
   const [roomTeacherLine, setRoomTeacherLine] = useState(teacherName);
-  const [roomPerPage, setRoomPerPage] = useState<1 | 2>(1);
+  const [roomNoteLine, setRoomNoteLine] = useState('Bitte leise eintreten — Unterricht!');
+  const [roomFooterText, setRoomFooterText] = useState(schoolYear);
+  const [roomStyle, setRoomStyle] = useState<RoomStyleId>('banner');
+  const [roomBorderStyle, setRoomBorderStyle] = useState<'solid' | 'dashed' | 'double'>('solid');
+  const [roomIcon, setRoomIcon] = useState('door');
+  const [roomOrientation, setRoomOrientation] = useState<'landscape' | 'portrait'>('landscape');
+  const [roomPerPage, setRoomPerPage] = useState<1 | 2 | 4>(1);
+  const [roomFontScale, setRoomFontScale] = useState<'normal' | 'large' | 'huge'>('large');
 
   // Station signs
   const [stationTitles, setStationTitles] = useState('Station 1\nStation 2\nAbgabekorb\nMaterialecke');
@@ -377,31 +409,110 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
   // Labels
   const [labelSubjectsText, setLabelSubjectsText] = useState(DEFAULT_LABELS.join('\n'));
 
-  // Awards (Urkunden)
+  // Awards (Urkunden) — ALL fields & styles editable
+  const [awardHeading, setAwardHeading] = useState(AWARD_PRESETS[0].heading);
+  const [awardHeaderLine, setAwardHeaderLine] = useState(`${schoolName} · ${className} · ${schoolYear}`);
+  const [awardIntro, setAwardIntro] = useState('Diese Auszeichnung wird feierlich verliehen an');
   const [awardTitle, setAwardTitle] = useState(AWARD_PRESETS[0].title);
   const [awardSubtitle, setAwardSubtitle] = useState(AWARD_PRESETS[0].subtitle);
   const [awardRecipient, setAwardRecipient] = useState('');
   const [awardReason, setAwardReason] = useState(AWARD_PRESETS[0].reason);
   const [awardDate, setAwardDate] = useState(new Date().toLocaleDateString('de-DE'));
+  const [awardDateLabel, setAwardDateLabel] = useState('Datum');
+  const [awardSig1Name, setAwardSig1Name] = useState(teacherName);
+  const [awardSig1Role, setAwardSig1Role] = useState('Lehrkraft / Unterschrift');
+  const [awardShowSig2, setAwardShowSig2] = useState(false);
+  const [awardSig2Name, setAwardSig2Name] = useState('Schulleitung');
+  const [awardSig2Role, setAwardSig2Role] = useState('Unterschrift / Stempel');
+  const [awardFooter, setAwardFooter] = useState('Herzlichen Glückwunsch!');
+  const [awardIcon, setAwardIcon] = useState('trophy');
+  const [awardStyle, setAwardStyle] = useState<AwardStyleId>('classic');
+  const [awardOrientation, setAwardOrientation] = useState<'portrait' | 'landscape'>('portrait');
 
-  // Praise cards (Lobkarten)
+  // Praise cards
   const [praiseMix, setPraiseMix] = useState(true);
   const [praiseCustomBig, setPraiseCustomBig] = useState('Super gemacht!');
   const [praiseCustomSub, setPraiseCustomSub] = useState('Du hast heute toll mitgearbeitet.');
 
-  // Reward stamps (Heft- & Zeugnis-Stempel)
+  // Reward stamps
   const [stampBadgeShape, setStampBadgeShape] = useState<'round' | 'badge'>('round');
 
-  // Board cards (Tafel-Kärtchen zum Laminieren)
-  const [boardSetId, setBoardSetId] = useState<'subjects' | 'phases' | 'calendar' | 'custom'>('subjects');
+  // Board cards (Tafel-Kärtchen) — fully editable cards + custom grid & A4 Quer 2 übereinander
+  const [boardItems, setBoardItems] = useState<BoardCardItem[]>(() => makeBoardItemsFromSet('subjects'));
   const [boardPackAll, setBoardPackAll] = useState(false);
-  const [boardPerPage, setBoardPerPage] = useState<6 | 8 | 12>(12);
-  const [boardCustomText, setBoardCustomText] = useState(
-    'Tagesziel\nHausaufgaben\nMerksatz\nBeispiel\nÜbung\nPartnerarbeit\nKontrolle\nFertig!'
-  );
+  const [boardOrientation, setBoardOrientation] = useState<'portrait' | 'landscape'>('landscape');
+  const [boardCols, setBoardCols] = useState<number>(1);
+  const [boardRows, setBoardRows] = useState<number>(2);
+  const [boardHeaderText, setBoardHeaderText] = useState('TAFEL-KÄRTCHEN');
+  const [boardShowHeader, setBoardShowHeader] = useState(true);
+  const [boardShowIcon, setBoardShowIcon] = useState(true);
+  const [boardAlign, setBoardAlign] = useState<'left' | 'center'>('center');
+  const [boardBorder, setBoardBorder] = useState<'dashed' | 'solid' | 'none'>('dashed');
+  const [boardFontSize, setBoardFontSize] = useState<'sm' | 'md' | 'lg' | 'xl'>('xl');
+  const [boardShowCutNote, setBoardShowCutNote] = useState(true);
+
+  // Binder covers (Ordner-Deckblätter)
+  const [coverStyle, setCoverStyle] = useState<CoverStyleId>('geometric');
+  const [coverSubject, setCoverSubject] = useState(SUBJECT_COVER_PRESETS[0].name);
+  const [coverSubtitle, setCoverSubtitle] = useState(SUBJECT_COVER_PRESETS[0].sub);
+  const [coverKicker, setCoverKicker] = useState('MEIN ORDNER');
+  const [coverStudentName, setCoverStudentName] = useState('');
+  const [coverExtraNote, setCoverExtraNote] = useState('');
+  const [coverIcon, setCoverIcon] = useState(SUBJECT_COVER_PRESETS[0].icon);
+  const [coverPunchMargin, setCoverPunchMargin] = useState(true);
+  const [coverShowStudentBox, setCoverShowStudentBox] = useState(true);
+  const [coverShowSchoolHeader, setCoverShowSchoolHeader] = useState(true);
+  const [coverBatchSubjects, setCoverBatchSubjects] = useState<string[]>([]);
+
+  // Table of Contents (Inhaltsverzeichnis)
+  const [tocTitle, setTocTitle] = useState('Inhaltsverzeichnis');
+  const [tocSubject, setTocSubject] = useState('Mathematik');
+  const [tocSubtitle, setTocSubtitle] = useState('Alle Arbeitsblätter, Infos & Tests ordentlich abgeheftet');
+  const [tocStyle, setTocStyle] = useState<'modern' | 'classic' | 'minimal'>('modern');
+  const [tocPunchMargin, setTocPunchMargin] = useState(true);
+  const [tocRowCount, setTocRowCount] = useState(20);
+  const [tocShowNo, setTocShowNo] = useState(true);
+  const [tocShowDate, setTocShowDate] = useState(true);
+  const [tocShowKind, setTocShowKind] = useState(true);
+  const [tocShowPage, setTocShowPage] = useState(true);
+  const [tocShowDone, setTocShowDone] = useState(true);
+  const [tocIncludeCover, setTocIncludeCover] = useState(false);
+  const [tocRows, setTocRows] = useState<TocRowEntry[]>([]);
 
   const effectiveAccent = inkSaver ? '#0f172a' : accentColor;
   const effectiveFill = inkSaver ? '#ffffff' : undefined;
+
+  const updateIdCard = (idx: number, patch: Partial<IdCardPerson>) => {
+    setIdCards((prev) => prev.map((c, i) => (i === idx ? { ...c, ...patch } : c)));
+  };
+
+  const applyBoardLayoutPreset = (
+    orient: 'portrait' | 'landscape',
+    cols: number,
+    rows: number,
+    font: 'sm' | 'md' | 'lg' | 'xl'
+  ) => {
+    setBoardOrientation(orient);
+    setBoardCols(cols);
+    setBoardRows(rows);
+    setBoardFontSize(font);
+  };
+
+  const updateBoardItem = (id: string, patch: Partial<BoardCardItem>) => {
+    setBoardItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  };
+
+  const moveBoardItem = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= boardItems.length) return;
+    setBoardItems((prev) => {
+      const next = prev.slice();
+      const tmp = next[idx];
+      next[idx] = next[target];
+      next[target] = tmp;
+      return next;
+    });
+  };
 
   const printHtmlPayload = useMemo(() => {
     const borderCol = inkSaver ? '#0f172a' : accentColor;
@@ -429,7 +540,7 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
         <div class="grid">${items
           .map(
             (txt) => `<div class="card">
-              <div class="top"><span>GUTSCHEIN</span><span>${escapeHtml(schoolName)}</span></div>
+              <div class="top"><span>GUTSCHEIN</span><span>${escapeHtml(customSchoolName)}</span></div>
               <div class="mid">
                 <div class="big">${escapeHtml(txt)}</div>
                 <div class="sub">Gültig für: _______________________ · ${escapeHtml(schoolYear)}</div>
@@ -448,151 +559,173 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
         const seed = code.split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 17, 13);
         for (let i = 0; i < 42; i++) {
           const w = ((seed + i * 29 + (i % 3) * 7) % 3) + 1;
-          if (i % 2 === 0) {
-            bars.push(`<rect x="${x}" y="0" width="${w}" height="${heightPx}" fill="#0f172a"/>`);
-          }
+          if (i % 2 === 0) bars.push(`<rect x="${x}" y="0" width="${w}" height="${heightPx}" fill="#0f172a"/>`);
           x += w + (i % 2 === 0 ? 1 : 1.2);
         }
-        return `<svg width="${widthPx}" height="${heightPx}" viewBox="0 0 ${Math.ceil(x)} ${heightPx}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${bars.join('')}</svg>`;
+        return `<svg width="${widthPx}" height="${heightPx}" viewBox="0 0 ${Math.ceil(x)} ${heightPx}" preserveAspectRatio="none">${bars.join('')}</svg>`;
       };
 
       const makeCrestSvg = (sz: number) =>
-        `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${headerFg}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z"/><path d="M12 7v8M8.5 11h7"/></svg>`;
+        `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${idStyle === 'minimal' ? borderCol : headerFg}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z"/><path d="M12 7v8M8.5 11h7"/></svg>`;
 
       const chipSvg = (w: number, h: number) =>
-        `<svg width="${w}" height="${h}" viewBox="0 0 32 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="30" height="22" rx="4" fill="${inkSaver ? '#f8fafc' : '#f1f5f9'}" stroke="#64748b" stroke-width="1.4"/><line x1="1" y1="9" x2="31" y2="9" stroke="#64748b" stroke-width="1"/><line x1="1" y1="15" x2="31" y2="15" stroke="#64748b" stroke-width="1"/><line x1="11" y1="1" x2="11" y2="23" stroke="#64748b" stroke-width="1"/><line x1="21" y1="1" x2="21" y2="23" stroke="#64748b" stroke-width="1"/></svg>`;
+        `<svg width="${w}" height="${h}" viewBox="0 0 32 24" fill="none"><rect x="1" y="1" width="30" height="22" rx="4" fill="${inkSaver ? '#f8fafc' : '#f1f5f9'}" stroke="#64748b" stroke-width="1.4"/><line x1="1" y1="9" x2="31" y2="9" stroke="#64748b" stroke-width="1"/><line x1="1" y1="15" x2="31" y2="15" stroke="#64748b" stroke-width="1"/><line x1="11" y1="1" x2="11" y2="23" stroke="#64748b" stroke-width="1"/><line x1="21" y1="1" x2="21" y2="23" stroke="#64748b" stroke-width="1"/></svg>`;
 
-      const parseYears = (() => {
-        const m = schoolYear.match(/(\d{4})/);
-        const y0 = m ? parseInt(m[1], 10) : 2026;
-        return [`${y0}/${String(y0 + 1).slice(-2)}`, `${y0 + 1}/${String(y0 + 2).slice(-2)}`, `${y0 + 2}/${String(y0 + 3).slice(-2)}`];
-      })();
+      const stampYearsList = idStampYears
+        .split(',')
+        .map((y) => y.trim())
+        .filter(Boolean)
+        .slice(0, 3);
+      while (stampYearsList.length < 3) stampYearsList.push(`${2026 + stampYearsList.length}/${String(27 + stampYearsList.length).slice(-2)}`);
 
       const isLarge = idLayout === 'large';
-      const cardW = isLarge ? '150mm' : '85.6mm';
-      const cardH = isLarge ? '95mm' : '54mm';
+      const cardW = isLarge ? '150mm' : idShowBack ? '85.6mm' : '115mm';
+      const cardH = isLarge ? '95mm' : idShowBack ? '54mm' : '72mm';
       const count = isLarge ? 1 : 4;
-      const sampleParts = idSampleName.trim().split(/\s+/).filter(Boolean);
-      const firstNameVal = sampleParts.length > 1 ? sampleParts.slice(0, -1).join(' ') : sampleParts[0] || '';
-      const lastNameVal = sampleParts.length > 1 ? sampleParts[sampleParts.length - 1] : '';
+
+      const cardHeadBg =
+        inkSaver || idStyle === 'minimal'
+          ? '#ffffff'
+          : idStyle === 'gradient'
+            ? `linear-gradient(120deg, ${accentColor} 0%, #0f172a 100%)`
+            : headerBg;
+      const cardHeadFg = inkSaver || idStyle === 'minimal' ? '#0f172a' : '#ffffff';
+      const cardHeadBorder =
+        inkSaver || idStyle === 'minimal' ? `border-bottom:2px solid ${borderCol};` : '';
+      const cardSurface =
+        inkSaver || idStyle === 'minimal'
+          ? '#ffffff'
+          : idStyle === 'gradient'
+            ? `linear-gradient(155deg,#ffffff 0%,#f8fafc 60%,${accentColor}1c 100%)`
+            : idStyle === 'modern'
+              ? '#f8fafc'
+              : `linear-gradient(155deg,#ffffff 0%,#f8fafc 70%,${accentColor}10 100%)`;
 
       const renderPair = (idx: number) => {
-        const serial = `${String(idStartNo + idx).padStart(7, '0')}`;
-        const fName = idx === 0 && firstNameVal ? escapeHtml(firstNameVal) : '';
-        const lName = idx === 0 && lastNameVal ? escapeHtml(lastNameVal) : '';
-        const birth = idx === 0 && idSampleBirth.trim() ? escapeHtml(idSampleBirth.trim()) : '';
-        const addr = idx === 0 && idSampleAddr.trim() ? escapeHtml(idSampleAddr.trim()) : '';
+        const person = idCards[idx] || { firstName: '', lastName: '', birth: '', classLabel: '', address: '', serial: '' };
+        const serial = person.serial.trim() || `ID-${String(idStartNo + idx).padStart(7, '0')}`;
+        const cls = person.classLabel.trim() || className;
+
+        const frontHtml = `<div class="id-card id-front">
+          <div class="id-head">
+            <div class="id-crest">${makeCrestSvg(isLarge ? 22 : 13)}</div>
+            <div class="id-htxt">
+              <div class="id-kicker">${escapeHtml(idIssuer)}</div>
+              <div class="id-title">${escapeHtml(idTitleText)} ${idSubTitleText ? `<span class="id-en">· ${escapeHtml(idSubTitleText)}</span>` : ''}</div>
+            </div>
+            <div class="id-yr">${escapeHtml(schoolYear)}</div>
+          </div>
+          <div class="id-subbar">${escapeHtml(customSchoolName)} · ${escapeHtml(cls)}</div>
+          <div class="id-body">
+            <div class="id-photo-wrap">
+              <div class="id-photo">
+                <div class="id-photo-txt">PASSFOTO<br/><span>(${isLarge ? '3,5 × 4,5 cm' : 'hier einkleben'})</span></div>
+              </div>
+              ${idSealText.trim() ? `<div class="id-seal">${escapeHtml(idSealText).replace(/\n/g, '<br/>')}</div>` : ''}
+              ${idShowChip ? `<div class="id-chip">${chipSvg(isLarge ? 28 : 16, isLarge ? 21 : 12)}</div>` : ''}
+            </div>
+            <div class="id-fields">
+              <div class="id-f"><span class="lbl">NACHNAME / SURNAME</span><span class="val">${escapeHtml(person.lastName) || '&nbsp;'}</span></div>
+              <div class="id-f"><span class="lbl">VORNAME / GIVEN NAME</span><span class="val">${escapeHtml(person.firstName) || '&nbsp;'}</span></div>
+              <div class="id-row2">
+                <div class="id-f"><span class="lbl">GEB.-DATUM</span><span class="val">${escapeHtml(person.birth) || '&nbsp;'}</span></div>
+                <div class="id-f"><span class="lbl">KLASSE</span><span class="val">${escapeHtml(cls)}</span></div>
+              </div>
+              <div class="id-f"><span class="lbl">ANSCHRIFT / WOHNORT</span><span class="val">${escapeHtml(person.address) || '&nbsp;'}</span></div>
+              <div class="id-row2">
+                <div class="id-f"><span class="lbl">AUSWEIS-NR.</span><span class="val mono">${escapeHtml(serial)}</span></div>
+                <div class="id-f"><span class="lbl">GÜLTIG BIS</span><span class="val mono">${escapeHtml(idValidUntil)}</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="id-sign">
+            <div><div class="sline"></div><span>${escapeHtml(idSignLeft)}</span></div>
+            <div><div class="sline"></div><span>${escapeHtml(idSignRight)}</span></div>
+          </div>
+        </div>`;
+
+        if (!idShowBack) {
+          return `<div class="id-pair">${frontHtml}</div>`;
+        }
+
+        const backHtml = `<div class="id-card id-back">
+          ${idShowMagstripe ? '<div class="id-mag"></div>' : '<div style="height:3mm"></div>'}
+          <div class="id-back-body">
+            <div class="id-back-h">${escapeHtml(idBackHeading)}</div>
+            <p class="id-note">${escapeHtml(idBackNote)}</p>
+            <div class="id-stamps">
+              ${stampYearsList.map((y) => `<div class="id-st-box"><div class="id-st-circ">Stempel</div><span>${escapeHtml(y)}</span></div>`).join('')}
+            </div>
+            <div class="id-info-box">
+              <div><strong>Schule:</strong> ${escapeHtml(customSchoolName)}${idSchoolAddr ? ` · ${escapeHtml(idSchoolAddr)}` : ''}</div>
+              ${idSecretariatPhone ? `<div><strong>Sekretariat:</strong> ${escapeHtml(idSecretariatPhone)}</div>` : ''}
+              <div><strong>${escapeHtml(idEmergencyLabel)}</strong> __________________________</div>
+            </div>
+            ${idLostNote ? `<div class="id-lost">${escapeHtml(idLostNote)}</div>` : ''}
+            ${
+              idShowBarcode
+                ? `<div class="id-bar-row">
+                    <div class="id-bar">${makeBarcodeSvg(serial, isLarge ? 180 : 108, isLarge ? 26 : 16)}</div>
+                    <div class="id-serial">${escapeHtml(serial)}<br/><span>${escapeHtml(schoolYear)}</span></div>
+                  </div>`
+                : ''
+            }
+          </div>
+        </div>`;
 
         return `<div class="id-pair">
-          <div class="id-card id-front">
-            <div class="id-head">
-              <div class="id-crest">${makeCrestSvg(isLarge ? 22 : 13)}</div>
-              <div class="id-htxt">
-                <div class="id-kicker">${escapeHtml(idIssuer)}</div>
-                <div class="id-title">SCHÜLERAUSWEIS <span class="id-en">· STUDENT ID</span></div>
-              </div>
-              <div class="id-yr">${escapeHtml(schoolYear)}</div>
-            </div>
-            <div class="id-subbar">${escapeHtml(schoolName)} · ${escapeHtml(className)}</div>
-            <div class="id-body">
-              <div class="id-photo-wrap">
-                <div class="id-photo">
-                  <div class="id-photo-txt">PASSFOTO<br/><span>(${isLarge ? '3,5 × 4,5 cm' : 'hier einkleben'})</span></div>
-                </div>
-                <div class="id-seal">SCHUL-<br/>STEMPEL</div>
-                <div class="id-chip">${chipSvg(isLarge ? 28 : 16, isLarge ? 21 : 12)}</div>
-              </div>
-              <div class="id-fields">
-                <div class="id-f"><span class="lbl">NACHNAME / SURNAME</span><span class="val">${lName || '&nbsp;'}</span></div>
-                <div class="id-f"><span class="lbl">VORNAME / GIVEN NAME</span><span class="val">${fName || '&nbsp;'}</span></div>
-                <div class="id-row2">
-                  <div class="id-f"><span class="lbl">GEB.-DATUM</span><span class="val">${birth || '&nbsp;'}</span></div>
-                  <div class="id-f"><span class="lbl">KLASSE</span><span class="val">${escapeHtml(className)}</span></div>
-                </div>
-                <div class="id-f"><span class="lbl">ANSCHRIFT / WOHNORT</span><span class="val">${addr || '&nbsp;'}</span></div>
-                <div class="id-row2">
-                  <div class="id-f"><span class="lbl">AUSWEIS-NR.</span><span class="val mono">ID-${serial}</span></div>
-                  <div class="id-f"><span class="lbl">GÜLTIG BIS</span><span class="val mono">${escapeHtml(idValidUntil)}</span></div>
-                </div>
-              </div>
-            </div>
-            <div class="id-sign">
-              <div><div class="sline"></div><span>Unterschrift Inhaber/in</span></div>
-              <div><div class="sline"></div><span>Schulleitung / Stempel</span></div>
-            </div>
-          </div>
-
+          ${frontHtml}
           <div class="id-fold">${isLarge ? '✂ · · · · · Hier nach hinten falten &amp; laminieren · · · · ·' : 'F<br/>A<br/>L<br/>Z'}</div>
-
-          <div class="id-card id-back">
-            <div class="id-mag"></div>
-            <div class="id-back-body">
-              <div class="id-back-h">VERMERKE &amp; GÜLTIGKEITSSTEMPEL</div>
-              <p class="id-note">Dieser Schülerausweis ist nur für die eingetragene Person gültig und <strong>nicht übertragbar</strong>. Gültigkeit nur in Verbindung mit einem aktuellen Schulstempel.</p>
-              <div class="id-stamps">
-                ${parseYears.map((y) => `<div class="id-st-box"><div class="id-st-circ">Stempel</div><span>${escapeHtml(y)}</span></div>`).join('')}
-              </div>
-              <div class="id-info-box">
-                <div><strong>Schule:</strong> ${escapeHtml(schoolName)} · ${escapeHtml(idSchoolAddr)}</div>
-                <div><strong>Sekretariat:</strong> ${escapeHtml(idSecretariatPhone)}</div>
-                <div><strong>Notfallkontakt (Eltern):</strong> __________________________</div>
-              </div>
-              <div class="id-lost">Bei Verlust bitte im Sekretariat der Schule abgeben!</div>
-              <div class="id-bar-row">
-                <div class="id-bar">${makeBarcodeSvg(serial, isLarge ? 180 : 108, isLarge ? 26 : 16)}</div>
-                <div class="id-serial">S/N ${serial}<br/><span>${escapeHtml(schoolYear)}</span></div>
-              </div>
-            </div>
-          </div>
+          ${backHtml}
         </div>`;
       };
 
       return {
         landscape: false,
-        title: `Schülerausweise (${isLarge ? '1× Groß' : '4× Original 85,6×54 mm'})`,
+        title: `${idTitleText} (${isLarge ? '1× Groß' : '4× A4'})`,
         html: `<style>
           .id-sheet-hdr { font-size: 7.5pt; color:#475569; text-align:center; margin-bottom: ${isLarge ? '5mm' : '3.5mm'}; border-bottom:1px solid #cbd5e1; padding-bottom:1.5mm; font-weight:600; }
-          .id-stack { display:flex; flex-direction:column; gap: ${isLarge ? '6mm' : '6.5mm'}; align-items:center; }
+          .id-stack { display:flex; flex-direction:column; gap: ${isLarge ? '6mm' : '6mm'}; align-items:center; }
           .id-pair { display:flex; flex-direction:${isLarge ? 'column' : 'row'}; align-items:stretch; border: 1.4px dashed #475569; border-radius: ${isLarge ? '4mm' : '2.5mm'}; padding: ${isLarge ? '3.5mm' : '2.2mm'}; background:#fff; gap:${isLarge ? '2mm' : '0'}; }
           .id-fold { display:flex; align-items:center; justify-content:center; text-align:center; font-size:${isLarge ? '7.5pt' : '5pt'}; font-weight:700; color:#64748b; ${isLarge ? 'border-top:1.2px dashed #64748b;border-bottom:1.2px dashed #64748b;padding:1.2mm 0;letter-spacing:0.08em;' : 'width:4.5mm;border-left:1.2px dashed #64748b;border-right:1.2px dashed #64748b;line-height:1.8;'} }
-          .id-card { width:${cardW}; height:${cardH}; border: 1.6px solid ${borderCol}; border-radius: ${isLarge ? '4mm' : '2.8mm'}; overflow:hidden; display:flex; flex-direction:column; background:${inkSaver ? '#ffffff' : 'linear-gradient(155deg,#ffffff 0%,#f8fafc 70%,' + accentColor + '10 100%)'}; position:relative; }
-          .id-head { background:${headerBg}; color:${headerFg}; ${headerBorder} padding: ${isLarge ? '3.2mm 5mm' : '1.6mm 2.6mm'}; display:flex; align-items:center; gap: ${isLarge ? '3mm' : '1.8mm'}; }
-          .id-crest { display:flex; align-items:center; justify-content:center; width:${isLarge ? '9mm' : '5.2mm'}; height:${isLarge ? '9mm' : '5.2mm'}; border:1.2px solid ${headerFg}; border-radius:999px; flex-shrink:0; }
+          .id-card { width:${cardW}; height:${cardH}; border: 1.6px solid ${borderCol}; border-radius: ${isLarge ? '4mm' : '2.8mm'}; overflow:hidden; display:flex; flex-direction:column; background:${cardSurface}; position:relative; }
+          .id-head { background:${cardHeadBg}; color:${cardHeadFg}; ${cardHeadBorder} padding: ${isLarge ? '3.2mm 5mm' : '1.6mm 2.6mm'}; display:flex; align-items:center; gap: ${isLarge ? '3mm' : '1.8mm'}; }
+          .id-crest { display:flex; align-items:center; justify-content:center; width:${isLarge ? '9mm' : '5.2mm'}; height:${isLarge ? '9mm' : '5.2mm'}; border:1.2px solid ${cardHeadFg}; border-radius:999px; flex-shrink:0; }
           .id-htxt { flex:1; min-width:0; }
           .id-kicker { font-size:${isLarge ? '6.8pt' : '4.2pt'}; letter-spacing:0.12em; opacity:0.9; text-transform:uppercase; font-weight:700; }
           .id-title { font-size:${isLarge ? '14pt' : '8.2pt'}; font-weight:900; letter-spacing:0.05em; line-height:1.1; }
           .id-en { font-weight:600; font-size:${isLarge ? '8.5pt' : '5pt'}; opacity:0.88; }
-          .id-yr { font-size:${isLarge ? '9.5pt' : '5.8pt'}; font-weight:800; border:1px solid ${headerFg}; padding:${isLarge ? '1mm 2.5mm' : '0.4mm 1.3mm'}; border-radius:1.2mm; white-space:nowrap; }
+          .id-yr { font-size:${isLarge ? '9.5pt' : '5.8pt'}; font-weight:800; border:1px solid ${cardHeadFg}; padding:${isLarge ? '1mm 2.5mm' : '0.4mm 1.3mm'}; border-radius:1.2mm; white-space:nowrap; }
           .id-subbar { background:${softBg}; border-bottom:1px solid ${borderCol}; padding:${isLarge ? '1.3mm 5mm' : '0.7mm 2.6mm'}; font-size:${isLarge ? '7.5pt' : '4.6pt'}; font-weight:700; color:#1e293b; letter-spacing:0.03em; }
           .id-body { flex:1; display:flex; gap:${isLarge ? '5mm' : '2.4mm'}; padding:${isLarge ? '3.5mm 5mm 2mm' : '1.7mm 2.6mm 1mm'}; min-height:0; }
           .id-photo-wrap { width:${isLarge ? '36mm' : '20.5mm'}; flex-shrink:0; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:space-between; }
           .id-photo { width:100%; height:${isLarge ? '46mm' : '26mm'}; border:1.4px dashed #64748b; border-radius:${isLarge ? '2.5mm' : '1.4mm'}; background:#fff; display:flex; align-items:center; justify-content:center; text-align:center; }
           .id-photo-txt { font-size:${isLarge ? '7.8pt' : '4.5pt'}; font-weight:700; color:#64748b; line-height:1.35; }
           .id-photo-txt span { font-weight:500; font-size:${isLarge ? '6.5pt' : '3.8pt'}; }
-          .id-seal { position:absolute; right:${isLarge ? '-4.5mm' : '-2.8mm'}; bottom:${isLarge ? '12mm' : '7mm'}; width:${isLarge ? '16mm' : '9.2mm'}; height:${isLarge ? '16mm' : '9.2mm'}; border:1.2px solid ${borderCol}; border-radius:999px; background:rgba(255,255,255,0.85); color:${borderCol}; display:flex; align-items:center; justify-content:center; text-align:center; font-size:${isLarge ? '5.2pt' : '3pt'}; font-weight:800; line-height:1.15; transform:rotate(-12deg); }
+          .id-seal { position:absolute; right:${isLarge ? '-4.5mm' : '-2.8mm'}; bottom:${isLarge ? '12mm' : '7mm'}; width:${isLarge ? '16mm' : '9.2mm'}; height:${isLarge ? '16mm' : '9.2mm'}; border:1.2px solid ${borderCol}; border-radius:999px; background:rgba(255,255,255,0.88); color:${borderCol}; display:flex; align-items:center; justify-content:center; text-align:center; font-size:${isLarge ? '5pt' : '2.9pt'}; font-weight:800; line-height:1.15; transform:rotate(-12deg); }
           .id-chip { margin-top:${isLarge ? '2mm' : '0.8mm'}; opacity:0.85; }
           .id-fields { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:space-between; }
           .id-f { display:flex; flex-direction:column; }
           .id-f .lbl { font-size:${isLarge ? '5.8pt' : '3.6pt'}; font-weight:700; color:#64748b; letter-spacing:0.06em; }
           .id-f .val { font-size:${isLarge ? '10.5pt' : '6.2pt'}; font-weight:800; color:#0f172a; border-bottom:1px solid #94a3b8; line-height:${isLarge ? '1.4' : '1.3'}; min-height:${isLarge ? '5.4mm' : '3.1mm'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-          .id-f .val.mono { font-family: "Courier New", monospace; font-size:${isLarge ? '9.5pt' : '5.6pt'}; }
+          .id-f .val.mono { font-family: "Courier New", monospace; font-size:${isLarge ? '9.2pt' : '5.3pt'}; }
           .id-row2 { display:grid; grid-template-columns:1fr 1fr; gap:${isLarge ? '4mm' : '2mm'}; }
           .id-sign { display:grid; grid-template-columns:1fr 1fr; gap:${isLarge ? '8mm' : '4mm'}; padding:${isLarge ? '1mm 5mm 3mm' : '0.6mm 2.6mm 1.5mm'}; text-align:center; font-size:${isLarge ? '6.2pt' : '3.7pt'}; color:#475569; }
           .id-sign .sline { border-bottom:1px solid #334155; height:${isLarge ? '6mm' : '3.2mm'}; margin-bottom:0.6mm; }
-          .id-mag { height:${isLarge ? '12mm' : '7mm'}; background:${inkSaver ? '#e2e8f0' : '#0f172a'}; margin-top:${isLarge ? '5mm' : '2.8mm'}; border-top:1px solid #475569; border-bottom:1px solid #475569; }
-          .id-back-body { flex:1; padding:${isLarge ? '4mm 6mm 3.5mm' : '2mm 3mm 1.8mm'}; display:flex; flex-direction:column; justify-content:space-between; }
-          .id-back-h { font-size:${isLarge ? '8.5pt' : '5pt'}; font-weight:900; color:${borderCol}; letter-spacing:0.08em; }
-          .id-note { font-size:${isLarge ? '7.6pt' : '4.3pt'}; line-height:1.35; color:#334155; margin:0; }
+          .id-mag { height:${isLarge ? '11mm' : '6.5mm'}; background:${inkSaver ? '#e2e8f0' : '#0f172a'}; margin-top:${isLarge ? '4.5mm' : '2.6mm'}; border-top:1px solid #475569; border-bottom:1px solid #475569; }
+          .id-back-body { flex:1; padding:${isLarge ? '3.5mm 6mm 3mm' : '1.8mm 3mm 1.6mm'}; display:flex; flex-direction:column; justify-content:space-between; }
+          .id-back-h { font-size:${isLarge ? '8.5pt' : '4.9pt'}; font-weight:900; color:${borderCol}; letter-spacing:0.08em; }
+          .id-note { font-size:${isLarge ? '7.4pt' : '4.2pt'}; line-height:1.35; color:#334155; margin:0; }
           .id-stamps { display:grid; grid-template-columns:repeat(3,1fr); gap:${isLarge ? '4mm' : '2mm'}; text-align:center; }
           .id-st-box { border:1px solid #cbd5e1; border-radius:${isLarge ? '2mm' : '1.2mm'}; padding:${isLarge ? '2mm 1mm' : '0.9mm 0.5mm'}; background:#fff; display:flex; flex-direction:column; align-items:center; gap:0.6mm; font-size:${isLarge ? '7.5pt' : '4.4pt'}; font-weight:800; color:#0f172a; }
-          .id-st-circ { width:${isLarge ? '16mm' : '9.2mm'}; height:${isLarge ? '16mm' : '9.2mm'}; border:1.1px dashed ${borderCol}; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:${isLarge ? '6pt' : '3.4pt'}; color:#64748b; font-weight:600; }
-          .id-info-box { font-size:${isLarge ? '7.4pt' : '4.2pt'}; line-height:1.45; color:#1e293b; border-top:1px solid #cbd5e1; padding-top:${isLarge ? '2mm' : '1mm'}; }
-          .id-lost { font-size:${isLarge ? '6.8pt' : '3.9pt'}; font-weight:700; color:${borderCol}; text-align:center; }
+          .id-st-circ { width:${isLarge ? '15mm' : '8.8mm'}; height:${isLarge ? '15mm' : '8.8mm'}; border:1.1px dashed ${borderCol}; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:${isLarge ? '6pt' : '3.4pt'}; color:#64748b; font-weight:600; }
+          .id-info-box { font-size:${isLarge ? '7.2pt' : '4.1pt'}; line-height:1.45; color:#1e293b; border-top:1px solid #cbd5e1; padding-top:${isLarge ? '2mm' : '1mm'}; }
+          .id-lost { font-size:${isLarge ? '6.6pt' : '3.8pt'}; font-weight:700; color:${borderCol}; text-align:center; }
           .id-bar-row { display:flex; align-items:center; justify-content:space-between; gap:2mm; }
-          .id-serial { text-align:right; font-family:"Courier New",monospace; font-size:${isLarge ? '7.5pt' : '4.4pt'}; font-weight:700; color:#0f172a; line-height:1.25; }
+          .id-serial { text-align:right; font-family:"Courier New",monospace; font-size:${isLarge ? '7.5pt' : '4.3pt'}; font-weight:700; color:#0f172a; line-height:1.25; }
           .id-serial span { color:#64748b; }
         </style>
-        <div class="id-sheet-hdr">${isLarge ? 'Großer Falt-Schülerausweis (150 × 95 mm) — Vorder- &amp; Rückseite ausschneiden, falten &amp; laminieren' : '4 echte Schülerausweise im Original-Scheckkartenformat (85,6 × 54 mm) — ausschneiden, in der Mitte falten &amp; laminieren'}</div>
+        <div class="id-sheet-hdr">${isLarge ? 'Großer Falt-Ausweis (150 × 95 mm) — ausschneiden, falten &amp; laminieren' : idShowBack ? '4 Schülerausweise im Original-Scheckkartenformat (85,6 × 54 mm) — ausschneiden, falten &amp; laminieren' : '4 Ausweise (nur Vorderseite) — ausschneiden &amp; laminieren'}</div>
         <div class="id-stack">${Array.from({ length: count }).map((_, i) => renderPair(i)).join('')}</div>`,
       };
     }
@@ -647,7 +780,7 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
         <div class="grid">${list
           .map(
             (name) => `<div class="card">
-              <div class="top">${escapeHtml(schoolName)} · ${escapeHtml(className)}</div>
+              <div class="top">${escapeHtml(customSchoolName)} · ${escapeHtml(className)}</div>
               <div class="mid">
                 <div class="big">${escapeHtml(name)}</div>
                 <div class="sub">Bitte ordentlich behandeln und wieder zurückbringen.</div>
@@ -660,33 +793,74 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
     }
 
     if (category === 'awards') {
+      const isLand = awardOrientation === 'landscape';
+      const frameH = isLand ? '186mm' : '274mm';
       const recipDisplay = awardRecipient.trim()
         ? escapeHtml(awardRecipient.trim())
-        : '<span style="display:inline-block;min-width:110mm;border-bottom:1.5px solid #0f172a;">&nbsp;</span>';
+        : `<span style="display:inline-block;min-width:${isLand ? '120mm' : '110mm'};border-bottom:1.5px solid #0f172a;">&nbsp;</span>`;
+
+      const outerBg =
+        inkSaver
+          ? '#fff'
+          : awardStyle === 'pastel'
+            ? softBg
+            : awardStyle === 'royal'
+              ? '#fffbeb'
+              : awardStyle === 'modern'
+                ? '#fff'
+                : '#fffdf7';
+      const royalCol = inkSaver ? '#0f172a' : awardStyle === 'royal' ? '#b45309' : borderCol;
+      const badgeBg = inkSaver ? '#fff' : awardStyle === 'royal' ? '#b45309' : headerBg;
+      const badgeFg = inkSaver ? '#0f172a' : '#fff';
+
+      const sigGrid = awardShowSig2
+        ? `<div class="sigrow" style="grid-template-columns:repeat(3,1fr);gap:10mm;">
+            <div><div class="sigline">${escapeHtml(awardDate || '____________')}</div><div>${escapeHtml(awardDateLabel)}</div></div>
+            <div><div class="sigline">${escapeHtml(awardSig1Name)}</div><div>${escapeHtml(awardSig1Role)}</div></div>
+            <div><div class="sigline">${escapeHtml(awardSig2Name)}</div><div>${escapeHtml(awardSig2Role)}</div></div>
+          </div>`
+        : `<div class="sigrow" style="grid-template-columns:repeat(2,1fr);gap:18mm;">
+            <div><div class="sigline">${escapeHtml(awardDate || '____________')}</div><div>${escapeHtml(awardDateLabel)}</div></div>
+            <div><div class="sigline">${escapeHtml(awardSig1Name)}</div><div>${escapeHtml(awardSig1Role)}</div></div>
+          </div>`;
+
+      const sealHtml =
+        awardIcon !== 'none'
+          ? `<div class="seal" style="border-color:${royalCol};background:${awardStyle === 'royal' && !inkSaver ? '#fef3c7' : softBg};">${boardIconSvg(awardIcon, royalCol, isLand ? 34 : 40)}</div>`
+          : '';
+
+      const bannerTop =
+        awardStyle === 'modern'
+          ? `<div style="background:${badgeBg};color:${badgeFg};${inkSaver ? 'border-bottom:2px solid #0f172a;' : ''}padding:${isLand ? '5mm 10mm' : '8mm 10mm'};margin:${isLand ? '-10mm -12mm 6mm' : '-14mm -12mm 8mm'};">
+              <div style="font-size:10pt;letter-spacing:0.18em;font-weight:700;text-transform:uppercase;opacity:0.92;">${escapeHtml(awardHeaderLine)}</div>
+              <div style="font-size:${isLand ? '34pt' : '40pt'};font-weight:900;letter-spacing:0.12em;margin-top:2mm;">${escapeHtml(awardHeading)}</div>
+            </div>`
+          : `<div class="top" style="color:${royalCol};">${escapeHtml(awardHeaderLine)}</div>
+            ${sealHtml}
+            <div class="h1">${escapeHtml(awardHeading)}</div>`;
+
       return {
-        landscape: false,
-        title: `Urkunde – ${awardTitle}`,
+        landscape: isLand,
+        title: `${awardHeading} – ${awardTitle}`,
         html: `<style>
-          .outer { border: 4px double ${borderCol}; border-radius: 6mm; padding: 8mm; height: 274mm; display:flex; flex-direction:column; justify-content:space-between; background:${inkSaver ? '#fff' : '#fffdf7'}; position:relative; }
-          .inner { border: 1.5px solid ${borderCol}; border-radius: 3mm; padding: 14mm 12mm; flex:1; display:flex; flex-direction:column; justify-content:space-between; text-align:center; }
-          .top { font-size:10.5pt; letter-spacing:0.18em; font-weight:700; color:${borderCol}; text-transform:uppercase; }
-          .seal { width:26mm; height:26mm; margin: 4mm auto 2mm; border-radius:999px; border: 2.5px solid ${borderCol}; background:${softBg}; display:flex; align-items:center; justify-content:center; }
-          .h1 { font-size: 40pt; font-weight:900; letter-spacing:0.12em; color:#0f172a; margin: 2mm 0 1mm; }
-          .award-for { font-size: 11pt; color:#475569; margin-top:6mm; }
-          .name { font-size: 28pt; font-weight:800; color:#0f172a; margin: 4mm 0 2mm; }
-          .badge { display:inline-block; margin: 6mm auto 2mm; padding: 3.5mm 9mm; border:2px solid ${borderCol}; border-radius: 3mm; background:${headerBg}; color:${headerFg}; font-size: 20pt; font-weight:800; }
-          .sub { font-size: 13pt; font-weight:600; color:${borderCol}; margin-top: 2mm; }
-          .reason { font-size: 12.5pt; line-height: 1.65; color:#1e293b; max-width: 140mm; margin: 7mm auto 0; }
-          .sigrow { display:grid; grid-template-columns: repeat(2, 1fr); gap: 18mm; margin-top: 12mm; text-align:center; font-size: 9.5pt; color:#475569; }
-          .sigline { border-top: 1.2px solid #0f172a; padding-top: 2.5mm; font-weight:600; color:#0f172a; }
-          .foot { font-size: 8.5pt; color:#64748b; margin-top: 4mm; }
+          .outer { border: ${awardStyle === 'classic' || awardStyle === 'royal' ? `5px double ${royalCol}` : awardStyle === 'pastel' ? `3px dashed ${royalCol}` : `3px solid ${royalCol}`}; border-radius: 6mm; padding: ${awardStyle === 'modern' ? '0' : isLand ? '6mm' : '8mm'}; height: ${frameH}; display:flex; flex-direction:column; justify-content:space-between; background:${outerBg}; overflow:hidden; }
+          .inner { border: ${awardStyle === 'modern' ? 'none' : `1.5px solid ${royalCol}`}; border-radius: 3mm; padding: ${isLand ? '8mm 12mm' : '14mm 12mm'}; flex:1; display:flex; flex-direction:column; justify-content:space-between; text-align:center; background:${awardStyle === 'pastel' && !inkSaver ? '#fff' : 'transparent'}; }
+          .top { font-size:10pt; letter-spacing:0.16em; font-weight:700; text-transform:uppercase; }
+          .seal { width:${isLand ? '20mm' : '25mm'}; height:${isLand ? '20mm' : '25mm'}; margin: 3mm auto 1mm; border-radius:999px; border: 2.5px solid; display:flex; align-items:center; justify-content:center; }
+          .h1 { font-size: ${isLand ? '34pt' : '40pt'}; font-weight:900; letter-spacing:0.12em; color:#0f172a; margin: 1mm 0; }
+          .award-for { font-size: 11pt; color:#475569; margin-top:${isLand ? '2mm' : '5mm'}; }
+          .name { font-size: ${isLand ? '24pt' : '28pt'}; font-weight:800; color:#0f172a; margin: 3mm 0 1mm; }
+          .badge { display:inline-block; margin: ${isLand ? '3mm' : '5mm'} auto 2mm; padding: ${isLand ? '2.5mm 8mm' : '3.5mm 9mm'}; border:2px solid ${royalCol}; border-radius: 3mm; background:${badgeBg}; color:${badgeFg}; font-size: ${isLand ? '18pt' : '20pt'}; font-weight:800; }
+          .sub { font-size: ${isLand ? '11.5pt' : '13pt'}; font-weight:600; color:${royalCol}; margin-top: 1.5mm; }
+          .reason { font-size: ${isLand ? '11pt' : '12.5pt'}; line-height: 1.55; color:#1e293b; max-width: ${isLand ? '190mm' : '142mm'}; margin: ${isLand ? '4mm' : '6mm'} auto 0; }
+          .sigrow { display:grid; margin-top: ${isLand ? '6mm' : '10mm'}; text-align:center; font-size: 9pt; color:#475569; }
+          .sigline { border-top: 1.2px solid #0f172a; padding-top: 2mm; font-weight:600; color:#0f172a; }
+          .foot { font-size: 8.5pt; color:#64748b; margin-top: 3mm; }
         </style>
         <div class="outer"><div class="inner">
           <div>
-            <div class="top">${escapeHtml(schoolName)} · ${escapeHtml(className)} · ${escapeHtml(schoolYear)}</div>
-            <div class="seal">${boardIconSvg('star', borderCol)}</div>
-            <div class="h1">URKUNDE</div>
-            <div class="award-for">Diese Auszeichnung wird feierlich verliehen an</div>
+            ${bannerTop}
+            <div class="award-for">${escapeHtml(awardIntro)}</div>
             <div class="name">${recipDisplay}</div>
           </div>
           <div>
@@ -695,11 +869,8 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
             <div class="reason">${escapeHtml(awardReason)}</div>
           </div>
           <div>
-            <div class="sigrow">
-              <div><div class="sigline">${escapeHtml(awardDate || '____________')}</div><div>Datum</div></div>
-              <div><div class="sigline">${escapeHtml(teacherName)}</div><div>Lehrkraft / Unterschrift</div></div>
-            </div>
-            <div class="foot">Herzlichen Glückwunsch!</div>
+            ${sigGrid}
+            ${awardFooter ? `<div class="foot">${escapeHtml(awardFooter)}</div>` : ''}
           </div>
         </div></div>`,
       };
@@ -764,21 +935,35 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
     }
 
     if (category === 'boardCards') {
-      const renderBoardPage = (titleText: string, cards: BoardCardItem[], perPage: 6 | 8 | 12) => {
-        const cols = perPage === 12 ? 2 : 2;
-        const cardH = perPage === 6 ? '84mm' : perPage === 8 ? '62mm' : '41mm';
-        const fontSz = perPage === 6 ? '22pt' : perPage === 8 ? '19pt' : '16pt';
-        const iconSize = perPage === 6 ? '18mm' : perPage === 8 ? '15mm' : '12mm';
+      const isLand = boardOrientation === 'landscape';
+      const cols = Math.max(1, Math.min(4, boardCols));
+      const rows = Math.max(1, Math.min(6, boardRows));
+      const perPage = cols * rows;
+      const availH = isLand ? (boardShowHeader ? 174 : 185) : (boardShowHeader ? 261 : 272);
+      const gapMm = 4;
+      const cardH = Math.max(24, Math.floor((availH - gapMm * (rows - 1)) / rows));
+
+      const fontMap = { sm: 14, md: 20, lg: 28, xl: 38 };
+      const labelPx = cols >= 3 ? Math.round(fontMap[boardFontSize] * 0.68) : rows >= 5 ? Math.round(fontMap[boardFontSize] * 0.62) : fontMap[boardFontSize];
+      const iconBoxMm = Math.max(10, Math.min(28, Math.round(cardH * 0.48)));
+      const iconPx = Math.max(20, Math.round(iconBoxMm * 2.1));
+      const bdrCss =
+        boardBorder === 'none'
+          ? 'border:1px solid #e2e8f0;'
+          : `border:2.2px ${boardBorder} ${borderCol};`;
+
+      const renderCardsPage = (titleText: string, cards: BoardCardItem[]) => {
+        const sliced = cards.slice(0, perPage);
         return `<div class="bpage">
-          <div class="bhead"><span>TAFEL-KÄRTCHEN · ${escapeHtml(titleText)}</span><span>Ausschneiden, laminieren &amp; mit Magnet anheften</span></div>
-          <div class="bgrid" style="grid-template-columns: repeat(${cols}, 1fr);">
-            ${cards
+          ${boardShowHeader ? `<div class="bhead"><span>${escapeHtml(titleText)}</span><span>${boardShowCutNote ? 'Ausschneiden, laminieren &amp; mit Magnet anheften' : ''}</span></div>` : ''}
+          <div class="bgrid" style="grid-template-columns: repeat(${cols}, 1fr); gap:${gapMm}mm;">
+            ${sliced
               .map(
-                (c) => `<div class="bcard" style="height:${cardH};">
-                  <div class="bicon" style="width:${iconSize};height:${iconSize};">${boardIconSvg(c.iconKey, borderCol)}</div>
-                  <div class="btxt">
-                    <div class="blabel" style="font-size:${fontSz};">${escapeHtml(c.label)}</div>
-                    ${c.sub ? `<div class="bsub">${escapeHtml(c.sub)}</div>` : ''}
+                (c) => `<div class="bcard" style="height:${cardH}mm;justify-content:${boardAlign === 'center' ? 'center' : 'flex-start'};text-align:${boardAlign};">
+                  ${boardShowIcon && c.iconKey !== 'none' ? `<div class="bicon" style="width:${iconBoxMm}mm;height:${iconBoxMm}mm;">${boardIconSvg(c.iconKey, borderCol, iconPx)}</div>` : ''}
+                  <div class="btxt" style="${boardAlign === 'center' && !boardShowIcon ? 'flex:0 1 auto;' : ''}">
+                    <div class="blabel" style="font-size:${labelPx}pt;">${escapeHtml(c.label)}</div>
+                    ${c.sub ? `<div class="bsub" style="font-size:${Math.max(8, Math.round(labelPx * 0.42))}pt;">${escapeHtml(c.sub)}</div>` : ''}
                   </div>
                 </div>`
               )
@@ -791,76 +976,104 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
         .bpage { page-break-after: always; }
         .bpage:last-child { page-break-after: auto; }
         .bhead { display:flex; justify-content:space-between; font-size:7.5pt; color:#475569; font-weight:700; margin-bottom:4mm; border-bottom:1px solid #cbd5e1; padding-bottom:1.5mm; }
-        .bgrid { display:grid; gap: 4mm; }
-        .bcard { border: 2px dashed ${borderCol}; border-radius: 4mm; background:#fff; display:flex; align-items:center; gap: 4mm; padding: 3mm 5mm; }
-        .bicon { flex-shrink:0; border: 1.5px solid ${borderCol}; border-radius: 999px; background:${softBg}; display:flex; align-items:center; justify-content:center; }
-        .btxt { min-width:0; flex:1; }
-        .blabel { font-weight:900; color:#0f172a; line-height:1.1; }
-        .bsub { font-size: 8.5pt; color:#475569; margin-top: 1.2mm; font-weight:600; }
+        .bgrid { display:grid; }
+        .bcard { ${bdrCss} border-radius: 4mm; background:#fff; display:flex; align-items:center; gap: 6mm; padding: 4mm 7mm; overflow:hidden; }
+        .bicon { flex-shrink:0; border: 2px solid ${borderCol}; border-radius: 999px; background:${softBg}; display:flex; align-items:center; justify-content:center; }
+        .btxt { min-width:0; }
+        .blabel { font-weight:900; color:#0f172a; line-height:1.08; word-break:break-word; }
+        .bsub { color:#475569; margin-top: 1.5mm; font-weight:600; }
       </style>`;
 
       if (boardPackAll) {
-        const presetSets = BOARD_CARD_SETS.filter((s) => s.id !== 'custom');
         return {
-          landscape: false,
-          title: 'Tafel-Kärtchen Komplettpaket (3 Seiten A4)',
-          html: boardStyles + presetSets.map((s) => renderBoardPage(s.label, s.items.slice(0, boardPerPage), boardPerPage)).join(''),
+          landscape: isLand,
+          title: 'Tafel-Kärtchen Komplettpaket (3 Seiten)',
+          html:
+            boardStyles +
+            BOARD_CARD_SETS.map((s) =>
+              renderCardsPage(
+                `${boardHeaderText} · ${s.label}`,
+                s.items.map((it, i) => ({ ...it, id: `${s.id}-${i}` }))
+              )
+            ).join(''),
         };
       }
 
-      const activeSet = BOARD_CARD_SETS.find((s) => s.id === boardSetId) || BOARD_CARD_SETS[0];
-      const customItems: BoardCardItem[] = boardCustomText
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .slice(0, 12)
-        .map((label) => ({ label, sub: className, iconKey: 'star' }));
-      const sourceItems = boardSetId === 'custom' ? (customItems.length ? customItems : [{ label: 'Tafelkarte', iconKey: 'star' }]) : activeSet.items.slice(0, boardPerPage);
+      const pages: string[] = [];
+      const src = boardItems.length > 0 ? boardItems : [{ id: 'empty', label: 'Tafelkarte', sub: '', iconKey: 'star' }];
+      for (let i = 0; i < src.length; i += perPage) {
+        pages.push(renderCardsPage(boardHeaderText, src.slice(i, i + perPage)));
+      }
       return {
-        landscape: false,
-        title: `Tafel-Kärtchen – ${activeSet.label}`,
-        html: boardStyles + renderBoardPage(activeSet.label, sourceItems, boardPerPage),
+        landscape: isLand,
+        title: `Tafel-Kärtchen (${cols}×${rows} ${isLand ? 'Quer' : 'Hoch'})`,
+        html: boardStyles + pages.join(''),
       };
     }
 
     if (category === 'roomSigns') {
-      const signHtml = `<div class="sign">
-        <div class="bar"><span>${escapeHtml(schoolName)}</span><span>${escapeHtml(roomSub)}</span></div>
-        <div class="main">
-          <div class="code">${escapeHtml(roomCode)}</div>
-          <div class="label">${escapeHtml(roomTitle)}</div>
-          ${roomTeacherLine ? `<div class="teacher">${escapeHtml(roomTeacherLine)}</div>` : ''}
+      const isLand = roomOrientation === 'landscape';
+      const scaleMult = roomFontScale === 'huge' ? 1.2 : roomFontScale === 'normal' ? 0.8 : 1;
+      const bStyle = roomBorderStyle === 'double' ? 'double' : roomBorderStyle;
+      const bWidth = roomBorderStyle === 'double' ? '6px' : '3px';
+      const iconSz = roomPerPage === 4 ? 26 : roomPerPage === 2 ? 38 : 54;
+
+      const cardH =
+        roomPerPage === 1 ? (isLand ? '185mm' : '270mm') : roomPerPage === 2 ? (isLand ? '89mm' : '130mm') : isLand ? '89mm' : '130mm';
+      const baseCodePt = roomPerPage === 4 ? 34 : roomPerPage === 2 ? 46 : 74;
+      const baseLabelPt = roomPerPage === 4 ? 15 : roomPerPage === 2 ? 20 : 28;
+      const codePt = Math.round(baseCodePt * scaleMult);
+      const labelPt = Math.round(baseLabelPt * scaleMult);
+
+      const isSolid = roomStyle === 'solid' && !inkSaver;
+      const isMinimal = roomStyle === 'minimal' || inkSaver;
+      const isStripe = roomStyle === 'stripe' && !inkSaver;
+
+      const signStyleAttr = isSolid
+        ? `background:${accentColor};color:#ffffff;border:${bWidth} ${bStyle} ${accentColor};`
+        : isStripe
+          ? `background:#ffffff;color:#0f172a;border:${bWidth} ${bStyle} ${borderCol};border-left:14mm solid ${accentColor};`
+          : `background:#ffffff;color:#0f172a;border:${bWidth} ${bStyle} ${borderCol};`;
+
+      const barBg = isSolid ? 'rgba(255,255,255,0.16)' : isMinimal ? '#ffffff' : isStripe ? '#f8fafc' : headerBg;
+      const barFg = isSolid ? '#ffffff' : isMinimal || isStripe ? '#0f172a' : headerFg;
+      const codeColor = isSolid ? '#ffffff' : inkSaver ? '#000000' : accentColor;
+
+      const singleSign = `<div class="sign" style="height:${cardH};${signStyleAttr}">
+        <div class="bar" style="background:${barBg};color:${barFg};${isMinimal || isStripe ? `border-bottom:1.5px solid ${borderCol};` : ''}">
+          <span>${escapeHtml(customSchoolName)}</span><span>${escapeHtml(roomSub)}</span>
         </div>
-        <div class="foot">${escapeHtml(schoolYear)}</div>
+        <div class="main">
+          ${roomIcon !== 'none' ? `<div class="ricon" style="border-color:${codeColor};">${boardIconSvg(roomIcon, codeColor, iconSz)}</div>` : ''}
+          <div class="code" style="font-size:${codePt}pt;color:${codeColor};">${escapeHtml(roomCode)}</div>
+          <div class="label" style="font-size:${labelPt}pt;color:${isSolid ? '#fff' : '#0f172a'};">${escapeHtml(roomTitle)}</div>
+          ${roomTeacherLine ? `<div class="teacher" style="color:${isSolid ? 'rgba(255,255,255,0.9)' : '#475569'};">${escapeHtml(roomTeacherLine)}</div>` : ''}
+          ${roomNoteLine ? `<div class="note" style="border-color:${isSolid ? 'rgba(255,255,255,0.5)' : '#cbd5e1'};color:${isSolid ? '#fff' : '#334155'};">${escapeHtml(roomNoteLine)}</div>` : ''}
+        </div>
+        <div class="foot" style="color:${isSolid ? 'rgba(255,255,255,0.85)' : '#64748b'};border-top-color:${isSolid ? 'rgba(255,255,255,0.28)' : '#cbd5e1'};">${escapeHtml(roomFooterText)}</div>
       </div>`;
-      if (roomPerPage === 1) {
-        return {
-          landscape: true,
-          title: `Raumschild ${roomCode}`,
-          html: `<style>
-            .sign { border: 3px solid ${borderCol}; border-radius: 6mm; height: 185mm; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; }
-            .bar { background:${headerBg}; color:${headerFg}; ${headerBorder} padding: 6mm 10mm; display:flex; justify-content:space-between; font-size: 15pt; font-weight:700; }
-            .main { text-align:center; padding: 12mm; }
-            .code { font-size: 76pt; font-weight:900; letter-spacing:-0.02em; color:${inkSaver ? '#000' : accentColor}; line-height:1.05; }
-            .label { font-size: 30pt; font-weight:700; margin-top: 6mm; color:#0f172a; }
-            .teacher { font-size: 16pt; color:#475569; margin-top: 4mm; }
-            .foot { border-top:1.5px solid #cbd5e1; padding: 4mm 10mm; text-align:right; font-size: 11pt; color:#64748b; }
-          </style>${signHtml}`,
-        };
-      }
+
+      const container =
+        roomPerPage === 1
+          ? singleSign
+          : roomPerPage === 2
+            ? `<div style="display:flex;flex-direction:column;gap:7mm;">${singleSign}${singleSign}</div>`
+            : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6mm;">${singleSign}${singleSign}${singleSign}${singleSign}</div>`;
+
       return {
-        landscape: false,
-        title: `Raumschilder ${roomCode}`,
+        landscape: isLand,
+        title: `Raumschild ${roomCode}`,
         html: `<style>
-          .stack { display:flex; flex-direction:column; gap:10mm; }
-          .sign { border: 2.5px solid ${borderCol}; border-radius: 5mm; height: 128mm; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; }
-          .bar { background:${headerBg}; color:${headerFg}; ${headerBorder} padding: 4mm 8mm; display:flex; justify-content:space-between; font-size: 11pt; font-weight:700; }
-          .main { text-align:center; padding: 8mm; }
-          .code { font-size: 52pt; font-weight:900; color:${inkSaver ? '#000' : accentColor}; line-height:1.05; }
-          .label { font-size: 22pt; font-weight:700; margin-top: 4mm; }
-          .teacher { font-size: 12pt; color:#475569; margin-top: 3mm; }
-          .foot { border-top:1px solid #cbd5e1; padding: 3mm 8mm; text-align:right; font-size: 9pt; color:#64748b; }
-        </style><div class="stack">${signHtml}${signHtml}</div>`,
+          .sign { border-radius: 5mm; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; }
+          .bar { padding: ${roomPerPage === 1 ? '5mm 9mm' : '3mm 6mm'}; display:flex; justify-content:space-between; font-size: ${roomPerPage === 1 ? '13pt' : '9pt'}; font-weight:700; }
+          .main { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding: ${roomPerPage === 1 ? '8mm' : '4mm'}; }
+          .ricon { width:${Math.round(iconSz * 1.45)}px; height:${Math.round(iconSz * 1.45)}px; border-radius:999px; border:2px solid; display:flex; align-items:center; justify-content:center; margin-bottom:${roomPerPage === 1 ? '5mm' : '2.5mm'}; }
+          .code { font-weight:900; letter-spacing:-0.02em; line-height:1.05; }
+          .label { font-weight:700; margin-top: ${roomPerPage === 1 ? '4mm' : '2mm'}; }
+          .teacher { font-size: ${roomPerPage === 1 ? '15pt' : '10pt'}; margin-top: 2mm; font-weight:600; }
+          .note { display:inline-block; margin-top:${roomPerPage === 1 ? '5mm' : '2.5mm'}; padding:1.2mm 4mm; border:1px dashed; border-radius:999px; font-size:${roomPerPage === 1 ? '10.5pt' : '7.5pt'}; font-weight:600; }
+          .foot { border-top:1px solid; padding: ${roomPerPage === 1 ? '3.5mm 9mm' : '2mm 6mm'}; text-align:right; font-size: ${roomPerPage === 1 ? '10pt' : '7.5pt'}; }
+        </style>${container}`,
       };
     }
 
@@ -884,7 +1097,7 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
         <div class="grid">${lines
           .map(
             (l) => `<div class="sign">
-              <div class="kicker">${escapeHtml(schoolName)} · ${escapeHtml(className)}</div>
+              <div class="kicker">${escapeHtml(customSchoolName)} · ${escapeHtml(className)}</div>
               <div class="title">${escapeHtml(l)}</div>
               <div class="sub">Bitte Material ordentlich zurücklegen</div>
             </div>`
@@ -913,11 +1126,120 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
           .map((_, i) => {
             const nm = names[i] || '';
             return `<div class="tent">
-              <div class="half top"><div class="name">${escapeHtml(nm || ' ')}</div><div class="sub">${escapeHtml(className)} · ${escapeHtml(schoolName)}</div></div>
-              <div class="half"><div class="name">${escapeHtml(nm || ' ')}</div><div class="sub">${escapeHtml(className)} · ${escapeHtml(schoolName)}</div></div>
+              <div class="half top"><div class="name">${escapeHtml(nm || ' ')}</div><div class="sub">${escapeHtml(className)} · ${escapeHtml(customSchoolName)}</div></div>
+              <div class="half"><div class="name">${escapeHtml(nm || ' ')}</div><div class="sub">${escapeHtml(className)} · ${escapeHtml(customSchoolName)}</div></div>
             </div>`;
           })
           .join('')}</div>`,
+      };
+    }
+
+    if (category === 'folderCovers') {
+      if (coverBatchSubjects.length > 0) {
+        const pages = coverBatchSubjects
+          .map((subjName) => {
+            const preset = SUBJECT_COVER_PRESETS.find((p) => p.name === subjName);
+            return renderBinderCoverPageHtml({
+              style: coverStyle,
+              subject: subjName,
+              subtitle: preset?.sub || coverSubtitle,
+              kicker: coverKicker,
+              studentName: coverStudentName,
+              className,
+              schoolYear,
+              teacherName: customTeacherName,
+              schoolName: customSchoolName,
+              extraNote: coverExtraNote,
+              icon: preset?.icon || coverIcon,
+              color: preset?.color || accentColor,
+              inkSaver,
+              punchMargin: coverPunchMargin,
+              showStudentBox: coverShowStudentBox,
+              showSchoolHeader: coverShowSchoolHeader,
+            });
+          })
+          .join('');
+        return {
+          landscape: false,
+          title: `Ordner-Deckblätter (${coverBatchSubjects.length} Fächer)`,
+          html: pages,
+        };
+      }
+      return {
+        landscape: false,
+        title: `Ordner-Deckblatt – ${coverSubject}`,
+        html: renderBinderCoverPageHtml({
+          style: coverStyle,
+          subject: coverSubject,
+          subtitle: coverSubtitle,
+          kicker: coverKicker,
+          studentName: coverStudentName,
+          className,
+          schoolYear,
+          teacherName: customTeacherName,
+          schoolName: customSchoolName,
+          extraNote: coverExtraNote,
+          icon: coverIcon,
+          color: accentColor,
+          inkSaver,
+          punchMargin: coverPunchMargin,
+          showStudentBox: coverShowStudentBox,
+          showSchoolHeader: coverShowSchoolHeader,
+        }),
+      };
+    }
+
+    if (category === 'tableOfContents') {
+      const tocHtml = renderTocPageHtml({
+        title: tocTitle,
+        subject: tocSubject,
+        subtitle: tocSubtitle,
+        className,
+        schoolYear,
+        schoolName: customSchoolName,
+        teacherName: customTeacherName,
+        color: accentColor,
+        inkSaver,
+        punchMargin: tocPunchMargin,
+        rowCount: tocRowCount,
+        showColNo: tocShowNo,
+        showColDate: tocShowDate,
+        showColKind: tocShowKind,
+        showColPage: tocShowPage,
+        showColDone: tocShowDone,
+        prefilledRows: tocRows,
+        style: tocStyle,
+      });
+      if (tocIncludeCover) {
+        const preset = SUBJECT_COVER_PRESETS.find((p) => p.name === tocSubject);
+        const covHtml = renderBinderCoverPageHtml({
+          style: coverStyle,
+          subject: tocSubject,
+          subtitle: preset?.sub || coverSubtitle,
+          kicker: coverKicker,
+          studentName: coverStudentName,
+          className,
+          schoolYear,
+          teacherName: customTeacherName,
+          schoolName: customSchoolName,
+          extraNote: coverExtraNote,
+          icon: preset?.icon || coverIcon,
+          color: accentColor,
+          inkSaver,
+          punchMargin: tocPunchMargin,
+          showStudentBox: true,
+          showSchoolHeader: true,
+        });
+        return {
+          landscape: false,
+          title: `Deckblatt + Inhaltsverzeichnis – ${tocSubject}`,
+          html: covHtml + tocHtml,
+        };
+      }
+      return {
+        landscape: false,
+        title: `Inhaltsverzeichnis – ${tocSubject}`,
+        html: tocHtml,
       };
     }
 
@@ -947,7 +1269,7 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
               <div><strong>Name:</strong> _______________________</div>
               <div><strong>Klasse:</strong> ${escapeHtml(className)}</div>
             </div>
-            <div class="foot">${escapeHtml(schoolName)}</div>
+            <div class="foot">${escapeHtml(customSchoolName)}</div>
           </div>`
         )
         .join('')}</div>`,
@@ -956,12 +1278,35 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
     category,
     inkSaver,
     accentColor,
-    schoolName,
+    customSchoolName,
+    customTeacherName,
     schoolYear,
     className,
     voucherCount,
     voucherMode,
     voucherText,
+    idLayout,
+    idStyle,
+    idIssuer,
+    idTitleText,
+    idSubTitleText,
+    idValidUntil,
+    idSealText,
+    idSchoolAddr,
+    idSecretariatPhone,
+    idBackHeading,
+    idBackNote,
+    idLostNote,
+    idEmergencyLabel,
+    idSignLeft,
+    idSignRight,
+    idStampYears,
+    idShowBack,
+    idShowChip,
+    idShowBarcode,
+    idShowMagstripe,
+    idStartNo,
+    idCards,
     stampTitle,
     stampGoal,
     stampSlots,
@@ -972,37 +1317,82 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
     roomTitle,
     roomSub,
     roomTeacherLine,
+    roomNoteLine,
+    roomFooterText,
+    roomStyle,
+    roomBorderStyle,
+    roomIcon,
+    roomOrientation,
     roomPerPage,
+    roomFontScale,
     stationTitles,
     nameTentCount,
     nameTentText,
     labelSubjectsText,
+    awardHeading,
+    awardHeaderLine,
+    awardIntro,
     awardTitle,
     awardSubtitle,
     awardRecipient,
     awardReason,
     awardDate,
-    teacherName,
+    awardDateLabel,
+    awardSig1Name,
+    awardSig1Role,
+    awardShowSig2,
+    awardSig2Name,
+    awardSig2Role,
+    awardFooter,
+    awardIcon,
+    awardStyle,
+    awardOrientation,
     praiseMix,
     praiseCustomBig,
     praiseCustomSub,
     stampBadgeShape,
-    boardSetId,
+    boardItems,
     boardPackAll,
-    boardPerPage,
-    boardCustomText,
-    idLayout,
-    idIssuer,
-    idValidUntil,
-    idSchoolAddr,
-    idSecretariatPhone,
-    idSampleName,
-    idSampleBirth,
-    idSampleAddr,
-    idStartNo,
+    boardOrientation,
+    boardCols,
+    boardRows,
+    boardHeaderText,
+    boardShowHeader,
+    boardShowIcon,
+    boardAlign,
+    boardBorder,
+    boardFontSize,
+    boardShowCutNote,
+    coverStyle,
+    coverSubject,
+    coverSubtitle,
+    coverKicker,
+    coverStudentName,
+    coverExtraNote,
+    coverIcon,
+    coverPunchMargin,
+    coverShowStudentBox,
+    coverShowSchoolHeader,
+    coverBatchSubjects,
+    tocTitle,
+    tocSubject,
+    tocSubtitle,
+    tocStyle,
+    tocPunchMargin,
+    tocRowCount,
+    tocShowNo,
+    tocShowDate,
+    tocShowKind,
+    tocShowPage,
+    tocShowDone,
+    tocIncludeCover,
+    tocRows,
   ]);
 
   const groups = ['Pässe & Gutscheine', 'Urkunden & Lob', 'Tafel & Raum', 'Orga & Hefte'];
+
+  const inputCls =
+    'w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900';
 
   return (
     <div className="flex h-full overflow-hidden">
@@ -1013,7 +1403,7 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
             Druckerei
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
-            Gutscheine, Ausweise, Schilder, Namensschilder &amp; Etiketten auf A4.
+            Deckblätter, Inhaltsverzeichnis, Ausweise, Urkunden, Tafelkarten &amp; Schilder.
           </p>
         </div>
         <nav className="flex-1 space-y-4 overflow-y-auto p-3">
@@ -1090,36 +1480,53 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           {/* Controls Column */}
-          <div className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-slate-200 bg-white p-5 lg:w-80 lg:border-r lg:border-b-0 dark:border-slate-800 dark:bg-[#141720]">
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
+          <div className="w-full shrink-0 space-y-3.5 overflow-y-auto border-b border-slate-200 bg-white p-4 lg:w-96 lg:border-r lg:border-b-0 dark:border-slate-800 dark:bg-[#141720]">
+            {/* Shared quick meta */}
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label className="mb-1 block text-slate-500">Schule</label>
+                <input value={customSchoolName} onChange={(e) => setCustomSchoolName(e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label className="mb-1 block text-slate-500">Lehrkraft</label>
+                <input value={customTeacherName} onChange={(e) => setCustomTeacherName(e.target.value)} className={inputCls} />
+              </div>
               <div>
                 <label className="mb-1 block text-slate-500">Klasse</label>
-                <input value={className} onChange={(e) => setClassName(e.target.value)} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                <input value={className} onChange={(e) => setClassName(e.target.value)} className={inputCls} />
               </div>
               <div>
                 <label className="mb-1 block text-slate-500">Schuljahr</label>
-                <input value={schoolYear} onChange={(e) => setSchoolYear(e.target.value)} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                <input value={schoolYear} onChange={(e) => setSchoolYear(e.target.value)} className={inputCls} />
               </div>
             </div>
 
             {!inkSaver && (
               <div className="text-xs">
                 <label className="mb-1.5 block font-medium text-slate-600 dark:text-slate-300">Akzentfarbe</label>
-                <div className="flex gap-2">
-                  {['#0284c7', '#7c3aed', '#059669', '#dc2626', '#d97706', '#0f172a'].map((col) => (
+                <div className="flex flex-wrap gap-1.5">
+                  {['#0284c7', '#7c3aed', '#059669', '#dc2626', '#d97706', '#db2777', '#0f766e', '#0f172a'].map((col) => (
                     <button
                       key={col}
                       onClick={() => setAccentColor(col)}
-                      className={`h-7 w-7 rounded-full border-2 transition-transform ${accentColor === col ? 'scale-110 border-slate-900 dark:border-white' : 'border-transparent'}`}
+                      className={`h-6 w-6 rounded-full border-2 transition-transform ${accentColor === col ? 'scale-110 border-slate-900 dark:border-white' : 'border-transparent'}`}
                       style={{ backgroundColor: col }}
                       aria-label={`Farbe ${col}`}
                     />
                   ))}
+                  <input
+                    type="color"
+                    value={accentColor}
+                    onChange={(e) => setAccentColor(e.target.value)}
+                    title="Eigene Farbe wählen"
+                    className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
+                  />
                 </div>
               </div>
             )}
 
-            <div className="space-y-3 border-t border-slate-200 pt-4 text-xs dark:border-slate-800">
+            <div className="space-y-3 border-t border-slate-200 pt-3.5 text-xs dark:border-slate-800">
+              {/* VOUCHERS */}
               {category === 'vouchers' && (
                 <>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1132,73 +1539,172 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
                     <button onClick={() => setVoucherMode('single')} className={`rounded-lg py-1.5 font-medium ${voucherMode === 'single' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>Eigener Text</button>
                   </div>
                   {voucherMode === 'single' && (
-                    <input value={voucherText} onChange={(e) => setVoucherText(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <input value={voucherText} onChange={(e) => setVoucherText(e.target.value)} className={inputCls} />
                   )}
                 </>
               )}
 
+              {/* STUDENT ID — FULLY EDITABLE */}
               {category === 'studentId' && (
                 <>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button onClick={() => setIdLayout('id1')} className={`rounded-lg py-1.5 font-medium ${idLayout === 'id1' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>4× Original (85,6×54)</button>
+                    <button onClick={() => setIdLayout('large')} className={`rounded-lg py-1.5 font-medium ${idLayout === 'large' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>1× Groß (150×95)</button>
+                  </div>
+
                   <div>
-                    <label className="mb-1 block font-medium">Format (A4 Hochformat, Vorder- &amp; Rückseite)</label>
+                    <label className="mb-1 block font-medium">Design-Stil</label>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        onClick={() => setIdLayout('id1')}
-                        className={`rounded-lg py-1.5 font-medium ${idLayout === 'id1' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
-                      >
-                        4× Original (85,6×54)
-                      </button>
-                      <button
-                        onClick={() => setIdLayout('large')}
-                        className={`rounded-lg py-1.5 font-medium ${idLayout === 'large' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
-                      >
-                        1× Groß (150×95)
-                      </button>
+                      {([
+                        { id: 'classic', label: 'Klassisch' },
+                        { id: 'modern', label: 'Modern' },
+                        { id: 'minimal', label: 'Minimal' },
+                        { id: 'gradient', label: 'Farbverlauf' },
+                      ] as const).map((st) => (
+                        <button key={st.id} onClick={() => setIdStyle(st.id)} className={`rounded-lg py-1.5 font-medium ${idStyle === st.id ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>{st.label}</button>
+                      ))}
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Haupttitel</label>
+                      <input value={idTitleText} onChange={(e) => setIdTitleText(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Untertitel</label>
+                      <input value={idSubTitleText} onChange={(e) => setIdSubTitleText(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="mb-1 block font-medium">Behörde / Kopfzeile</label>
-                    <input value={idIssuer} onChange={(e) => setIdIssuer(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <input value={idIssuer} onChange={(e) => setIdIssuer(e.target.value)} className={inputCls} />
                   </div>
+
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="mb-1 block font-medium">Gültig bis</label>
-                      <input value={idValidUntil} onChange={(e) => setIdValidUntil(e.target.value)} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                      <input value={idValidUntil} onChange={(e) => setIdValidUntil(e.target.value)} className={inputCls} />
                     </div>
                     <div>
                       <label className="mb-1 block font-medium">Start-Nr.</label>
-                      <input type="number" value={idStartNo} onChange={(e) => setIdStartNo(Number(e.target.value) || 2026001)} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                      <input type="number" value={idStartNo} onChange={(e) => setIdStartNo(Number(e.target.value) || 2026001)} className={inputCls} />
+                    </div>
+                  </div>
+
+                  {/* Individual Cards Editor */}
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/60">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold">Angaben pro Ausweis eingeben</span>
+                      <button
+                        type="button"
+                        onClick={() => updateIdCard(activeIdCardIdx, { firstName: '', lastName: '', birth: '', classLabel: '', address: '', serial: '' })}
+                        className="text-[11px] font-medium text-slate-500 hover:text-red-500"
+                      >
+                        Leeren
+                      </button>
+                    </div>
+                    {idLayout === 'id1' && (
+                      <div className="grid grid-cols-4 gap-1">
+                        {[0, 1, 2, 3].map((i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => setActiveIdCardIdx(i)}
+                            className={`rounded-md py-1 text-[11px] font-semibold ${activeIdCardIdx === i ? 'bg-[var(--accent)] text-white' : 'bg-white text-slate-600 border border-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'}`}
+                          >
+                            Nr. {i + 1}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {(() => {
+                      const idx = idLayout === 'large' ? 0 : activeIdCardIdx;
+                      const c = idCards[idx];
+                      return (
+                        <div className="space-y-1.5">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input value={c.firstName} onChange={(e) => updateIdCard(idx, { firstName: e.target.value })} placeholder="Vorname" className={inputCls} />
+                            <input value={c.lastName} onChange={(e) => updateIdCard(idx, { lastName: e.target.value })} placeholder="Nachname" className={inputCls} />
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input value={c.birth} onChange={(e) => updateIdCard(idx, { birth: e.target.value })} placeholder="Geb.-Datum" className={inputCls} />
+                            <input value={c.classLabel} onChange={(e) => updateIdCard(idx, { classLabel: e.target.value })} placeholder={`Klasse (${className})`} className={inputCls} />
+                          </div>
+                          <input value={c.address} onChange={(e) => updateIdCard(idx, { address: e.target.value })} placeholder="Straße, PLZ Ort" className={inputCls} />
+                          <input value={c.serial} onChange={(e) => updateIdCard(idx, { serial: e.target.value })} placeholder={`Eigene Nr. (auto: ID-${String(idStartNo + idx).padStart(7, '0')})`} className={inputCls} />
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Labels, seal & backside texts */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Stempel-Text</label>
+                      <input value={idSealText.replace(/\n/g, ' ')} onChange={(e) => setIdSealText(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Stempel-Jahre (3)</label>
+                      <input value={idStampYears} onChange={(e) => setIdStampYears(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Unterschrift links</label>
+                      <input value={idSignLeft} onChange={(e) => setIdSignLeft(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Unterschrift rechts</label>
+                      <input value={idSignRight} onChange={(e) => setIdSignRight(e.target.value)} className={inputCls} />
                     </div>
                   </div>
                   <div>
-                    <label className="mb-1 block font-medium">Schuladresse (Rückseite)</label>
-                    <input value={idSchoolAddr} onChange={(e) => setIdSchoolAddr(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <label className="mb-1 block font-medium">Rückseiten-Überschrift</label>
+                    <input value={idBackHeading} onChange={(e) => setIdBackHeading(e.target.value)} className={inputCls} />
                   </div>
                   <div>
-                    <label className="mb-1 block font-medium">Sekretariat-Telefon</label>
-                    <input value={idSecretariatPhone} onChange={(e) => setIdSecretariatPhone(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <label className="mb-1 block font-medium">Hinweistext Rückseite</label>
+                    <textarea rows={2} value={idBackNote} onChange={(e) => setIdBackNote(e.target.value)} className={inputCls} />
                   </div>
-                  <div className="space-y-2 border-t border-slate-200 pt-2.5 dark:border-slate-700">
-                    <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Optional: 1. Ausweis direkt ausfüllen</div>
-                    <input value={idSampleName} onChange={(e) => setIdSampleName(e.target.value)} placeholder="Vor- &amp; Nachname (leer = blanko)" className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
-                    <input value={idSampleBirth} onChange={(e) => setIdSampleBirth(e.target.value)} placeholder="Geburtsdatum (z. B. 14.05.2014)" className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
-                    <input value={idSampleAddr} onChange={(e) => setIdSampleAddr(e.target.value)} placeholder="Straße, PLZ Ort" className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                  <div>
+                    <label className="mb-1 block font-medium">Schuladresse</label>
+                    <input value={idSchoolAddr} onChange={(e) => setIdSchoolAddr(e.target.value)} className={inputCls} />
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    An der Außenlinie ausschneiden, an der Falzlinie umklappen &amp; laminieren — fertig ist ein echter doppelseitiger Schülerausweis!
-                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Sekretariat-Tel.</label>
+                      <input value={idSecretariatPhone} onChange={(e) => setIdSecretariatPhone(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Notfall-Label</label>
+                      <input value={idEmergencyLabel} onChange={(e) => setIdEmergencyLabel(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Verlust-Hinweis</label>
+                    <input value={idLostNote} onChange={(e) => setIdLostNote(e.target.value)} className={inputCls} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={idShowBack} onChange={(e) => setIdShowBack(e.target.checked)} className="accent-[var(--accent)]" /> Rückseite drucken</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={idShowChip} onChange={(e) => setIdShowChip(e.target.checked)} className="accent-[var(--accent)]" /> Chip-Symbol</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={idShowBarcode} onChange={(e) => setIdShowBarcode(e.target.checked)} className="accent-[var(--accent)]" /> Barcode</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={idShowMagstripe} onChange={(e) => setIdShowMagstripe(e.target.checked)} className="accent-[var(--accent)]" /> Magnetstreifen</label>
+                  </div>
                 </>
               )}
 
+              {/* STAMPS */}
               {category === 'stamps' && (
                 <>
                   <div>
                     <label className="mb-1 block font-medium">Titel der Karte</label>
-                    <input value={stampTitle} onChange={(e) => setStampTitle(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <input value={stampTitle} onChange={(e) => setStampTitle(e.target.value)} className={inputCls} />
                   </div>
                   <div>
                     <label className="mb-1 block font-medium">Belohnungstext</label>
-                    <input value={stampGoal} onChange={(e) => setStampGoal(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <input value={stampGoal} onChange={(e) => setStampGoal(e.target.value)} className={inputCls} />
                   </div>
                   <div>
                     <label className="mb-1 flex justify-between font-medium"><span>Anzahl Stempelfelder</span><span className="font-mono-tabular">{stampSlots}</span></label>
@@ -1207,6 +1713,7 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
                 </>
               )}
 
+              {/* PASSES */}
               {category === 'passes' && (
                 <>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1216,23 +1723,26 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
                   </div>
                   <label className="flex items-center gap-2"><input type="checkbox" checked={passMix} onChange={(e) => setPassMix(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" /> Alle Pässe gemischt drucken</label>
                   {!passMix && (
-                    <input value={passSingle} onChange={(e) => setPassSingle(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <input value={passSingle} onChange={(e) => setPassSingle(e.target.value)} className={inputCls} />
                   )}
                 </>
               )}
 
+              {/* AWARDS — FULLY EDITABLE */}
               {category === 'awards' && (
                 <>
                   <div>
-                    <label className="mb-1 block font-medium">Vorlagen</label>
+                    <label className="mb-1 block font-medium">Schnellvorlagen</label>
                     <div className="flex flex-wrap gap-1.5">
                       {AWARD_PRESETS.map((p) => (
                         <button
                           key={p.title}
                           onClick={() => {
+                            setAwardHeading(p.heading);
                             setAwardTitle(p.title);
                             setAwardSubtitle(p.subtitle);
                             setAwardReason(p.reason);
+                            setAwardIcon(p.icon);
                           }}
                           className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700"
                         >
@@ -1241,29 +1751,99 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
                       ))}
                     </div>
                   </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button onClick={() => setAwardOrientation('portrait')} className={`rounded-lg py-1.5 font-medium ${awardOrientation === 'portrait' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>A4 Hoch</button>
+                    <button onClick={() => setAwardOrientation('landscape')} className={`rounded-lg py-1.5 font-medium ${awardOrientation === 'landscape' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>A4 Quer</button>
+                  </div>
                   <div>
-                    <label className="mb-1 block font-medium">Name (leer lassen = Linie zum Ausfüllen)</label>
-                    <input value={awardRecipient} onChange={(e) => setAwardRecipient(e.target.value)} placeholder="z. B. Mia Müller" className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <label className="mb-1 block font-medium">Design-Stil</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {([
+                        { id: 'classic', label: 'Klassik Doppelrahmen' },
+                        { id: 'modern', label: 'Modern Banner' },
+                        { id: 'pastel', label: 'Pastell / Freundlich' },
+                        { id: 'royal', label: 'Feierlich Gold' },
+                      ] as const).map((st) => (
+                        <button key={st.id} onClick={() => setAwardStyle(st.id)} className={`rounded-lg py-1.5 text-[11px] font-medium ${awardStyle === st.id ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>{st.label}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Kopfzeile oben</label>
+                    <input value={awardHeaderLine} onChange={(e) => setAwardHeaderLine(e.target.value)} className={inputCls} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Hauptüberschrift</label>
+                      <input value={awardHeading} onChange={(e) => setAwardHeading(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Symbol / Siegel</label>
+                      <select value={awardIcon} onChange={(e) => setAwardIcon(e.target.value)} className={inputCls}>
+                        {PRINT_ICON_OPTIONS.map((ic) => (
+                          <option key={ic.id} value={ic.id}>{ic.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Einleitungstext</label>
+                    <input value={awardIntro} onChange={(e) => setAwardIntro(e.target.value)} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Name (leer = Linie zum Ausfüllen)</label>
+                    <input value={awardRecipient} onChange={(e) => setAwardRecipient(e.target.value)} placeholder="z. B. Mia Müller" className={inputCls} />
                   </div>
                   <div>
                     <label className="mb-1 block font-medium">Auszeichnungstitel</label>
-                    <input value={awardTitle} onChange={(e) => setAwardTitle(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <input value={awardTitle} onChange={(e) => setAwardTitle(e.target.value)} className={inputCls} />
                   </div>
                   <div>
                     <label className="mb-1 block font-medium">Untertitel</label>
-                    <input value={awardSubtitle} onChange={(e) => setAwardSubtitle(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <input value={awardSubtitle} onChange={(e) => setAwardSubtitle(e.target.value)} className={inputCls} />
                   </div>
                   <div>
-                    <label className="mb-1 block font-medium">Lobtext</label>
-                    <textarea rows={3} value={awardReason} onChange={(e) => setAwardReason(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-900" />
+                    <label className="mb-1 block font-medium">Lobtext / Begründung</label>
+                    <textarea rows={3} value={awardReason} onChange={(e) => setAwardReason(e.target.value)} className={inputCls} />
                   </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Datum</label>
+                      <input value={awardDate} onChange={(e) => setAwardDate(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Datum-Label</label>
+                      <input value={awardDateLabel} onChange={(e) => setAwardDateLabel(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Unterschrift 1</label>
+                      <input value={awardSig1Name} onChange={(e) => setAwardSig1Name(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Funktion 1</label>
+                      <input value={awardSig1Role} onChange={(e) => setAwardSig1Role(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={awardShowSig2} onChange={(e) => setAwardShowSig2(e.target.checked)} className="accent-[var(--accent)]" />
+                    2. Unterschrift anzeigen (z. B. Schulleitung)
+                  </label>
+                  {awardShowSig2 && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <input value={awardSig2Name} onChange={(e) => setAwardSig2Name(e.target.value)} placeholder="Name 2" className={inputCls} />
+                      <input value={awardSig2Role} onChange={(e) => setAwardSig2Role(e.target.value)} placeholder="Funktion 2" className={inputCls} />
+                    </div>
+                  )}
                   <div>
-                    <label className="mb-1 block font-medium">Datum</label>
-                    <input value={awardDate} onChange={(e) => setAwardDate(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <label className="mb-1 block font-medium">Fußzeile</label>
+                    <input value={awardFooter} onChange={(e) => setAwardFooter(e.target.value)} className={inputCls} />
                   </div>
                 </>
               )}
 
+              {/* PRAISE CARDS */}
               {category === 'praiseCards' && (
                 <>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1272,75 +1852,178 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
                   </div>
                   {!praiseMix && (
                     <>
-                      <input value={praiseCustomBig} onChange={(e) => setPraiseCustomBig(e.target.value)} placeholder="Überschrift" className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
-                      <input value={praiseCustomSub} onChange={(e) => setPraiseCustomSub(e.target.value)} placeholder="Kurzes Lob" className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                      <input value={praiseCustomBig} onChange={(e) => setPraiseCustomBig(e.target.value)} placeholder="Überschrift" className={inputCls} />
+                      <input value={praiseCustomSub} onChange={(e) => setPraiseCustomSub(e.target.value)} placeholder="Kurzes Lob" className={inputCls} />
                     </>
                   )}
-                  <p className="text-[11px] text-slate-500">Druckt 8 Lobkarten auf A4 Hochformat mit Schnittlinie zum Ausschneiden &amp; Laminieren.</p>
                 </>
               )}
 
+              {/* REWARD STAMPS */}
               {category === 'rewardStamps' && (
-                <>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button onClick={() => setStampBadgeShape('round')} className={`rounded-lg py-1.5 font-medium ${stampBadgeShape === 'round' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>Rund (12×)</button>
-                    <button onClick={() => setStampBadgeShape('badge')} className={`rounded-lg py-1.5 font-medium ${stampBadgeShape === 'badge' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>Eckig (12×)</button>
-                  </div>
-                  <p className="text-[11px] text-slate-500">Ideal zum Ausdrucken, Ausschneiden &amp; Laminieren für Hefte, Zeugnisse und Hausaufgaben.</p>
-                </>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button onClick={() => setStampBadgeShape('round')} className={`rounded-lg py-1.5 font-medium ${stampBadgeShape === 'round' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>Rund (12×)</button>
+                  <button onClick={() => setStampBadgeShape('badge')} className={`rounded-lg py-1.5 font-medium ${stampBadgeShape === 'badge' ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>Eckig (12×)</button>
+                </div>
               )}
 
+              {/* BOARD CARDS — SELF-DESIGN + A4 QUER 2 ÜBEREINANDER + CUSTOM GRID */}
               {category === 'boardCards' && (
                 <>
-                  <div className="space-y-1.5">
-                    <label className="block font-medium">Kartensatz für die Tafel</label>
-                    {BOARD_CARD_SETS.map((s) => (
-                      <button
-                        key={s.id}
-                        onClick={() => {
-                          setBoardPackAll(false);
-                          setBoardSetId(s.id);
-                        }}
-                        className={`w-full rounded-lg border px-2.5 py-2 text-left transition-colors ${
-                          !boardPackAll && boardSetId === s.id
-                            ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-slate-900 dark:text-white'
-                            : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        <div className="font-semibold">{s.label}</div>
-                        <div className="text-[11px] text-slate-500">{s.desc}</div>
-                      </button>
-                    ))}
-                  </div>
-                  <label className="flex items-center gap-2 pt-1">
-                    <input type="checkbox" checked={boardPackAll} onChange={(e) => setBoardPackAll(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
-                    Komplettpaket (alle 3 Sets = 3 Seiten A4)
-                  </label>
                   <div>
-                    <label className="mb-1 block font-medium">Größe (Karten pro A4 Hochformat)</label>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {([6, 8, 12] as const).map((n) => (
-                        <button key={n} onClick={() => setBoardPerPage(n)} className={`rounded-lg py-1.5 font-medium ${boardPerPage === n ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>
-                          {n === 6 ? '6× groß' : n === 8 ? '8× mittel' : '12× kompakt'}
-                        </button>
-                      ))}
+                    <label className="mb-1 block font-medium">Schnell-Layout</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        onClick={() => applyBoardLayoutPreset('landscape', 1, 2, 'xl')}
+                        className={`rounded-lg py-1.5 text-[11px] font-semibold ${boardOrientation === 'landscape' && boardCols === 1 && boardRows === 2 ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        2× übereinander (Quer)
+                      </button>
+                      <button
+                        onClick={() => applyBoardLayoutPreset('landscape', 1, 1, 'xl')}
+                        className={`rounded-lg py-1.5 text-[11px] font-semibold ${boardOrientation === 'landscape' && boardCols === 1 && boardRows === 1 ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        1× riesig (Quer)
+                      </button>
+                      <button
+                        onClick={() => applyBoardLayoutPreset('landscape', 2, 2, 'lg')}
+                        className={`rounded-lg py-1.5 text-[11px] font-semibold ${boardOrientation === 'landscape' && boardCols === 2 && boardRows === 2 ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        4× (2×2 Quer)
+                      </button>
+                      <button
+                        onClick={() => applyBoardLayoutPreset('portrait', 2, 4, 'md')}
+                        className={`rounded-lg py-1.5 text-[11px] font-semibold ${boardOrientation === 'portrait' && boardCols === 2 && boardRows === 4 ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        8× (Hochformat)
+                      </button>
+                      <button
+                        onClick={() => applyBoardLayoutPreset('portrait', 2, 3, 'lg')}
+                        className={`rounded-lg py-1.5 text-[11px] font-semibold ${boardOrientation === 'portrait' && boardCols === 2 && boardRows === 3 ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        6× groß (Hoch)
+                      </button>
+                      <button
+                        onClick={() => applyBoardLayoutPreset('portrait', 2, 6, 'sm')}
+                        className={`rounded-lg py-1.5 text-[11px] font-semibold ${boardOrientation === 'portrait' && boardCols === 2 && boardRows === 6 ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        12× kompakt (Hoch)
+                      </button>
                     </div>
                   </div>
-                  {!boardPackAll && boardSetId === 'custom' && (
-                    <div>
-                      <label className="mb-1 block font-medium">Eigene Karten (1 Begriff pro Zeile)</label>
-                      <textarea rows={5} value={boardCustomText} onChange={(e) => setBoardCustomText(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-900" />
-                    </div>
+
+                  {/* Custom Orientation + Grid */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      onClick={() => setBoardOrientation(boardOrientation === 'landscape' ? 'portrait' : 'landscape')}
+                      className="rounded-lg border border-slate-200 py-1.5 font-medium dark:border-slate-700"
+                    >
+                      {boardOrientation === 'landscape' ? 'Quer' : 'Hoch'}
+                    </button>
+                    <label className="flex items-center justify-center gap-1 rounded-lg border border-slate-200 px-1.5 py-1 dark:border-slate-700">
+                      <span className="text-[10px] text-slate-500">Sp:</span>
+                      <select value={boardCols} onChange={(e) => setBoardCols(Number(e.target.value))} className="bg-transparent font-semibold outline-none">
+                        {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                    </label>
+                    <label className="flex items-center justify-center gap-1 rounded-lg border border-slate-200 px-1.5 py-1 dark:border-slate-700">
+                      <span className="text-[10px] text-slate-500">Rh:</span>
+                      <select value={boardRows} onChange={(e) => setBoardRows(Number(e.target.value))} className="bg-transparent font-semibold outline-none">
+                        {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <select value={boardFontSize} onChange={(e) => setBoardFontSize(e.target.value as 'sm' | 'md' | 'lg' | 'xl')} className={inputCls}>
+                      <option value="sm">Schrift: Klein</option>
+                      <option value="md">Schrift: Mittel</option>
+                      <option value="lg">Schrift: Groß</option>
+                      <option value="xl">Schrift: Riesig</option>
+                    </select>
+                    <select value={boardBorder} onChange={(e) => setBoardBorder(e.target.value as 'dashed' | 'solid' | 'none')} className={inputCls}>
+                      <option value="dashed">Gestrichelt</option>
+                      <option value="solid">Durchgezogen</option>
+                      <option value="none">Ohne Rahmen</option>
+                    </select>
+                    <select value={boardAlign} onChange={(e) => setBoardAlign(e.target.value as 'left' | 'center')} className={inputCls}>
+                      <option value="center">Zentriert</option>
+                      <option value="left">Linksbündig</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={boardShowIcon} onChange={(e) => setBoardShowIcon(e.target.checked)} className="accent-[var(--accent)]" /> Icons zeigen</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={boardShowHeader} onChange={(e) => setBoardShowHeader(e.target.checked)} className="accent-[var(--accent)]" /> Kopfzeile</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={boardShowCutNote} onChange={(e) => setBoardShowCutNote(e.target.checked)} className="accent-[var(--accent)]" /> Laminier-Hinweis</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={boardPackAll} onChange={(e) => setBoardPackAll(e.target.checked)} className="accent-[var(--accent)]" /> Alle 3 Sets drucken</label>
+                  </div>
+
+                  {boardShowHeader && (
+                    <input value={boardHeaderText} onChange={(e) => setBoardHeaderText(e.target.value)} placeholder="Kopfzeilentext" className={inputCls} />
                   )}
-                  <p className="text-[11px] text-slate-500">Tipp: Schwarz-weiß drucken („Tinte sparen“), laminieren, zuschneiden und hinten Magnetband aufkleben — perfekt für jede Tafel!</p>
+
+                  {!boardPackAll && (
+                    <>
+                      <div className="flex flex-wrap gap-1">
+                        {BOARD_CARD_SETS.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setBoardItems(makeBoardItemsFromSet(s.id))}
+                            className="rounded-md border border-slate-200 px-2 py-1 text-[10px] font-medium hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700"
+                          >
+                            Set laden: {s.label.split(' ')[0]}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold">Karten bearbeiten ({boardItems.length})</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBoardItems((prev) => [
+                                ...prev,
+                                { id: `bc-${Date.now()}`, label: 'Neue Karte', sub: '', iconKey: 'star' },
+                              ])
+                            }
+                            className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[10px] font-semibold text-white"
+                          >
+                            <Plus className="h-3 w-3" /> Karte
+                          </button>
+                        </div>
+                        <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                          {boardItems.map((item, idx) => (
+                            <div key={item.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2 space-y-1 dark:border-slate-700 dark:bg-slate-900/60">
+                              <div className="flex items-center gap-1">
+                                <input value={item.label} onChange={(e) => updateBoardItem(item.id, { label: e.target.value })} placeholder="Titel" className={inputCls} />
+                                <button type="button" onClick={() => moveBoardItem(idx, -1)} className="rounded p-1 text-slate-400 hover:text-slate-800"><ArrowUp className="h-3 w-3" /></button>
+                                <button type="button" onClick={() => moveBoardItem(idx, 1)} className="rounded p-1 text-slate-400 hover:text-slate-800"><ArrowDown className="h-3 w-3" /></button>
+                                <button type="button" onClick={() => setBoardItems((prev) => prev.filter((x) => x.id !== item.id))} className="rounded p-1 text-slate-400 hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
+                              </div>
+                              <div className="grid grid-cols-2 gap-1">
+                                <input value={item.sub} onChange={(e) => updateBoardItem(item.id, { sub: e.target.value })} placeholder="Untertitel (optional)" className={inputCls} />
+                                <select value={item.iconKey} onChange={(e) => updateBoardItem(item.id, { iconKey: e.target.value })} className={inputCls}>
+                                  {PRINT_ICON_OPTIONS.map((ic) => <option key={ic.id} value={ic.id}>{ic.label}</option>)}
+                                </select>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </>
               )}
 
+              {/* ROOM SIGNS — FULLY CUSTOMIZABLE */}
               {category === 'roomSigns' && (
                 <>
                   <div>
                     <label className="mb-1 block font-medium">Schnellvorlagen</label>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-1">
                       {ROOM_PRESETS.map((p) => (
                         <button
                           key={p.code}
@@ -1348,44 +2031,270 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
                             setRoomCode(p.code);
                             setRoomTitle(p.label);
                             setRoomSub(p.sub);
+                            setRoomIcon(p.icon);
                           }}
-                          className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700"
+                          className="rounded-md border border-slate-200 px-2 py-1 text-[10px] hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700"
                         >
                           {p.code}
                         </button>
                       ))}
                     </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block font-medium">Raumnummer / Kurzname</label>
-                    <input value={roomCode} onChange={(e) => setRoomCode(e.target.value)} placeholder="z. B. Raum E10" className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {([
+                      { id: 'banner', label: 'Balken-Klassik' },
+                      { id: 'solid', label: 'Vollflächig' },
+                      { id: 'minimal', label: 'Minimal Rahmen' },
+                      { id: 'stripe', label: 'Seitenstreifen' },
+                    ] as const).map((st) => (
+                      <button key={st.id} onClick={() => setRoomStyle(st.id)} className={`rounded-lg py-1.5 text-[11px] font-medium ${roomStyle === st.id ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>{st.label}</button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([1, 2, 4] as const).map((n) => (
+                      <button key={n} onClick={() => setRoomPerPage(n)} className={`rounded-lg py-1.5 text-[11px] font-medium ${roomPerPage === n ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>{n}× / A4</button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button onClick={() => setRoomOrientation(roomOrientation === 'landscape' ? 'portrait' : 'landscape')} className="rounded-lg border border-slate-200 py-1.5 text-[11px] font-medium dark:border-slate-700">{roomOrientation === 'landscape' ? 'A4 Quer' : 'A4 Hoch'}</button>
+                    <select value={roomBorderStyle} onChange={(e) => setRoomBorderStyle(e.target.value as 'solid' | 'dashed' | 'double')} className={inputCls}>
+                      <option value="solid">Linie</option>
+                      <option value="dashed">Gestrichelt</option>
+                      <option value="double">Doppelt</option>
+                    </select>
+                    <select value={roomFontScale} onChange={(e) => setRoomFontScale(e.target.value as 'normal' | 'large' | 'huge')} className={inputCls}>
+                      <option value="normal">Normal</option>
+                      <option value="large">Groß</option>
+                      <option value="huge">Riesig</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Raumnummer</label>
+                      <input value={roomCode} onChange={(e) => setRoomCode(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Symbol</label>
+                      <select value={roomIcon} onChange={(e) => setRoomIcon(e.target.value)} className={inputCls}>
+                        {PRINT_ICON_OPTIONS.map((ic) => <option key={ic.id} value={ic.id}>{ic.label}</option>)}
+                      </select>
+                    </div>
                   </div>
                   <div>
                     <label className="mb-1 block font-medium">Raumbezeichnung</label>
-                    <input value={roomTitle} onChange={(e) => setRoomTitle(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <input value={roomTitle} onChange={(e) => setRoomTitle(e.target.value)} className={inputCls} />
                   </div>
                   <div>
                     <label className="mb-1 block font-medium">Etage / Gebäude</label>
-                    <input value={roomSub} onChange={(e) => setRoomSub(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <input value={roomSub} onChange={(e) => setRoomSub(e.target.value)} className={inputCls} />
                   </div>
                   <div>
-                    <label className="mb-1 block font-medium">Zusatzzeile (z. B. Lehrkraft)</label>
-                    <input value={roomTeacherLine} onChange={(e) => setRoomTeacherLine(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-900" />
+                    <label className="mb-1 block font-medium">Zusatzzeile (Lehrkraft / Motto)</label>
+                    <input value={roomTeacherLine} onChange={(e) => setRoomTeacherLine(e.target.value)} className={inputCls} />
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button onClick={() => setRoomPerPage(1)} className={`rounded-lg py-1.5 font-medium ${roomPerPage === 1 ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>1× groß (quer)</button>
-                    <button onClick={() => setRoomPerPage(2)} className={`rounded-lg py-1.5 font-medium ${roomPerPage === 2 ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>2× auf A4</button>
+                  <div>
+                    <label className="mb-1 block font-medium">Hinweis-Schildchen (optional)</label>
+                    <input value={roomNoteLine} onChange={(e) => setRoomNoteLine(e.target.value)} placeholder="z. B. Bitte anklopfen!" className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Fußzeile</label>
+                    <input value={roomFooterText} onChange={(e) => setRoomFooterText(e.target.value)} className={inputCls} />
                   </div>
                 </>
               )}
 
+              {/* STATION SIGNS */}
               {category === 'stationSigns' && (
                 <div>
                   <label className="mb-1 block font-medium">4 Schilder (eine Zeile pro Schild)</label>
-                  <textarea rows={4} value={stationTitles} onChange={(e) => setStationTitles(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-900" />
+                  <textarea rows={4} value={stationTitles} onChange={(e) => setStationTitles(e.target.value)} className={inputCls} />
                 </div>
               )}
 
+              {/* FOLDER COVERS (ORDNER-DECKBLÄTTER) */}
+              {category === 'folderCovers' && (
+                <>
+                  <div>
+                    <label className="mb-1 block font-medium">Design-Stil</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {([
+                        { id: 'geometric', label: 'Geometrisch' },
+                        { id: 'editorial', label: 'Clean Editorial' },
+                        { id: 'pastel', label: 'Kreativ Pastell' },
+                        { id: 'grid', label: 'Karo / Modern' },
+                        { id: 'classic', label: 'Klassik Rahmen' },
+                      ] as const).map((st) => (
+                        <button key={st.id} onClick={() => setCoverStyle(st.id)} className={`rounded-lg py-1.5 text-[11px] font-medium ${coverStyle === st.id ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>{st.label}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Fach-Schnellwahl</label>
+                    <div className="flex flex-wrap gap-1">
+                      {SUBJECT_COVER_PRESETS.map((p) => (
+                        <button
+                          key={p.name}
+                          type="button"
+                          onClick={() => {
+                            setCoverBatchSubjects([]);
+                            setCoverSubject(p.name);
+                            setCoverSubtitle(p.sub);
+                            setCoverIcon(p.icon);
+                            setAccentColor(p.color);
+                          }}
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${coverSubject === p.name && coverBatchSubjects.length === 0 ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 hover:border-[var(--accent)] dark:border-slate-700'}`}
+                        >
+                          {p.name.split(' /')[0]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Fach / Haupttitel</label>
+                      <input value={coverSubject} onChange={(e) => setCoverSubject(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Icon</label>
+                      <select value={coverIcon} onChange={(e) => setCoverIcon(e.target.value)} className={inputCls}>
+                        {PRINT_ICON_OPTIONS.map((ic) => <option key={ic.id} value={ic.id}>{ic.label}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Kopf-Schlagwort</label>
+                    <input value={coverKicker} onChange={(e) => setCoverKicker(e.target.value)} placeholder="z. B. MEIN ORDNER / HEFTER" className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Untertitel</label>
+                    <input value={coverSubtitle} onChange={(e) => setCoverSubtitle(e.target.value)} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Schülername (leer = Linie)</label>
+                    <input value={coverStudentName} onChange={(e) => setCoverStudentName(e.target.value)} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Zusatzhinweis unten (optional)</label>
+                    <input value={coverExtraNote} onChange={(e) => setCoverExtraNote(e.target.value)} placeholder="z. B. Bitte immer sauber abheften!" className={inputCls} />
+                  </div>
+                  <div className="space-y-1 text-[11px]">
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={coverPunchMargin} onChange={(e) => setCoverPunchMargin(e.target.checked)} className="accent-[var(--accent)]" /> Lochrand links beachten (Ordner-Abheftung)</label>
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={coverShowStudentBox} onChange={(e) => setCoverShowStudentBox(e.target.checked)} className="accent-[var(--accent)]" /> Namensfeld anzeigen</label>
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={coverShowSchoolHeader} onChange={(e) => setCoverShowSchoolHeader(e.target.checked)} className="accent-[var(--accent)]" /> Schulname oben anzeigen</label>
+                  </div>
+
+                  {/* Multi-subject batch print */}
+                  <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-900/60">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold">Satz drucken ({coverBatchSubjects.length} Fächer)</span>
+                      {coverBatchSubjects.length > 0 && (
+                        <button type="button" onClick={() => setCoverBatchSubjects([])} className="text-red-500 hover:underline">Zurücksetzen</button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {SUBJECT_COVER_PRESETS.slice(0, 10).map((p) => {
+                        const sel = coverBatchSubjects.includes(p.name);
+                        return (
+                          <button
+                            key={p.name}
+                            type="button"
+                            onClick={() =>
+                              setCoverBatchSubjects((prev) =>
+                                prev.includes(p.name) ? prev.filter((x) => x !== p.name) : [...prev, p.name]
+                              )
+                            }
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${sel ? 'bg-[var(--accent)] text-white' : 'bg-white border border-slate-200 dark:bg-slate-800 dark:border-slate-700'}`}
+                          >
+                            {sel ? '✓ ' : '+ '}{p.name.split(' /')[0]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* TABLE OF CONTENTS (INHALTSVERZEICHNIS) */}
+              {category === 'tableOfContents' && (
+                <>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([
+                      { id: 'modern', label: 'Modern' },
+                      { id: 'classic', label: 'Klassik' },
+                      { id: 'minimal', label: 'Minimal' },
+                    ] as const).map((st) => (
+                      <button key={st.id} onClick={() => setTocStyle(st.id)} className={`rounded-lg py-1.5 font-medium ${tocStyle === st.id ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}>{st.label}</button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-medium">Überschrift</label>
+                      <input value={tocTitle} onChange={(e) => setTocTitle(e.target.value)} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium">Fach</label>
+                      <input value={tocSubject} onChange={(e) => setTocSubject(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Untertitel</label>
+                    <input value={tocSubtitle} onChange={(e) => setTocSubtitle(e.target.value)} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="mb-1 flex justify-between font-medium"><span>Anzahl Zeilen</span><span className="font-mono-tabular">{tocRowCount}</span></label>
+                    <input type="range" min={10} max={30} value={tocRowCount} onChange={(e) => setTocRowCount(Number(e.target.value))} className="w-full accent-[var(--accent)]" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={tocShowNo} onChange={(e) => setTocShowNo(e.target.checked)} className="accent-[var(--accent)]" /> Nr.-Spalte</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={tocShowDate} onChange={(e) => setTocShowDate(e.target.checked)} className="accent-[var(--accent)]" /> Datum</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={tocShowKind} onChange={(e) => setTocShowKind(e.target.checked)} className="accent-[var(--accent)]" /> Art (AB/Test)</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={tocShowPage} onChange={(e) => setTocShowPage(e.target.checked)} className="accent-[var(--accent)]" /> Seite</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={tocShowDone} onChange={(e) => setTocShowDone(e.target.checked)} className="accent-[var(--accent)]" /> Häkchen ✓</label>
+                    <label className="flex items-center gap-1.5"><input type="checkbox" checked={tocPunchMargin} onChange={(e) => setTocPunchMargin(e.target.checked)} className="accent-[var(--accent)]" /> Lochrand links</label>
+                  </div>
+                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-semibold dark:border-slate-700 dark:bg-slate-900">
+                    <input type="checkbox" checked={tocIncludeCover} onChange={(e) => setTocIncludeCover(e.target.checked)} className="accent-[var(--accent)]" />
+                    Passendes Deckblatt direkt davor drucken (2 Seiten)
+                  </label>
+
+                  {/* Optional prefilled rows */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold">Einträge vorausfüllen ({tocRows.length})</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTocRows((prev) => [...prev, { date: '', title: '', kind: 'AB', page: String(prev.length + 1) }])
+                        }
+                        className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[10px] font-semibold text-white"
+                      >
+                        <Plus className="h-3 w-3" /> Zeile
+                      </button>
+                    </div>
+                    {tocRows.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">Leer lassen = Blanko-Inhaltsverzeichnis zum Ausfüllen per Hand.</p>
+                    ) : (
+                      <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                        {tocRows.map((row, idx) => (
+                          <div key={idx} className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900/60">
+                            <div className="flex items-center gap-1">
+                              <input value={row.title} onChange={(e) => setTocRows((prev) => prev.map((r, i) => (i === idx ? { ...r, title: e.target.value } : r)))} placeholder="Thema / Blatt" className={inputCls} />
+                              <button type="button" onClick={() => setTocRows((prev) => prev.filter((_, i) => i !== idx))} className="rounded p-1 text-slate-400 hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1">
+                              <input value={row.date} onChange={(e) => setTocRows((prev) => prev.map((r, i) => (i === idx ? { ...r, date: e.target.value } : r)))} placeholder="Datum" className={inputCls} />
+                              <input value={row.kind} onChange={(e) => setTocRows((prev) => prev.map((r, i) => (i === idx ? { ...r, kind: e.target.value } : r)))} placeholder="Art" className={inputCls} />
+                              <input value={row.page} onChange={(e) => setTocRows((prev) => prev.map((r, i) => (i === idx ? { ...r, page: e.target.value } : r)))} placeholder="S." className={inputCls} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* NAME TENTS */}
               {category === 'nameTents' && (
                 <>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1394,15 +2303,16 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
                   </div>
                   <div>
                     <label className="mb-1 block font-medium">Namen (optional, sonst blanko zum Beschriften)</label>
-                    <textarea rows={3} value={nameTentText} onChange={(e) => setNameTentText(e.target.value)} placeholder="Anna&#10;Ben&#10;Clara" className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-900" />
+                    <textarea rows={3} value={nameTentText} onChange={(e) => setNameTentText(e.target.value)} placeholder={'Anna\nBen\nClara'} className={inputCls} />
                   </div>
                 </>
               )}
 
+              {/* LABELS */}
               {category === 'labels' && (
                 <div>
                   <label className="mb-1 block font-medium">Fächer (je Zeile ein Etikett, 8–10× pro A4)</label>
-                  <textarea rows={6} value={labelSubjectsText} onChange={(e) => setLabelSubjectsText(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-900" />
+                  <textarea rows={6} value={labelSubjectsText} onChange={(e) => setLabelSubjectsText(e.target.value)} className={inputCls} />
                 </div>
               )}
             </div>
@@ -1411,8 +2321,8 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
           {/* Live A4 Preview Pane */}
           <div className="flex flex-1 items-start justify-center overflow-auto bg-[#e9ecf2] p-6 dark:bg-[#0b0d12]">
             <div
-              className={`w-full overflow-hidden rounded-lg bg-white p-4 shadow-xl ${
-                printHtmlPayload.landscape ? 'max-w-[780px] aspect-[297/210]' : 'max-w-[560px] aspect-[210/297]'
+              className={`w-full overflow-hidden rounded-lg bg-white p-3 shadow-xl ${
+                printHtmlPayload.landscape ? 'max-w-[820px] aspect-[297/210]' : 'max-w-[580px] aspect-[210/297]'
               }`}
               style={{
                 backgroundColor: effectiveFill || '#ffffff',
@@ -1421,7 +2331,7 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
             >
               <iframe
                 title="Druckvorschau"
-                srcDoc={`<!doctype html><html lang="de"><head><meta charset="utf-8"/><style>body{margin:0;padding:8px;font-family:"Plus Jakarta Sans",Arial,sans-serif;color:#0f172a;transform-origin:top left;zoom:${printHtmlPayload.landscape ? '0.68' : '0.68'};}*{box-sizing:border-box;}</style></head><body>${printHtmlPayload.html}</body></html>`}
+                srcDoc={`<!doctype html><html lang="de"><head><meta charset="utf-8"/><style>body{margin:0;padding:8px;font-family:"Plus Jakarta Sans",Inter,Arial,sans-serif;color:#0f172a;zoom:${printHtmlPayload.landscape ? '0.67' : '0.66'};}*{box-sizing:border-box;}</style></head><body>${printHtmlPayload.html}</body></html>`}
                 className="h-full w-full border-0"
               />
             </div>
