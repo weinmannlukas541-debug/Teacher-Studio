@@ -65,6 +65,7 @@ import { BooksModule } from './modules/BooksModule';
 import { ClassbookModule } from './modules/ClassbookModule';
 import { PrintShopModule } from './modules/PrintShopModule';
 import { PrinterTesterModule } from './modules/PrinterTesterModule';
+import { ReportAverageModule } from './modules/ReportAverageModule';
 import { ExtrasModule } from './modules/ExtrasModule';
 import { SettingsModule } from './modules/SettingsModule';
 
@@ -79,6 +80,7 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ clas
   { id: 'classes', label: 'Klassen', icon: Users },
   { id: 'students', label: 'Schüler', icon: GraduationCap },
   { id: 'grades', label: 'Noten', icon: Award },
+  { id: 'reportAverage', label: 'Zeugnisrechner', icon: Calculator },
   { id: 'certificates', label: 'Zeugnisse', icon: ScrollText },
   { id: 'calendar', label: 'Kalender', icon: CalendarDays },
   { id: 'tasks', label: 'Aufgaben', icon: CheckSquare },
@@ -592,6 +594,15 @@ export default function App() {
               onChangeGrades={(grades) => setWorkspace((prev) => (prev ? { ...prev, grades } : prev))}
               onChangeSettings={(settings) => setWorkspace((prev) => (prev ? { ...prev, settings } : prev))}
               onOpenGradeCalculator={() => setGradeCalcOpen(true)}
+            />
+          )}
+
+          {activeModule === 'reportAverage' && (
+            <ReportAverageModule
+              schoolName={workspace.settings.schoolName}
+              teacherName={workspace.settings.teacherName}
+              inkSaver={inkSaver}
+              onToggleInkSaver={() => setInkSaver((v) => !v)}
             />
           )}
 

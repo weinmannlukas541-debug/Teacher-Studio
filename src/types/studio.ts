@@ -9,6 +9,7 @@ export type ModuleId =
   | 'classes'
   | 'students'
   | 'grades'
+  | 'reportAverage'
   | 'certificates'
   | 'calendar'
   | 'tasks'
