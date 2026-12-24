@@ -111,7 +111,7 @@ function openPrintIframe(title: string, bodyHtml: string) {
   .dr-page {
     width: 210mm;
     height: 297mm;
-    padding: 8mm 12mm;
+    padding: 7mm 11mm;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
@@ -120,16 +120,16 @@ function openPrintIframe(title: string, bodyHtml: string) {
   }
   .dr-page:last-child { page-break-after: auto; }
   .dr-slot {
-    height: 132mm;
+    height: 134mm;
     display: flex;
     flex-direction: column;
   }
   .dr-cut {
-    height: 16mm;
+    height: 14mm;
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 8.5pt;
+    font-size: 8pt;
     color: #64748b;
   }
   .dr-cut-line {
@@ -140,77 +140,77 @@ function openPrintIframe(title: string, bodyHtml: string) {
     flex: 1;
     border: 1.5px solid #0f172a;
     border-radius: 6px;
-    padding: 4.5mm 6mm 3.5mm;
+    padding: 3.6mm 5.5mm 2.8mm;
     display: flex;
     flex-direction: column;
-    gap: 2.3mm;
+    gap: 1.7mm;
     background: #fff;
   }
   .dr-bw { border-color: #0f172a; }
   .dr-head {
     display: flex;
     flex-direction: column;
-    gap: 1.2mm;
-    padding-bottom: 2mm;
+    gap: 0.9mm;
+    padding-bottom: 1.5mm;
   }
   .dr-head-left {
     display: flex;
     align-items: center;
-    gap: 3mm;
+    gap: 2.5mm;
   }
   .dr-stamp {
-    font-size: 8pt;
+    font-size: 7.4pt;
     font-weight: 800;
     letter-spacing: 0.08em;
-    padding: 0.7mm 2.2mm;
+    padding: 0.5mm 2mm;
     border-radius: 3px;
     white-space: nowrap;
   }
   .dr-title {
-    font-size: 12.5pt;
+    font-size: 11.4pt;
     font-weight: 800;
     color: #0f172a;
   }
   .dr-meta {
-    font-size: 8pt;
+    font-size: 7.5pt;
     color: #475569;
   }
   .dr-story {
-    font-size: 9.2pt;
-    line-height: 1.38;
+    font-size: 8.5pt;
+    line-height: 1.3;
     color: #0f172a;
   }
   .dr-clues {
-    font-size: 8.3pt;
-    line-height: 1.32;
-    padding: 1.5mm 2.5mm;
+    font-size: 7.8pt;
+    line-height: 1.24;
+    padding: 1.2mm 2.2mm;
     border-left: 2.5px solid #334155;
     background: #f8fafc;
     display: flex;
     flex-direction: column;
-    gap: 0.4mm;
+    gap: 0.2mm;
   }
   .dr-bw .dr-clues { background: #fff; border-left-color: #0f172a; }
   .dr-section-label {
-    font-size: 7.5pt;
+    font-size: 7pt;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.09em;
     color: #334155;
-    margin-top: 0.4mm;
+    margin-top: 0.2mm;
   }
   .dr-witnesses {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    padding: 2mm 3mm;
+    padding: 1.6mm 2.6mm;
     display: flex;
     flex-direction: column;
-    gap: 1.1mm;
+    gap: 0.7mm;
   }
   .dr-bw .dr-witnesses { border-color: #0f172a; }
   .dr-witness {
-    font-size: 8.5pt;
-    line-height: 1.3;
+    font-size: 7.9pt;
+    line-height: 1.24;
   }
   .dr-wname {
     font-weight: 700;
@@ -219,25 +219,26 @@ function openPrintIframe(title: string, bodyHtml: string) {
   .dr-questions {
     display: flex;
     flex-direction: column;
-    gap: 2.4mm;
-    margin-top: 0.2mm;
+    gap: 1.45mm;
+    margin-top: 0.1mm;
   }
   .dr-qtext {
-    font-size: 8.7pt;
+    font-size: 8pt;
     font-weight: 700;
-    margin-bottom: 1.2mm;
+    line-height: 1.22;
+    margin-bottom: 0.5mm;
   }
   .dr-line {
     border-bottom: 1px dotted #475569;
-    height: 5.5mm;
+    height: 4.1mm;
   }
   .dr-footer {
     margin-top: auto;
-    padding-top: 1.5mm;
+    padding-top: 1.2mm;
     border-top: 1px solid #e2e8f0;
     display: flex;
     justify-content: space-between;
-    font-size: 7.6pt;
+    font-size: 7.2pt;
     color: #475569;
   }
   .dr-sol-page {

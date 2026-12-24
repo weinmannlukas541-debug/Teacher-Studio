@@ -47,10 +47,13 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
     ],
     questions: [
       'Wer hat den Pokal mitgenommen?',
-      'Woran erkennt man sofort, dass die Ausrede nicht stimmt?',
+      'Wie viele Minuten war Lukas wirklich weg – und passt das zu seiner Aussage?',
+      'Wieso scheiden Mia und Jonas als Täter sicher aus?',
+      'Welche zwei Spuren im Schulhaus sind wichtig?',
+      'Wo würdest du zuerst nach dem Pokal suchen?',
     ],
     solution:
-      'Lukas war es. Er behauptet, nur 2 Minuten weg gewesen zu sein, fehlte laut Sportlehrer aber 13 Minuten (10:04–10:17 Uhr) – genau in der Tatzeit. Außerdem fehlt ihm sein linker schwarzer Fahrradhandschuh, der auf dem Fensterbrett lag.',
+      '1) Lukas. 2) 13 Minuten (10:04–10:17 Uhr) statt 2 Minuten – genau in der Tatzeit 10:05–10:15 Uhr. 3) Mia hat Frau Kleins Bestätigung, Jonas hat zwei Ausleihstempel (10:08 & 10:14). 4) Der linke schwarze Fahrradhandschuh und die grüne Kreidespur. 5) In Lukas’ Spind, Sporttasche oder Fahrradkorb.',
   },
   {
     id: 'fall-02',
@@ -78,9 +81,12 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
     questions: [
       'Wer lügt eindeutig?',
       'Warum kann diese Aussage niemals stimmen?',
+      'Wie lange dauerte der Stromausfall genau?',
+      'Welcher Hinweis von Max passt zur Lügnerin?',
+      'Warum ist Herr Webers Aussage dagegen glaubwürdig?',
     ],
     solution:
-      'Frau Klein lügt. Ohne Strom läuft kein Fernseher – also konnte sie zwischen 19:00 und 19:30 Uhr nicht auf dem Sofa fernsehen. Wahrscheinlich war sie selbst draußen im Flur am Paket.',
+      '1) Frau Klein. 2) Ein normaler Fernseher läuft ohne Strom nicht. 3) 30 Minuten (19:00–19:30 Uhr). 4) Er sah eine Frau mit Pantoffeln direkt vor Wohnung 4. 5) Eine Kerze und ein Buch brauchen keinen Strom.',
   },
   {
     id: 'fall-03',
@@ -107,10 +113,13 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
     ],
     questions: [
       'Hat wirklich ein Einbrecher von außen zugeschlagen?',
-      'Welches Detail verrät sofort die Wahrheit?',
+      'Wohin fallen Scherben, wenn man eine Scheibe von außen einwirft?',
+      'Was verrät dir das fehlende Tatwerkzeug (kein Stein)?',
+      'Welches Motiv könnte Herr Vogel für den Trick haben?',
+      'Welche Frage sollte Detektivin Berg Frau Graf noch stellen?',
     ],
     solution:
-      'Nein – Herr Vogel hat die Scheibe selbst von innen eingeschlagen (z. B. für die Versicherung). Wenn eine Scheibe von außen eingeworfen wird, fliegen die Glasscherben nach innen in den Laden, nicht nach draußen auf den Gehweg.',
+      '1) Nein, Herr Vogel hat sie selbst von innen kaputtgeschlagen. 2) Nach innen in den Laden. 3) Es gab gar keinen Stein von draußen – die Geschichte ist erfunden. 4) Z. B. Versicherungsbetrug oder eigenes Verschulden vertuschen. 5) Ob sie jemanden vor dem Kiosk gesehen oder Herrn Vogel früh im Laden bemerkt hat.',
   },
   {
     id: 'fall-04',
@@ -140,11 +149,14 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
       },
     ],
     questions: [
-      'Wer hat den Comic genommen?',
+      'Wer hat den Comic gestohlen?',
+      'Warum passt Ben nicht zum Schuhabdruck?',
       'Warum war Emma trotz passender Schuhe eine falsche Fährte?',
+      'Welches Beweisstück überführt den Täter am deutlichsten?',
+      'Was sollte man als Nächstes überprüfen (z. B. beim Rucksack)?',
     ],
     solution:
-      'Felix war es. Seine Schuhe passen exakt zum Abdruck, er hat keinen Zeugen für sein Alibi und die abgerissene Ecke von Seite 142 steckte in seiner Federmappe. Emma ist durch den Zahnarzt-Stempel eindeutig entlastet.',
+      '1) Felix. 2) Ben hat Größe 42 und Streifenprofil statt 39 mit Sternenprofil. 3) Emma hat ein gestempeltes Zahnarzt-Alibi (13:10–13:45 Uhr). 4) Die abgerissene Ecke von Seite 142 in Felix’ Federmappe. 5) Ob Felix einen roten Rucksack besitzt und ob die Ecke exakt zur Seite 142 passt.',
   },
   {
     id: 'fall-05',
@@ -175,10 +187,13 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
     ],
     questions: [
       'Wer hat die Kekse gegessen?',
-      'Nenne mindestens zwei Beweise, die es zeigen.',
+      'Welcher Satz widerspricht direkt Toms Beobachtung?',
+      'Warum scheiden Mila und Leon wegen der Tinte aus?',
+      'Wohin führt die Krümelspur genau?',
+      'Welche zwei Sachspuren liegen zusätzlich an der Dose?',
     ],
     solution:
-      'Sina hat die Kekse gegessen. Die Krümel führen zu ihrem Platz (Reihe 3 links), ihr blauer Füller ist ausgelaufen, sie behauptet fälschlich, nicht im Zimmer gewesen zu sein – und Tom hat sie um 11:38 Uhr direkt vor der Dose gesehen.',
+      '1) Sina. 2) Sina sagt, sie habe das Zimmer nicht betreten – Tom sah sie aber um 11:38 Uhr direkt vor der Dose. 3) Mila nutzt Bleistift, Leon einen schwarzen Gelstift. 4) Bis Reihe 3, Platz links (Sinas Platz). 5) Blaue Tinte auf dem Deckel und eine gelbe Büroklammer daneben.',
   },
   {
     id: 'fall-06',
@@ -204,11 +219,14 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
       },
     ],
     questions: [
+      'Durch welches Tor ist der Dieb geflohen – und woher weißt du das?',
       'Wann wäre man frühestens beim Bäcker, wenn man bis zum Osttor zu Fuß geht?',
-      'Wer war der Fahrraddieb und warum?',
+      'Wie viele Minuten dauert die Fahrt, wenn man sofort ab dem Ständer radelt?',
+      'Was verrät das nicht aufgebrochene Zahlenschloss über den Täter?',
+      'Wer ist der Dieb und welches Kleidungsstück beweist es?',
     ],
     solution:
-      'David war es. Zu Fuß bis zum Osttor + Rad bis zum Bäcker dauert 6 + 6 = 12 Minuten (Ankunft 15:17 Uhr). Das Rad war aber schon nach 8 Minuten (15:13 Uhr) dort – er fuhr also sofort ab dem Ständer los. Zudem passt der Jackenfetzen am Zaun zu seinem Riss.',
+      '1) Osttor (Südtor-Kamera zeigt kein rotes Rad; Jackenfetzen hängt am Osttor). 2) 15:05 + 6 + 6 = 15:17 Uhr. 3) 2 + 6 = 8 Minuten (Ankunft genau 15:13 Uhr!). 4) Der Dieb kannte den Zahlencode – also vermutlich jemand aus der Schule. 5) David (graue Regenjacke mit Riss am Ärmel).',
   },
   {
     id: 'fall-07',
@@ -234,11 +252,14 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
       },
     ],
     questions: [
+      'Woran erkennt man chemisch, dass die Flüssigkeit eine Säure ist?',
+      'Wie viele Minuten regnete es bereits, als Marco angeblich um 17:30 Uhr ging?',
+      'Warum war das Kürzel „M.“ im Kittel zunächst eine Falle?',
+      'Wer ist zweifelsfrei entlastet – und wodurch?',
       'Wer hat das Reagenzglas umgestoßen?',
-      'Welche zwei Hinweise entlarven die Lüge?',
     ],
     solution:
-      'Marco war es. Es regnete bereits seit 17:15 Uhr – seine Aussage, um 17:30 Uhr sei es noch trocken gewesen, ist eine Lüge. Marie ist durch ihr Zugticket entlastet und Lukas’ Seifenlauge passt nicht zur Essigsäure.',
+      '1) Sie riecht nach Essig und färbt blaues Lackmuspapier rot (pH < 7). 2) 15 Minuten (17:15–17:30 Uhr). 3) Sowohl Marco als auch Marie haben das Kürzel „M.“. 4) Marie (Zugticket 17:20 im Nachbarort) und Lukas (Seifenlauge ist alkalisch, nicht sauer). 5) Marco.',
   },
   {
     id: 'fall-08',
@@ -269,10 +290,13 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
     ],
     questions: [
       'Wer hat den falschen Brief geschrieben?',
-      'Finde alle Fehler im Zitat aus dem Brief.',
+      'Finde alle drei Schreib-/Datumsfehler im Zitat aus dem Brief.',
+      'Was verrät die fehlende Briefmarke über den Absender?',
+      'Welche zwei Gegenstände/Gewohnheiten passen außerdem genau zu Celine?',
+      'Warum kann Amelie es nicht gewesen sein?',
     ],
     solution:
-      'Celine hat den Brief geschrieben – fünf Merkmale passen genau (lila Fineliner, Dreiecksfaltung, „05/14“, „villeicht“, „seid gestern“). Richtig wäre: „14.05.“, „vielleicht“ und „seit gestern“.',
+      '1) Celine. 2) „05/14“ → „14.05.“, „villeicht“ → „vielleicht“, „seid gestern“ → „seit gestern“. 3) Der Brief kam nicht per Post, sondern wurde direkt in der Schule eingeworfen. 4) Lila Fineliner im Mäppchen und Dreiecksfaltung. 5) Sie schreibt mit blauem Füller und nutzt das normale Format „14.05.“.',
   },
   {
     id: 'fall-09',
@@ -297,10 +321,13 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
     ],
     questions: [
       'Wem gehört der rote Rucksack mit dem Katzen-Anhänger?',
-      'In welcher Reihe sitzen Ben und Clara?',
+      'In welcher Reihe sitzt Ben – und welche Farbe hat sein Rucksack?',
+      'Welcher Anhänger hängt an Bens Rucksack?',
+      'Welche beiden Personen stehen durch die Hinweise sofort fest?',
+      'Wer sitzt genau hinter Anna?',
     ],
     solution:
-      'Clara gehört der rote Rucksack mit dem Katzen-Anhänger (Reihe 3). Auflösung: Reihe 1 = Anna (blau, Schlüssel) · Reihe 2 = Ben (schwarz, Stern) · Reihe 3 = Clara (rot, Katze) · Reihe 4 = David (grün, Fußball).',
+      '1) Clara (Reihe 3). 2) Reihe 2, schwarzer Rucksack. 3) Stern-Anhänger (da Ben keine Katze trägt). 4) Anna (Reihe 1: blau, Schlüssel) und David (Reihe 4: grün, Fußball). 5) Ben (Reihe 2).',
   },
   {
     id: 'fall-10',
@@ -333,9 +360,12 @@ export const DETECTIVE_RIDDLES: DetectiveRiddle[] = [
     ],
     questions: [
       'Wie lautet der 4-stellige Tresorcode?',
-      'Wer hat den Streich gespielt (lies die Rückwärtsschrift)?',
+      'Was ergibt die Quersumme der vier Code-Ziffern (Kontrolle)?',
+      'Was heißt die Rückwärtsschrift „SE RAW OMIT“ richtig gelesen?',
+      'Warum scheiden Jana und Olli als Scherzkeks aus?',
+      'Wie viel € bekommt jeder, wenn die 186 € gleichmäßig durch 6 geteilt werden?',
     ],
     solution:
-      'Tresorcode: 7-4-3-2 (3+4 = 7 · Kuch[e]nv[e]rkauf bringt vi[e]l G[e]ld = 4 · 24÷8 = 3 · 12−10 = 2). Rückwärts gelesen heißt „SE RAW OMIT“: „TIMO WAR ES“ – Timo hat den Streich gespielt!',
+      '1) 7-4-3-2 (3+4=7 · Kuch[e]nv[e]rkauf bringt vi[e]l G[e]ld=4 · 24÷8=3 · 12−10=2). 2) 7+4+3+2 = 16. 3) „TIMO WAR ES“. 4) Jana war ab 14 Uhr krank, Olli hat die Quittung ordentlich abgegeben. 5) 186 € ÷ 6 = 31 € pro Person.',
   },
 ];
