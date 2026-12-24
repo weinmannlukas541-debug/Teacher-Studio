@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileText,
+  Image as ImageIcon,
   Layers,
   Presentation,
   Printer,
@@ -14,6 +15,7 @@ import {
 import { TopicPackSpec } from '../data/subjectTopicPacks';
 import {
   estimateTopicPackPages,
+  printSingleDiagramFromPack,
   printSingleExamFromPack,
   printSingleWorksheetFromPack,
   printTopicPack,
@@ -48,10 +50,19 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
     () => content.kurztests.map((_, idx) => idx),
     [content.kurztests]
   );
+  const packDiagrams = useMemo(() => pack.diagrams || [], [pack.diagrams]);
+  const allDiagIndices = useMemo(
+    () => packDiagrams.map((_, idx) => idx),
+    [packDiagrams]
+  );
 
   const [wsSelected, setWsSelected] = useState<number[]>(() =>
     initialPreset === 'exams' ? [] : allWsIndices
   );
+  const [diagSelected, setDiagSelected] = useState<number[]>(() =>
+    initialPreset === 'exams' ? [] : allDiagIndices
+  );
+  const [includeDiagramWordBank, setIncludeDiagramWordBank] = useState<boolean>(true);
   const [ktSelected, setKtSelected] = useState<number[]>(() =>
     initialPreset === 'worksheets' ? [] : allKtIndices
   );
@@ -75,6 +86,8 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
     includeBoardNote,
     includeExamTopics,
     worksheetIndices: wsSelected,
+    diagramIndices: diagSelected,
+    includeDiagramWordBank,
     kurztestIndices: ktSelected,
     includeKlassenarbeit,
     includeSolutions,
@@ -84,6 +97,7 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
   const pageCount = estimateTopicPackPages(content, options);
   const itemCount =
     wsSelected.length +
+    diagSelected.length +
     ktSelected.length +
     (includeKlassenarbeit ? 1 : 0) +
     (includeBoardNote ? 1 : 0) +
@@ -102,6 +116,7 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
   const applyPreset = (preset: 'worksheets' | 'bundle' | 'full' | 'none') => {
     if (preset === 'worksheets') {
       setWsSelected(allWsIndices);
+      setDiagSelected(allDiagIndices);
       setKtSelected([]);
       setIncludeKlassenarbeit(false);
       setIncludeBoardNote(false);
@@ -109,6 +124,7 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
       setIncludeCoverSheet(false);
     } else if (preset === 'bundle') {
       setWsSelected(allWsIndices);
+      setDiagSelected(allDiagIndices);
       setKtSelected(allKtIndices);
       setIncludeKlassenarbeit(true);
       setIncludeBoardNote(false);
@@ -116,6 +132,7 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
       setIncludeCoverSheet(false);
     } else if (preset === 'full') {
       setWsSelected(allWsIndices);
+      setDiagSelected(allDiagIndices);
       setKtSelected(allKtIndices);
       setIncludeKlassenarbeit(true);
       setIncludeBoardNote(true);
@@ -123,6 +140,7 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
       setIncludeCoverSheet(true);
     } else {
       setWsSelected([]);
+      setDiagSelected([]);
       setKtSelected([]);
       setIncludeKlassenarbeit(false);
       setIncludeBoardNote(false);
@@ -289,6 +307,91 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
               })}
             </div>
           </div>
+
+          {/* Section 1b: Schaubilder zum Beschriften */}
+          {packDiagrams.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  <ImageIcon className="h-4 w-4 text-[var(--accent)]" />
+                  Schaubilder zum Beschriften ({diagSelected.length} / {packDiagrams.length})
+                </div>
+                <div className="flex items-center gap-3">
+                  <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={includeDiagramWordBank}
+                      onChange={(e) => setIncludeDiagramWordBank(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded accent-[var(--accent)]"
+                    />
+                    mit Wortspeicher
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDiagSelected(
+                        diagSelected.length === allDiagIndices.length ? [] : allDiagIndices
+                      )
+                    }
+                    className="text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                  >
+                    {diagSelected.length === allDiagIndices.length ? 'Keine' : 'Alle auswählen'}
+                  </button>
+                </div>
+              </div>
+              <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                {packDiagrams.map((diag, idx) => {
+                  const checked = diagSelected.includes(idx);
+                  return (
+                    <div
+                      key={diag.id}
+                      className={`flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs transition-colors ${
+                        checked
+                          ? 'bg-slate-50/90 dark:bg-slate-900/60'
+                          : 'bg-white dark:bg-[#141720]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleIndex(diagSelected, idx, setDiagSelected)}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      >
+                        {checked ? (
+                          <CheckSquare className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                        ) : (
+                          <Square className="h-4 w-4 shrink-0 text-slate-400" />
+                        )}
+                        <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                          {diag.title}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-slate-400">
+                          {diag.labels.length} Begriffe
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          printSingleDiagramFromPack(
+                            pack,
+                            diag,
+                            includeDiagramWordBank,
+                            includeSolutions,
+                            grayscale,
+                            teacherName,
+                            schoolName
+                          )
+                        }
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        <Printer className="h-3 w-3" />
+                        Einzeln
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Section 2: Prüfungen */}
           <div className="space-y-2">

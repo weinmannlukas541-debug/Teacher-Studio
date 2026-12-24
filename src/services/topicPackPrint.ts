@@ -1,6 +1,7 @@
 import { ExamProject, ExamTask, WorksheetElement, WorksheetProject } from '../types/studio';
 import {
   TopicBoardNote,
+  TopicDiagramSpec,
   TopicExamTopicsOverview,
   TopicPackSpec,
 } from '../data/subjectTopicPacks';
@@ -19,6 +20,8 @@ export interface TopicPackPrintOptions {
   includeExamTopics?: boolean;
   worksheetIndices?: number[];
   kurztestIndices?: number[];
+  diagramIndices?: number[];
+  includeDiagramWordBank?: boolean;
   includeKlassenarbeit?: boolean;
   includeSolutions?: boolean;
   grayscale?: boolean;
@@ -1301,6 +1304,175 @@ function getPrintStyles(grayscale: boolean): string {
   .sol-entry:last-child { margin-bottom: 0; }
   .sol-label { font-size: 8.2pt; font-weight: 700; color: #0f172a; }
   .sol-text { font-size: 8.4pt; color: #334155; margin-top: 0.4mm; }
+  .diagram-frame {
+    border: 0.9pt solid #cbd5e1;
+    border-radius: 2.5mm;
+    padding: 3mm;
+    background: #ffffff;
+    margin-top: 2mm;
+    break-inside: avoid;
+  }
+  .diagram-frame svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    max-height: 112mm;
+  }
+  .diagram-caption {
+    font-size: 7.8pt;
+    color: #475569;
+    margin-top: 1.5mm;
+    text-align: center;
+  }
+  .label-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.5mm 6mm;
+    margin-top: 3.5mm;
+  }
+  .label-row {
+    display: flex;
+    align-items: center;
+    gap: 2.5mm;
+    font-size: 8.8pt;
+    padding: 1.4mm 0;
+  }
+  .label-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 5.8mm;
+    height: 5.8mm;
+    border-radius: 50%;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 8pt;
+    flex-shrink: 0;
+  }
+  .label-line {
+    flex: 1;
+    border-bottom: 0.9pt solid #334155;
+    height: 5mm;
+  }
+  .label-term-filled {
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .label-hint {
+    font-size: 7.6pt;
+    color: #64748b;
+    display: block;
+  }
+  .diagram-sol-badge {
+    display: inline-block;
+    font-size: 7.4pt;
+    font-weight: 700;
+    padding: 0.6mm 2.2mm;
+    border-radius: 1.2mm;
+    color: #ffffff;
+    margin-left: 2mm;
+    vertical-align: middle;
+  }
+  `;
+}
+
+function renderDiagramPageHtml(
+  pack: TopicPackSpec,
+  diagram: TopicDiagramSpec,
+  showLabels: boolean,
+  showWordBank: boolean,
+  pageIdx: number,
+  totalPages: number,
+  teacherName: string,
+  schoolName: string,
+  accent: string,
+  grayscale: boolean
+): string {
+  const bankWords = showWordBank
+    ? deterministicOrder(diagram.wordBank, diagram.id + diagram.title)
+    : [];
+  const rowsHtml = diagram.labels
+    .map((lbl) => {
+      if (showLabels) {
+        return `
+          <div class="label-row">
+            <span class="label-num" style="background:${accent}">${lbl.num}</span>
+            <div>
+              <span class="label-term-filled">${escapeHtml(lbl.term)}</span>
+              ${lbl.hint ? `<span class="label-hint">${escapeHtml(lbl.hint)}</span>` : ''}
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="label-row">
+          <span class="label-num" style="background:${accent}">${lbl.num}</span>
+          <div style="flex:1;display:flex;flex-direction:column;">
+            <span class="label-line"></span>
+            ${lbl.hint ? `<span class="label-hint" style="margin-top:0.8mm;">Hinweis: ${escapeHtml(lbl.hint)}</span>` : ''}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `
+    <section class="a4-page">
+      <div class="sheet-content">
+        <div class="ws-banner" style="background:${accent}">
+          <div class="ws-banner-sub">${escapeHtml(pack.subject)} · ${escapeHtml(pack.gradeLevel)} · ${showLabels ? 'Lösungsblatt (beschriftet)' : 'Beschriftungs-Schaubild'}</div>
+          <div class="ws-banner-title">${escapeHtml(diagram.title)}</div>
+        </div>
+        ${
+          showLabels
+            ? ''
+            : `<div class="name-strip">
+                <span><strong>Name:</strong> ____________________________</span>
+                <span><strong>Klasse:</strong> __________</span>
+                <span><strong>Datum:</strong> ____________</span>
+              </div>`
+        }
+        <div class="task-card">
+          <div class="task-head">
+            <div class="task-head-left">
+              <span class="task-num" style="background:${accent}">${showLabels ? 'L' : 'S'}</span>
+              <span class="task-title">${showLabels ? 'Musterlösung – Alle Beschriftungen' : 'Arbeitsauftrag: Schaubild beschriften'}</span>
+            </div>
+            <span class="pts-badge">${diagram.labels.length} Begriffe</span>
+          </div>
+          ${
+            showLabels
+              ? `<div class="task-sub">Vergleiche deine Beschriftung mit den eingetragenen Fachbegriffen.</div>`
+              : `<div class="task-prompt">${escapeHtml(diagram.taskPrompt)}</div>`
+          }
+          <div class="diagram-frame">
+            ${diagram.renderSvg(showLabels, grayscale)}
+            <div class="diagram-caption">${escapeHtml(diagram.caption)}</div>
+          </div>
+          ${
+            !showLabels && bankWords.length > 0
+              ? `<div class="word-bank" style="margin-top:3.5mm;">
+                  <span class="wb-label">Wortspeicher:</span>
+                  ${bankWords.map((w) => `<span class="wb-word">${escapeHtml(w)}</span>`).join('')}
+                </div>`
+              : ''
+          }
+        </div>
+
+        <div class="task-card" style="margin-top:3mm;">
+          <div class="task-head">
+            <span class="task-title">${showLabels ? 'Begriffsübersicht & Kurzbeschreibung' : 'Deine Beschriftung (Nummer 1–' + diagram.labels.length + ')'}</span>
+          </div>
+          <div class="label-grid">
+            ${rowsHtml}
+          </div>
+        </div>
+      </div>
+      ${renderFooter(
+        `${schoolName} · ${teacherName} · ${showLabels ? 'Lösung Schaubild' : 'Schaubild zum Beschriften'}`,
+        `${pack.title} · Seite ${pageIdx} / ${totalPages}`
+      )}
+    </section>
   `;
 }
 
@@ -1344,6 +1516,8 @@ export function estimateTopicPackPages(
   if (options.includeCoverSheet) pages += 1;
   if (options.includeBoardNote) pages += 1;
   pages += (options.worksheetIndices || []).length;
+  const diagCount = (options.diagramIndices || []).length;
+  pages += diagCount;
   pages += (options.kurztestIndices || []).length;
   if (options.includeKlassenarbeit) {
     pages += content.klassenarbeit.tasks.length > 3 ? 2 : 1;
@@ -1355,6 +1529,7 @@ export function estimateTopicPackPages(
       (options.kurztestIndices || []).length +
       (options.includeKlassenarbeit ? 1 : 0);
     if (solCount > 0) pages += Math.ceil(solCount / 3);
+    pages += diagCount;
   }
   return pages;
 }
@@ -1374,10 +1549,16 @@ export function printTopicPack(
   const ktIndices = (options.kurztestIndices || []).filter(
     (idx) => idx >= 0 && idx < content.kurztests.length
   );
+  const allDiagrams = pack.diagrams || [];
+  const diagIndices = (options.diagramIndices || []).filter(
+    (idx) => idx >= 0 && idx < allDiagrams.length
+  );
+  const showWordBank = options.includeDiagramWordBank !== false;
 
   const tocItems: string[] = [];
   if (options.includeBoardNote) tocItems.push(`Tafelaufschrieb: ${content.boardNote.title}`);
   wsIndices.forEach((idx) => tocItems.push(content.worksheets[idx].title));
+  diagIndices.forEach((idx) => tocItems.push(`Schaubild: ${allDiagrams[idx].title}`));
   ktIndices.forEach((idx) => tocItems.push(content.kurztests[idx].title));
   if (options.includeExamTopics) tocItems.push('Info-Blatt: Was kommt in der Klassenarbeit dran?');
   if (options.includeKlassenarbeit) tocItems.push(content.klassenarbeit.title);
@@ -1396,12 +1577,17 @@ export function printTopicPack(
       const s = buildExamSolutionSection(content.klassenarbeit);
       if (s) solutionSections.push(s);
     }
-    if (solutionSections.length > 0) {
-      tocItems.push(`Lösungsblätter (${solutionSections.length} Materialien)`);
+    if (solutionSections.length > 0 || diagIndices.length > 0) {
+      tocItems.push(
+        `Lösungsblätter (${solutionSections.length + diagIndices.length} Materialien)`
+      );
     }
   }
 
-  const totalPages = estimateTopicPackPages(content, options);
+  const totalPages = estimateTopicPackPages(content, {
+    ...options,
+    diagramIndices: diagIndices,
+  });
   if (totalPages === 0) return;
 
   const pageParts: string[] = [];
@@ -1437,6 +1623,23 @@ export function printTopicPack(
         teacherName,
         schoolName,
         accent
+      )
+    );
+    cursor += 1;
+  });
+  diagIndices.forEach((idx) => {
+    pageParts.push(
+      renderDiagramPageHtml(
+        pack,
+        allDiagrams[idx],
+        false,
+        showWordBank,
+        cursor,
+        totalPages,
+        teacherName,
+        schoolName,
+        accent,
+        grayscale
       )
     );
     cursor += 1;
@@ -1495,9 +1698,71 @@ export function printTopicPack(
         accent
       )
     );
+    cursor += Math.ceil(solutionSections.length / 3);
+  }
+  if (options.includeSolutions && diagIndices.length > 0) {
+    diagIndices.forEach((idx) => {
+      pageParts.push(
+        renderDiagramPageHtml(
+          pack,
+          allDiagrams[idx],
+          true,
+          false,
+          cursor,
+          totalPages,
+          teacherName,
+          schoolName,
+          accent,
+          grayscale
+        )
+      );
+      cursor += 1;
+    });
   }
 
   openPrintIframe(`${pack.subject} – ${pack.title}`, pageParts.join(''), grayscale);
+}
+
+export function printSingleDiagramFromPack(
+  pack: TopicPackSpec,
+  diagram: TopicDiagramSpec,
+  showWordBank: boolean,
+  includeSolution: boolean,
+  grayscale: boolean,
+  teacherName: string,
+  schoolName: string
+): void {
+  const accent = grayscale ? '#0f172a' : pack.accentHex;
+  const totalPages = includeSolution ? 2 : 1;
+  const parts = [
+    renderDiagramPageHtml(
+      pack,
+      diagram,
+      false,
+      showWordBank,
+      1,
+      totalPages,
+      teacherName,
+      schoolName,
+      accent,
+      grayscale
+    ),
+    includeSolution
+      ? renderDiagramPageHtml(
+          pack,
+          diagram,
+          true,
+          false,
+          2,
+          totalPages,
+          teacherName,
+          schoolName,
+          accent,
+          grayscale
+        )
+      : '',
+  ];
+  openPrintIframe(diagram.title, parts.join(''), grayscale);
 }
 
 export function printSingleWorksheetFromPack(

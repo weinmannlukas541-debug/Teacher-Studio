@@ -21,6 +21,7 @@ export type {
   TopicOpenTaskSpec,
   TopicBoardNote,
   TopicExamTopicsOverview,
+  TopicDiagramSpec,
 } from './subjectTopicPacksTypes';
 export {
   buildTopicWorksheets,

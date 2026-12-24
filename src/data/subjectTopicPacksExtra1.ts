@@ -1,4 +1,5 @@
 import { TopicPackSpec } from './subjectTopicPacksTypes';
+import { SEXED_DIAGRAMS_HEALTH, SEXED_DIAGRAMS_PUBERTY } from './sexEdDiagrams';
 
 /**
  * Erweiterung Teil 1: +3 Themen pro Fach für Mathematik, Deutsch, Englisch & Biologie
@@ -1319,4 +1320,186 @@ export const TOPIC_PACKS_EXTRA_1: TopicPackSpec[] = [
       'Ich erkläre Artbildung über Variation, Selektion und Isolation.',
     ],
   },
+  {
+    id: 'bio_sexed_puberty_67',
+    subject: 'Biologie',
+    gradeLevel: 'Klasse 6/7',
+    title: 'Sexualkunde: Pubertät & Erwachsenwerden',
+    subtitle: 'Hormone, körperliche Veränderungen, Zyklus & respektvoller Umgang',
+    description:
+      'Sachlich-biologische Grundlagen zur Pubertät: Hormone und körperliche Entwicklung, Aufbau der Geschlechtsorgane, Menstruationszyklus sowie Grenzen, Respekt und Privatsphäre.',
+    accentHex: '#15803d',
+    objectives: [
+      'Körperliche und emotionale Veränderungen in der Pubertät sachlich erklären und einordnen',
+      'Grundaufbau und Aufgaben der weiblichen und männlichen Geschlechtsorgane benennen',
+      'Den Ablauf des Menstruationszyklus sowie Hygiene und respektvolle Grenzen beschreiben',
+    ],
+    merksatz:
+      'Die Pubertät ist eine ganz normale Entwicklungsphase, ausgelöst durch Hormone wie Östrogen und Testosteron. Jeder Körper entwickelt sich in seinem eigenen Tempo – und persönliche Grenzen gelten immer und für alle.',
+    cloze: {
+      title: 'Hormone und Veränderungen in der Pubertät',
+      text: 'In der Pubertät sendet das Gehirn Botenstoffe an die Geschlechtsorgane, die sogenannte [[1:Hormone]] ausschütten. Bei Mädchen spielt vor allem [[2:Östrogen]] eine wichtige Rolle, bei Jungen [[3:Testosteron]]. Im Eierstock reift ungefähr einmal im Monat eine [[4:Eizelle]] heran, was Teil des Menstruationszyklus ist.',
+      words: ['Hormone', 'Östrogen', 'Testosteron', 'Eizelle'],
+      solution: '1. Hormone · 2. Östrogen · 3. Testosteron · 4. Eizelle',
+    },
+    mc: {
+      prompt: 'Wie lange dauert ein typischer Menstruationszyklus im Durchschnitt (mit normalen individuellen Schwankungen)?',
+      options: ['Etwa 7 Tage', 'Etwa 14 Tage', 'Etwa 28 Tage', 'Etwa 60 Tage'],
+      correctIndex: 2,
+      solution: 'Richtig ist etwa 28 Tage (normal sind ca. 21 bis 35 Tage, besonders in der Jugend auch unregelmäßig).',
+    },
+    trueFalse: {
+      prompt: 'Richtig oder Falsch? Prüfe sachliche Aussagen zur Pubertät.',
+      items: [
+        { statement: 'Alle Jugendlichen durchlaufen die Pubertät genau zur selben Zeit und in exakt demselben Tempo.', isTrue: false },
+        { statement: 'Stimmungsschwankungen in der Pubertät hängen unter anderem mit der Hormonumstellung zusammen.', isTrue: true },
+        { statement: 'Während der Regelblutung wird die nicht benötigte obere Schicht der Gebärmutterschleimhaut abgestoßen.', isTrue: true },
+        { statement: 'Jeder Mensch hat das Recht, persönliche Grenzen zu setzen – „Nein“ muss jederzeit respektiert werden.', isTrue: true },
+      ],
+    },
+    matching: {
+      prompt: 'Begriff aus der Sexualkunde und Beschreibung zuordnen',
+      pairs: [
+        { left: 'Eierstöcke (Ovarien)', right: 'Hier reifen die Eizellen heran und entstehen Hormone' },
+        { left: 'Hoden (Testes)', right: 'Bilden Spermien und das Hormon Testosteron' },
+        { left: 'Gebärmutter (Uterus)', right: 'Hohlmuskel, in dem sich ein Kind entwickeln kann' },
+        { left: 'Eisprung (Ovulation)', right: 'Abgabe einer reifen Eizelle in den Eileiter' },
+      ],
+    },
+    openTasks: [
+      {
+        title: 'Körperliche Veränderungen vergleichen',
+        prompt: 'Nenne jeweils zwei Veränderungen in der Pubertät, die (a) bei allen Jugendlichen, (b) typischerweise bei Mädchen und (c) typischerweise bei Jungen auftreten.',
+        solution: '(a) Wachstumsschub, Achsel-/Schambehaarung, fettigere Haut/Pickel, Stimmungsschwankungen. (b) Brustwachstum, breitere Hüften, Beginn der Menstruation. (c) Stimmbruch, Bartwuchs, breitere Schultern, erster Samenerguss.',
+        expectation: 'Je 2 sachliche, korrekt zugeordnete Merkmale.',
+        points: 6,
+        afb: 'AFB I',
+      },
+      {
+        title: 'Phasen des Menstruationszyklus',
+        prompt: 'Beschreibe in drei kurzen Sätzen die wichtigsten Vorgänge im Verlauf eines Zyklus (Regelblutung, Aufbau der Schleimhaut, Eisprung).',
+        solution: '1. Der Zyklus beginnt mit dem ersten Tag der Regelblutung (Abstoßung der alten Schleimhaut). 2. Danach baut sich die Gebärmutterschleimhaut neu auf und im Eierstock reift eine Eizelle. 3. Etwa in der Zyklusmitte erfolgt der Eisprung; findet keine Befruchtung statt, beginnt nach rund zwei Wochen wieder die Blutung.',
+        expectation: 'Reihenfolge und biologischer Zweck der Schleimhaut verständlich erklärt.',
+        points: 5,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Körperpflege & Gesundheit',
+        prompt: 'Warum spielt tägliche Körperhygiene in der Pubertät eine größere Rolle als im Kindesalter?',
+        solution: 'Durch die Hormone werden Schweiß- und Talgdrüsen aktiver. Deshalb entstehen schneller Körpergeruch, fettige Haare und Hautunreinheiten – regelmäßiges Waschen, frische Kleidung und sanfte Hautpflege helfen.',
+        expectation: 'Zusammenhang zwischen Hormonaktivität und Hygiene sachlich dargestellt.',
+        points: 3,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Respekt, Privatsphäre & Medien',
+        prompt: 'Warum sind Fotos und Videos von Körpern in sozialen Medien oder Werbung oft kein realistischer Maßstab für die eigene Entwicklung?',
+        solution: 'Solche Bilder sind häufig stark bearbeitet, gefiltert, inszeniert oder zeigen nur Ausnahmen. Echte Körper sind sehr unterschiedlich – entscheidend sind Gesundheit, Wohlbefinden und gegenseitiger Respekt.',
+        expectation: 'Kritische Reflexion von Schönheitsidealen und Betonung von Vielfalt/Respekt.',
+        points: 4,
+        afb: 'AFB III',
+      },
+    ],
+    checklistItems: [
+      'Ich kann Veränderungen in der Pubertät sachlich und wertschätzend beschreiben.',
+      'Ich kenne die wichtigsten Aufgaben der weiblichen und männlichen Geschlechtsorgane.',
+      'Ich verstehe die Grundphasen des Menstruationszyklus.',
+      'Ich achte eigene und fremde Grenzen und weiß, an wen ich mich bei Fragen wenden kann.',
+    ],
+    diagrams: SEXED_DIAGRAMS_PUBERTY,
+  },
+  {
+    id: 'bio_sexed_health_89',
+    subject: 'Biologie',
+    gradeLevel: 'Klasse 8/9',
+    title: 'Sexualkunde: Verhütung, Gesundheit & Verantwortung',
+    subtitle: 'Befruchtung, Schwangerschaft, Verhütungsmethoden, STI-Schutz & Einvernehmlichkeit',
+    description:
+      'Aufbauendes Biologie-Themenpaket für die Mittelstufe: Grundlagen von Befruchtung und Schwangerschaft, Vergleich gängiger Verhütungsmittel, Schutz vor Infektionen sowie Verantwortung und Beratungsangebote.',
+    accentHex: '#15803d',
+    objectives: [
+      'Befruchtung, Einnistung und zentrale Phasen einer Schwangerschaft sachlich beschreiben',
+      'Wirkprinzip und Sicherheit (Pearl-Index) wichtiger Verhütungsmethoden vergleichen',
+      'Erklären, warum Kondome zusätzlich vor sexuell übertragbaren Infektionen (STIs) schützen',
+    ],
+    merksatz:
+      'Verantwortungsvolle Sexualität beruht immer auf gegenseitigem Einverständnis, Ehrlichkeit und passendem Schutz. Nur Barrieremethoden wie das Kondom schützen gleichzeitig vor einer ungewollten Schwangerschaft und vor den meisten sexuell übertragbaren Infektionen (STIs).',
+    cloze: {
+      title: 'Schutz und Verhütung im Überblick',
+      text: 'Verschmelzen eine weibliche Eizelle und ein männliches Spermium im Eileiter, spricht man von [[1:Befruchtung]]. Die Sicherheit einer Verhütungsmethode wird mithilfe des [[2:Pearl-Index]] angegeben: Je kleiner der Wert, desto [[3:sicherer]] ist die Methode. Vor vielen sexuell übertragbaren Infektionen schützt zuverlässig nur das [[4:Kondom]].',
+      words: ['Befruchtung', 'Pearl-Index', 'sicherer', 'Kondom'],
+      solution: '1. Befruchtung · 2. Pearl-Index · 3. sicherer · 4. Kondom',
+    },
+    mc: {
+      prompt: 'Welche Aussage zum Pearl-Index ist richtig?',
+      options: [
+        'Ein hoher Pearl-Index (z. B. 25) steht für maximale Sicherheit.',
+        'Ein niedriger Pearl-Index (z. B. 0,5) bedeutet eine hohe Verhütungssicherheit.',
+        'Die Antibabypille schützt ebenso wie ein Kondom vor HIV.',
+        'Der Pearl-Index misst die Dauer einer Schwangerschaft.',
+      ],
+      correctIndex: 1,
+      solution: 'Richtig ist: Ein niedriger Pearl-Index bedeutet eine hohe Sicherheit (Anzahl der Schwangerschaften pro 100 Frauen innerhalb eines Jahres bei dieser Methode).',
+    },
+    trueFalse: {
+      prompt: 'Richtig oder Falsch? Prüfe Fakten zu Verhütung und Gesundheit.',
+      items: [
+        { statement: 'Bei richtiger Anwendung schützt das Kondom sowohl vor Schwangerschaft als auch vor vielen STIs (z. B. HIV, Chlamydien).', isTrue: true },
+        { statement: 'Die hormonelle Pille verhindert eine Schwangerschaft, bietet aber keinen Schutz vor sexuell übertragbaren Infektionen.', isTrue: true },
+        { statement: 'Die befruchtete Eizelle nistet sich in der Regel im Eileiter und nicht in der Gebärmutter ein.', isTrue: false },
+        { statement: 'Beratungsstellen (z. B. pro familia, BZgA, Arztpraxen) unterliegen der Schweigepflicht und helfen vertraulich.', isTrue: true },
+      ],
+    },
+    matching: {
+      prompt: 'Verhütungsmethode und Wirkprinzip zuordnen',
+      pairs: [
+        { left: 'Kondom', right: 'Mechanische Barriere + Schutz vor vielen STIs' },
+        { left: 'Antibabypille', right: 'Hormonelle Methode (unterdrückt u. a. Eisprung)' },
+        { left: 'Kupferspirale', right: 'Langfristige Methode in der Gebärmutter (ohne Hormone)' },
+        { left: '„Pille danach“', right: 'Notfallverhütung (kein normales Verhütungsmittel)' },
+      ],
+    },
+    openTasks: [
+      {
+        title: 'Befruchtung bis Einnistung',
+        prompt: 'Beschreibe sachlich den Weg von der Befruchtung der Eizelle bis zur Einnistung in der Gebärmutterschleimhaut.',
+        solution: 'Nach dem Eisprung wandert die Eizelle in den Eileiter, wo sie von einem Spermium befruchtet werden kann. Die befruchtete Eizelle teilt sich mehrfach auf ihrem Weg in Richtung Gebärmutter und nistet sich nach etwa 5–7 Tagen in der gut durchbluteten Gebärmutterschleimhaut ein.',
+        expectation: 'Ort der Befruchtung (Eileiter), Zellteilung und Ort der Einnistung (Gebärmutter) korrekt benannt.',
+        points: 4,
+        afb: 'AFB I',
+      },
+      {
+        title: 'Kondom vs. Pille vergleichen',
+        prompt: 'Vergleiche Kondom und Antibabypille anhand von drei Kriterien: Wirkprinzip, Schutz vor STIs und typische Anwendungsfehler.',
+        solution: 'Kondom: mechanische Barriere / schützt vor den meisten STIs / Fehler: falsche Größe, Beschädigung, zu spätes Überstreifen. Pille: hormonell (verhindert Eisprung) / kein STI-Schutz / Fehler: Vergessen, Erbrechen, Durchfall, Wechselwirkungen.',
+        expectation: 'Alle 3 Kriterien sachlich und fehlerfrei gegenübergestellt.',
+        points: 6,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Warum der Pearl-Index schwankt',
+        prompt: 'Erkläre, warum beim Kondom oder bei der Pille oft zwei verschiedene Pearl-Indizes angegeben werden (optimale vs. typische Anwendung).',
+        solution: 'Unter Idealbedingungen (keine Anwendungsfehler) ist die Sicherheit sehr hoch. Im Alltag passieren jedoch Fehler wie falsche Anwendung, vergessene Einnahme oder abgelaufene Produkte, wodurch die tatsächliche Fehlerquote steigt.',
+        expectation: 'Unterschied zwischen theoretischer und praktischer Sicherheit klar erklärt.',
+        points: 4,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Verantwortung & vertrauliche Hilfe',
+        prompt: 'Stell dir vor, zwei Jugendliche sind unsicher, ob beim Verhüten alles geklappt hat. Welche sachlichen Schritte und seriösen Anlaufstellen würdest du empfehlen?',
+        solution: 'Ruhig bleiben und offen miteinander sprechen; zeitnah ärztliche Beratung oder Apotheke aufsuchen (z. B. wegen Notfallverhütung oder STI-Test); seriöse Beratungsstellen wie pro familia, Gesundheitsamt oder BZgA (unter Schweigepflicht) nutzen.',
+        expectation: 'Sachliches Vorgehen, Verantwortung und konkrete seriöse Anlaufstellen genannt.',
+        points: 4,
+        afb: 'AFB III',
+      },
+    ],
+    checklistItems: [
+      'Ich kann den Ablauf von Befruchtung und Einnistung sachlich erklären.',
+      'Ich verstehe den Pearl-Index und kann Verhütungsmethoden objektiv vergleichen.',
+      'Ich weiß, warum Barrieremethoden wichtig für den Schutz vor STIs sind.',
+      'Ich kenne vertrauliche und seriöse Beratungsstellen für medizinische Fragen.',
+    ],
+    diagrams: SEXED_DIAGRAMS_HEALTH,
+  },
 ];
+

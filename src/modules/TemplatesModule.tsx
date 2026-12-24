@@ -51,6 +51,7 @@ import { DetectiveRiddlesPack } from '../components/DetectiveRiddlesPack';
 import { DocumentTemplatesPack } from '../components/DocumentTemplatesPack';
 import { DOCUMENT_TEMPLATES } from '../data/documentTemplates';
 import { TopicPackPrintModal } from '../components/TopicPackPrintModal';
+import { TopicDiagramsSection } from '../components/TopicDiagramsSection';
 import {
   printSingleExamFromPack,
   printSingleWorksheetFromPack,
@@ -1065,11 +1066,27 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
+            <div
+              className={`grid grid-cols-2 gap-2 text-center ${
+                selectedTopic.diagrams && selectedTopic.diagrams.length > 0
+                  ? 'sm:grid-cols-6'
+                  : 'sm:grid-cols-5'
+              }`}
+            >
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
                 <div className="text-lg font-bold text-slate-900 dark:text-white">4</div>
                 <div className="text-[11px] text-slate-500">Arbeitsblätter</div>
               </div>
+              {selectedTopic.diagrams && selectedTopic.diagrams.length > 0 && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                  <div className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                    {selectedTopic.diagrams.length}
+                  </div>
+                  <div className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                    Schaubilder
+                  </div>
+                </div>
+              )}
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
                 <div className="text-lg font-bold text-slate-900 dark:text-white">3</div>
                 <div className="text-[11px] text-slate-500">Kurztests</div>
@@ -1336,6 +1353,16 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
             </div>
           </div>
         </section>
+
+        {/* SECTION 0B: SCHAUBILDER ZUM BESCHRIFTEN (falls vorhanden) */}
+        {selectedTopic.diagrams && selectedTopic.diagrams.length > 0 && (
+          <TopicDiagramsSection
+            pack={selectedTopic}
+            content={topicContent}
+            teacherName={settings.teacherName}
+            schoolName={settings.schoolName}
+          />
+        )}
 
         {/* SECTION 1: 4 LERNARBEITSBLÄTTER */}
         <section className="space-y-3">

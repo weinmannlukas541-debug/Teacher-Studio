@@ -5,6 +5,9 @@ import {
   WorksheetProject,
 } from '../types/studio';
 import { uid } from '../services/storage';
+import type { TopicDiagramSpec } from './sexEdDiagrams';
+
+export type { TopicDiagramSpec };
 
 export type SubjectCategoryName =
   | 'Mathematik'
@@ -73,6 +76,8 @@ export interface TopicPackSpec {
     ...TopicOpenTaskSpec[]
   ];
   checklistItems: string[];
+  /** Optional interactive & printable labeling schematics (Beschriftungs-Schaubilder) */
+  diagrams?: TopicDiagramSpec[];
 }
 
 const DEFAULT_GRADING_SCALE = [
