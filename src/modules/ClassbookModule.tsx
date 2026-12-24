@@ -18,6 +18,9 @@ import {
   PackageX,
   PhoneCall,
   Copy,
+  Presentation,
+  Compass,
+  Smile,
 } from 'lucide-react';
 import { SchoolClass, Student } from '../types/studio';
 
@@ -31,6 +34,10 @@ type ClassbookTemplateId =
   | 'lateAndMissing'
   | 'homework'
   | 'examsLog'
+  | 'readingAndProjects'
+  | 'groupWork'
+  | 'tripsAndEvents'
+  | 'reflectionAndGoals'
   | 'excuses'
   | 'parentContacts'
   | 'duties';
@@ -90,6 +97,14 @@ interface ClassbookDraft {
   timetableSlots: Record<string, string>;
   pauseNotes: string;
   examLogRows: { id: string; date: string; subject: string; topic: string; duration: string; returnDate: string }[];
+  projectRows: { id: string; date: string; student: string; kind: 'Referat' | 'Buchvorstellung' | 'Projekt' | 'Plakat' | 'GFS'; topic: string; status: 'Geplant' | 'Läuft' | 'Abgegeben' | 'Bewertet' }[];
+  groupRows: { id: string; name: string; members: string; task: string; due: string }[];
+  tripRows: { id: string; date: string; title: string; meetTime: string; returnTime: string; adults: string; note: string }[];
+  reflectionMood: 'gut' | 'mittel' | 'schwierig';
+  reflectionGood: string;
+  reflectionImprove: string;
+  reflectionGoals: string;
+  reflectionPraise: string;
   duplicateBothSides: boolean;
 }
 
@@ -165,6 +180,30 @@ const TEMPLATES: {
     label: 'Klassenarbeiten- & Testkalender',
     desc: 'Alle Termine, Themen, Rückgabe, Schnitt & Unterschrift',
     icon: FileSpreadsheet,
+  },
+  {
+    id: 'readingAndProjects',
+    label: 'Referate, Lektüren & Projekte',
+    desc: 'Vorträge, Buchvorstellungen, Plakate & GFS verfolgen',
+    icon: Presentation,
+  },
+  {
+    id: 'groupWork',
+    label: 'Gruppenarbeit & Teams',
+    desc: 'Teams, Mitglieder, Aufgaben & Abgabetermine',
+    icon: Users,
+  },
+  {
+    id: 'tripsAndEvents',
+    label: 'Ausflüge, Projekte & Aktionen',
+    desc: 'Termine, Treffpunkte, Begleitung & Checkliste',
+    icon: Compass,
+  },
+  {
+    id: 'reflectionAndGoals',
+    label: 'Wochenreflexion & Klassenklima',
+    desc: 'Stimmung, Erfolge, Verbesserungen, Ziele & Lob',
+    icon: Smile,
   },
   {
     id: 'excuses',
@@ -279,6 +318,14 @@ function createInitialDraft(teacherName: string): ClassbookDraft {
     timetableSlots: {},
     pauseNotes: '1. Große Pause: 09:30–09:50 (Schulhof) · 2. Große Pause: 11:25–11:40 (Pausenhalle)',
     examLogRows: [],
+    projectRows: [],
+    groupRows: [],
+    tripRows: [],
+    reflectionMood: 'gut',
+    reflectionGood: '',
+    reflectionImprove: '',
+    reflectionGoals: '',
+    reflectionPraise: '',
     duplicateBothSides: false,
   };
 }
@@ -851,6 +898,202 @@ function renderTemplateHtml(
     </div>`;
   }
 
+  if (tplId === 'readingAndProjects') {
+    const filled = !blank ? draft.projectRows || [] : [];
+    const totalRows = Math.max(14, filled.length + 6);
+    return `<style>${baseCss}
+      table.cb-t td { height: 11.5mm; vertical-align: middle; font-size: 8.2pt; }
+    </style>
+    <div class="cb-h1"><span>Referate, Lektüren &amp; Projekte</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
+      <span><strong>Fach:</strong> ${escapeHtml(!blank && draft.subjectLabel ? draft.subjectLabel : '________________')}</span>
+      <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
+    </div>
+    <table class="cb-t">
+      <thead>
+        <tr>
+          <th style="width:18mm">Datum</th>
+          <th style="width:36mm">Schüler/in / Team</th>
+          <th style="width:26mm">Art</th>
+          <th>Thema / Buchtitel</th>
+          <th style="width:22mm">Status</th>
+          <th style="width:18mm">Note / Ø</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${Array.from({ length: totalRows })
+          .map((_, i) => {
+            const row = filled[i];
+            if (row) {
+              return `<tr>
+                <td>${escapeHtml(row.date)}</td>
+                <td><strong>${escapeHtml(row.student)}</strong></td>
+                <td>${escapeHtml(row.kind)}</td>
+                <td>${escapeHtml(row.topic)}</td>
+                <td>${escapeHtml(row.status)}</td>
+                <td></td>
+              </tr>`;
+            }
+            return `<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+          })
+          .join('')}
+      </tbody>
+    </table>
+    <div class="cb-foot">
+      <span>Arten: Referat · Buchvorstellung · Projekt · Plakat · GFS</span>
+      <span>Status: Geplant / Läuft / Abgegeben / Bewertet</span>
+    </div>`;
+  }
+
+  if (tplId === 'groupWork') {
+    const filled = !blank ? draft.groupRows || [] : [];
+    const totalCards = Math.max(6, filled.length);
+    return `<style>${baseCss}
+      .gw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5mm; margin-top: 2mm; }
+      .gw-card { border: 1.3px solid #334155; border-radius: 2.5mm; padding: 3mm 3.5mm; min-height: 46mm; display: flex; flex-direction: column; gap: 1.8mm; }
+      .gw-head { font-weight: 800; font-size: 9.8pt; color: ${accent}; border-bottom: 1px solid #cbd5e1; padding-bottom: 1mm; display: flex; justify-content: space-between; }
+      .gw-lbl { font-size: 7pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
+      .gw-val { font-size: 8.4pt; color: #0f172a; min-height: 7mm; border-bottom: 1px dotted #cbd5e1; padding-bottom: 1mm; }
+    </style>
+    <div class="cb-h1"><span>Gruppenarbeit &amp; Teams</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
+      <span><strong>Thema / Fach:</strong> ${escapeHtml(!blank && draft.subjectLabel ? draft.subjectLabel : '______________________')}</span>
+      <span><strong>Zeitraum:</strong> ${escapeHtml(!blank && draft.weekLabel ? draft.weekLabel : '________________')}</span>
+    </div>
+    <div class="gw-grid">
+      ${Array.from({ length: totalCards })
+        .map((_, i) => {
+          const g = filled[i];
+          return `<div class="gw-card">
+            <div class="gw-head"><span>${escapeHtml(g?.name || `Team ${i + 1}`)}</span><span style="font-size:7.6pt;color:#475569;">${escapeHtml(g?.due ? `Bis ${g.due}` : 'Bis: ________')}</span></div>
+            <div><div class="gw-lbl">Mitglieder</div><div class="gw-val">${escapeHtml(g?.members || '')}</div></div>
+            <div><div class="gw-lbl">Aufgabe / Station</div><div class="gw-val" style="min-height:11mm;">${escapeHtml(g?.task || '')}</div></div>
+            <div style="margin-top:auto;font-size:7.5pt;color:#475569;display:flex;justify-content:space-between;"><span>&#9744; Begonnen</span><span>&#9744; Fertig</span><span>&#9744; Vorgestellt</span></div>
+          </div>`;
+        })
+        .join('')}
+    </div>
+    <div class="cb-foot">
+      <span>${escapeHtml(schoolName)} · ${escapeHtml(draft.className)}</span>
+      <span>Tipp: Bei Klassenauswahl werden gespeicherte Gruppen automatisch übernommen.</span>
+    </div>`;
+  }
+
+  if (tplId === 'tripsAndEvents') {
+    const filled = !blank ? draft.tripRows || [] : [];
+    const totalRows = Math.max(10, filled.length + 5);
+    return `<style>${baseCss}
+      table.cb-t td { height: 13mm; vertical-align: middle; font-size: 8.1pt; }
+      .tr-box { margin-top: 4mm; border: 1.2px solid #475569; border-radius: 2mm; padding: 3mm 4mm; font-size: 8.4pt; }
+    </style>
+    <div class="cb-h1"><span>Ausflüge, Projekte &amp; Aktionen</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
+      <span><strong>Schuljahr:</strong> ${escapeHtml(draft.schoolYear)}</span>
+      <span><strong>Klassenleitung:</strong> ${escapeHtml(draft.teacherLine || '______________')}</span>
+    </div>
+    <table class="cb-t">
+      <thead>
+        <tr>
+          <th style="width:18mm">Datum</th>
+          <th style="width:36mm">Aktion / Ziel</th>
+          <th style="width:26mm">Treffpunkt / Start</th>
+          <th style="width:20mm">Rückkehr</th>
+          <th style="width:28mm">Begleitung</th>
+          <th>Hinweis / Mitbringen</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${Array.from({ length: totalRows })
+          .map((_, i) => {
+            const row = filled[i];
+            if (row) {
+              return `<tr>
+                <td>${escapeHtml(row.date)}</td>
+                <td><strong>${escapeHtml(row.title)}</strong></td>
+                <td>${escapeHtml(row.meetTime)}</td>
+                <td>${escapeHtml(row.returnTime)}</td>
+                <td>${escapeHtml(row.adults)}</td>
+                <td>${escapeHtml(row.note)}</td>
+              </tr>`;
+            }
+            return `<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+          })
+          .join('')}
+      </tbody>
+    </table>
+    <div class="tr-box">
+      <strong>Checkliste vor dem Ausflug:</strong>&nbsp;&nbsp;
+      &#9744; Elternbriefe eingesammelt &nbsp;&nbsp;
+      &#9744; Fahrgeld / Tickets &nbsp;&nbsp;
+      &#9744; Verbandstasche &nbsp;&nbsp;
+      &#9744; Klassenliste &amp; Ablaufplan &nbsp;&nbsp;
+      &#9744; Schulleitung informiert
+    </div>
+    <div class="cb-foot">
+      <span>${escapeHtml(schoolName)} · ${escapeHtml(draft.className)}</span>
+      <span>Genehmigt / Datum: ______________________</span>
+    </div>`;
+  }
+
+  if (tplId === 'reflectionAndGoals') {
+    const mood = blank ? '' : draft.reflectionMood;
+    return `<style>${baseCss}
+      .rf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3mm; }
+      .rf-box { border: 1.3px solid #334155; border-radius: 2.5mm; padding: 3.5mm 4mm; min-height: 58mm; display: flex; flex-direction: column; }
+      .rf-title { font-weight: 800; font-size: 9.5pt; color: ${accent}; border-bottom: 1px solid #cbd5e1; padding-bottom: 1.2mm; margin-bottom: 2mm; }
+      .rf-text { font-size: 8.8pt; line-height: 1.48; white-space: pre-wrap; flex: 1; }
+      .rf-lines { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+      .rf-line { border-bottom: 1px dotted #64748b; height: 7.5mm; }
+      .rf-mood { border: 1.3px solid #334155; border-radius: 2.5mm; padding: 3mm 4mm; display: flex; justify-content: space-between; align-items: center; margin-top: 2mm; font-size: 9.2pt; }
+      .rf-pill { border: 1.2px solid #475569; border-radius: 2mm; padding: 1.2mm 4mm; font-weight: 700; }
+      .rf-pill.active { border-color: ${accent}; background: ${softBg}; color: ${accent}; }
+    </style>
+    <div class="cb-h1"><span>Wochenreflexion &amp; Klassenklima</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
+      <span><strong>Woche / Zeitraum:</strong> ${escapeHtml(!blank && draft.weekLabel ? draft.weekLabel : '______________________')}</span>
+      <span><strong>Klassenleitung:</strong> ${escapeHtml(draft.teacherLine || '______________')}</span>
+    </div>
+    <div class="rf-mood">
+      <strong>Stimmungsbarometer der Klasse:</strong>
+      <div style="display:flex;gap:3mm;">
+        <span class="rf-pill ${mood === 'gut' ? 'active' : ''}">${mood === 'gut' ? '&#9745;' : '&#9744;'} Sehr gut / gut</span>
+        <span class="rf-pill ${mood === 'mittel' ? 'active' : ''}">${mood === 'mittel' ? '&#9745;' : '&#9744;'} Okay / gemischt</span>
+        <span class="rf-pill ${mood === 'schwierig' ? 'active' : ''}">${mood === 'schwierig' ? '&#9745;' : '&#9744;'} Verbesserbar</span>
+      </div>
+    </div>
+    <div class="rf-grid">
+      <div class="rf-box">
+        <div class="rf-title">Das lief diese Woche besonders gut</div>
+        ${!blank && draft.reflectionGood ? `<div class="rf-text">${escapeHtml(draft.reflectionGood)}</div>` : `<div class="rf-lines">${'<div class="rf-line"></div>'.repeat(5)}</div>`}
+      </div>
+      <div class="rf-box">
+        <div class="rf-title">Das wollen wir verbessern</div>
+        ${!blank && draft.reflectionImprove ? `<div class="rf-text">${escapeHtml(draft.reflectionImprove)}</div>` : `<div class="rf-lines">${'<div class="rf-line"></div>'.repeat(5)}</div>`}
+      </div>
+      <div class="rf-box">
+        <div class="rf-title">Wochenziele für die nächste Woche</div>
+        ${!blank && draft.reflectionGoals ? `<div class="rf-text">${escapeHtml(draft.reflectionGoals)}</div>` : `<div class="rf-lines">${'<div class="rf-line"></div>'.repeat(5)}</div>`}
+      </div>
+      <div class="rf-box">
+        <div class="rf-title">Lob / Besondere Leistungen</div>
+        ${!blank && draft.reflectionPraise ? `<div class="rf-text">${escapeHtml(draft.reflectionPraise)}</div>` : `<div class="rf-lines">${'<div class="rf-line"></div>'.repeat(5)}</div>`}
+      </div>
+    </div>
+    <div class="cb-box" style="margin-top:4mm;border:1.2px solid #475569;border-radius:2mm;padding:3mm 4mm;font-size:8.4pt;">
+      <strong>Klassenrat-Stimmen / Wunsch für nächste Stunde:</strong>
+      <div style="border-bottom:1px dotted #64748b;height:9mm;"></div>
+      <div style="border-bottom:1px dotted #64748b;height:9mm;"></div>
+    </div>
+    <div class="cb-foot">
+      <span>Gemeinsam lernen, fair bleiben, Erfolge feiern!</span>
+      <span>Klassensprecher/in: _______________ · Lehrkraft: _______________</span>
+    </div>`;
+  }
+
   // duties
   return `<style>${baseCss}
     table.cb-t td { padding: 3.5mm; height: 18mm; vertical-align: middle; font-size: 9.8pt; }
@@ -1026,6 +1269,18 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
           ? { subject: cls.subject, teacher: teacherName || t.teacher, hours: t.hours || '4' }
           : t
       );
+      const autoGroups = (cls.groups || []).map((g, idx) => ({
+        id: `auto-grp-${g.id || idx}`,
+        name: g.name,
+        members: g.studentIds
+          .map((id) => stuById.get(id))
+          .filter(Boolean)
+          .map((s) => `${s!.firstName} ${s!.lastName}`)
+          .join(', '),
+        task: '',
+        due: '',
+      }));
+
       return {
         ...prev,
         selectedClassId: classId,
@@ -1040,6 +1295,7 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
         subjectTeachers: nextTeachers,
         excuses: [...autoExcuses, ...manualExcuses],
         entries: [...autoEntries, ...manualEntries],
+        groupRows: autoGroups.length > 0 ? autoGroups : prev.groupRows,
       };
     });
   };
@@ -1097,6 +1353,10 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
       'lateAndMissing',
       'homework',
       'examsLog',
+      'readingAndProjects',
+      'groupWork',
+      'tripsAndEvents',
+      'reflectionAndGoals',
       'excuses',
       'parentContacts',
       'duties',
@@ -1743,9 +2003,381 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
               )}
 
               {activeTpl === 'examsLog' && (
-                <p className="text-[11px] text-slate-500">
-                  Übersichtliche A4-Hochformat-Vorlage für alle Klassenarbeiten, Tests, Rückgabetermine und Klassenschnitte eines Halbjahres.
-                </p>
+                <div className="space-y-2.5">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100">Klassenarbeit / Test eintragen</div>
+                  <button
+                    onClick={() =>
+                      setDraft((p) => ({
+                        ...p,
+                        useBlankTemplate: false,
+                        examLogRows: [
+                          ...(p.examLogRows || []),
+                          {
+                            id: `${Date.now()}`,
+                            date: new Date().toLocaleDateString('de-DE'),
+                            subject: p.subjectLabel || 'Mathematik',
+                            topic: '',
+                            duration: '45 Min.',
+                            returnDate: '',
+                          },
+                        ],
+                      }))
+                    }
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] py-1.5 font-semibold text-white hover:bg-[var(--accent-hover)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Termin hinzufügen
+                  </button>
+                  {(draft.examLogRows || []).map((row, idx) => (
+                    <div key={row.id} className="space-y-1 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                      <div className="flex gap-1">
+                        <input
+                          value={row.date}
+                          onChange={(e) =>
+                            setDraft((p) => {
+                              const next = [...p.examLogRows];
+                              next[idx] = { ...next[idx], date: e.target.value };
+                              return { ...p, examLogRows: next };
+                            })
+                          }
+                          placeholder="Datum"
+                          className="w-24 rounded border border-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+                        />
+                        <input
+                          value={row.subject}
+                          onChange={(e) =>
+                            setDraft((p) => {
+                              const next = [...p.examLogRows];
+                              next[idx] = { ...next[idx], subject: e.target.value };
+                              return { ...p, examLogRows: next };
+                            })
+                          }
+                          placeholder="Fach"
+                          className="flex-1 rounded border border-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+                        />
+                        <button
+                          onClick={() =>
+                            setDraft((p) => ({
+                              ...p,
+                              examLogRows: p.examLogRows.filter((x) => x.id !== row.id),
+                            }))
+                          }
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <input
+                        value={row.topic}
+                        onChange={(e) =>
+                          setDraft((p) => {
+                            const next = [...p.examLogRows];
+                            next[idx] = { ...next[idx], topic: e.target.value };
+                            return { ...p, examLogRows: next };
+                          })
+                        }
+                        placeholder="Thema / Bereich"
+                        className="w-full rounded border border-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeTpl === 'readingAndProjects' && (
+                <div className="space-y-2.5">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100">Referat / Lektüre / Projekt eintragen</div>
+                  <button
+                    onClick={() =>
+                      setDraft((p) => ({
+                        ...p,
+                        useBlankTemplate: false,
+                        projectRows: [
+                          ...(p.projectRows || []),
+                          {
+                            id: `${Date.now()}`,
+                            date: new Date().toLocaleDateString('de-DE'),
+                            student: '',
+                            kind: 'Referat',
+                            topic: '',
+                            status: 'Geplant',
+                          },
+                        ],
+                      }))
+                    }
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] py-1.5 font-semibold text-white hover:bg-[var(--accent-hover)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Eintrag hinzufügen
+                  </button>
+                  {(draft.projectRows || []).map((row, idx) => (
+                    <div key={row.id} className="space-y-1 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                      <div className="flex gap-1">
+                        <input
+                          value={row.student}
+                          onChange={(e) =>
+                            setDraft((p) => {
+                              const next = [...(p.projectRows || [])];
+                              next[idx] = { ...next[idx], student: e.target.value };
+                              return { ...p, projectRows: next };
+                            })
+                          }
+                          placeholder="Schüler/in / Team"
+                          className="flex-1 rounded border border-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+                        />
+                        <select
+                          value={row.kind}
+                          onChange={(e) =>
+                            setDraft((p) => {
+                              const next = [...(p.projectRows || [])];
+                              next[idx] = { ...next[idx], kind: e.target.value as typeof row.kind };
+                              return { ...p, projectRows: next };
+                            })
+                          }
+                          className="rounded border border-slate-200 bg-white px-1.5 py-1 dark:border-slate-700 dark:bg-slate-900"
+                        >
+                          <option value="Referat">Referat</option>
+                          <option value="Buchvorstellung">Buch</option>
+                          <option value="Projekt">Projekt</option>
+                          <option value="Plakat">Plakat</option>
+                          <option value="GFS">GFS</option>
+                        </select>
+                        <button
+                          onClick={() =>
+                            setDraft((p) => ({
+                              ...p,
+                              projectRows: (p.projectRows || []).filter((x) => x.id !== row.id),
+                            }))
+                          }
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <input
+                        value={row.topic}
+                        onChange={(e) =>
+                          setDraft((p) => {
+                            const next = [...(p.projectRows || [])];
+                            next[idx] = { ...next[idx], topic: e.target.value };
+                            return { ...p, projectRows: next };
+                          })
+                        }
+                        placeholder="Thema / Buchtitel"
+                        className="w-full rounded border border-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeTpl === 'groupWork' && (
+                <div className="space-y-2.5">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100">Teams &amp; Aufgaben</div>
+                  <button
+                    onClick={() =>
+                      setDraft((p) => ({
+                        ...p,
+                        useBlankTemplate: false,
+                        groupRows: [
+                          ...(p.groupRows || []),
+                          {
+                            id: `${Date.now()}`,
+                            name: `Team ${(p.groupRows || []).length + 1}`,
+                            members: '',
+                            task: '',
+                            due: '',
+                          },
+                        ],
+                      }))
+                    }
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] py-1.5 font-semibold text-white hover:bg-[var(--accent-hover)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Team hinzufügen
+                  </button>
+                  {(draft.groupRows || []).map((g, idx) => (
+                    <div key={g.id} className="space-y-1 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                      <div className="flex gap-1">
+                        <input
+                          value={g.name}
+                          onChange={(e) =>
+                            setDraft((p) => {
+                              const next = [...(p.groupRows || [])];
+                              next[idx] = { ...next[idx], name: e.target.value };
+                              return { ...p, groupRows: next };
+                            })
+                          }
+                          placeholder="Team-Name"
+                          className="flex-1 rounded border border-slate-200 px-2 py-1 font-semibold dark:border-slate-700 dark:bg-slate-900"
+                        />
+                        <button
+                          onClick={() =>
+                            setDraft((p) => ({
+                              ...p,
+                              groupRows: (p.groupRows || []).filter((x) => x.id !== g.id),
+                            }))
+                          }
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <input
+                        value={g.members}
+                        onChange={(e) =>
+                          setDraft((p) => {
+                            const next = [...(p.groupRows || [])];
+                            next[idx] = { ...next[idx], members: e.target.value };
+                            return { ...p, groupRows: next };
+                          })
+                        }
+                        placeholder="Mitglieder (kommagetrennt)"
+                        className="w-full rounded border border-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                      <input
+                        value={g.task}
+                        onChange={(e) =>
+                          setDraft((p) => {
+                            const next = [...(p.groupRows || [])];
+                            next[idx] = { ...next[idx], task: e.target.value };
+                            return { ...p, groupRows: next };
+                          })
+                        }
+                        placeholder="Aufgabe / Station"
+                        className="w-full rounded border border-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeTpl === 'tripsAndEvents' && (
+                <div className="space-y-2.5">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100">Ausflug / Aktion planen</div>
+                  <button
+                    onClick={() =>
+                      setDraft((p) => ({
+                        ...p,
+                        useBlankTemplate: false,
+                        tripRows: [
+                          ...(p.tripRows || []),
+                          {
+                            id: `${Date.now()}`,
+                            date: '',
+                            title: '',
+                            meetTime: '',
+                            returnTime: '',
+                            adults: '',
+                            note: '',
+                          },
+                        ],
+                      }))
+                    }
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] py-1.5 font-semibold text-white hover:bg-[var(--accent-hover)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Aktion hinzufügen
+                  </button>
+                  {(draft.tripRows || []).map((t, idx) => (
+                    <div key={t.id} className="space-y-1 rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                      <div className="flex gap-1">
+                        <input
+                          value={t.date}
+                          onChange={(e) =>
+                            setDraft((p) => {
+                              const next = [...(p.tripRows || [])];
+                              next[idx] = { ...next[idx], date: e.target.value };
+                              return { ...p, tripRows: next };
+                            })
+                          }
+                          placeholder="Datum"
+                          className="w-20 rounded border border-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+                        />
+                        <input
+                          value={t.title}
+                          onChange={(e) =>
+                            setDraft((p) => {
+                              const next = [...(p.tripRows || [])];
+                              next[idx] = { ...next[idx], title: e.target.value };
+                              return { ...p, tripRows: next };
+                            })
+                          }
+                          placeholder="Ziel / Aktion"
+                          className="flex-1 rounded border border-slate-200 px-2 py-1 font-semibold dark:border-slate-700 dark:bg-slate-900"
+                        />
+                        <button
+                          onClick={() =>
+                            setDraft((p) => ({
+                              ...p,
+                              tripRows: (p.tripRows || []).filter((x) => x.id !== t.id),
+                            }))
+                          }
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <input
+                        value={t.note}
+                        onChange={(e) =>
+                          setDraft((p) => {
+                            const next = [...(p.tripRows || [])];
+                            next[idx] = { ...next[idx], note: e.target.value };
+                            return { ...p, tripRows: next };
+                          })
+                        }
+                        placeholder="Mitbringen / Hinweis"
+                        className="w-full rounded border border-slate-200 px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeTpl === 'reflectionAndGoals' && (
+                <div className="space-y-2.5">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100">Wochenreflexion ausfüllen</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([
+                      ['gut', 'Gut'],
+                      ['mittel', 'Okay'],
+                      ['schwierig', 'Besser'],
+                    ] as const).map(([val, lbl]) => (
+                      <button
+                        key={val}
+                        onClick={() => setDraft((p) => ({ ...p, reflectionMood: val, useBlankTemplate: false }))}
+                        className={`rounded-lg py-1.5 font-medium ${draft.reflectionMood === val ? 'bg-[var(--accent)] text-white' : 'border border-slate-200 dark:border-slate-700'}`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={draft.reflectionGood || ''}
+                    onChange={(e) => setDraft((p) => ({ ...p, reflectionGood: e.target.value }))}
+                    placeholder="Das lief besonders gut…"
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                  />
+                  <textarea
+                    rows={2}
+                    value={draft.reflectionImprove || ''}
+                    onChange={(e) => setDraft((p) => ({ ...p, reflectionImprove: e.target.value }))}
+                    placeholder="Das wollen wir verbessern…"
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                  />
+                  <textarea
+                    rows={2}
+                    value={draft.reflectionGoals || ''}
+                    onChange={(e) => setDraft((p) => ({ ...p, reflectionGoals: e.target.value }))}
+                    placeholder="Wochenziele…"
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                  />
+                  <textarea
+                    rows={2}
+                    value={draft.reflectionPraise || ''}
+                    onChange={(e) => setDraft((p) => ({ ...p, reflectionPraise: e.target.value }))}
+                    placeholder="Lob / besondere Leistungen…"
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </div>
               )}
 
               {activeTpl === 'lateAndMissing' && (

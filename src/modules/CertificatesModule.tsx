@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowUp,
   Award,
+  BookOpen,
   CheckCircle2,
   Copy,
   Download,
@@ -989,6 +990,485 @@ export const CertificatesModule: React.FC<CertificatesModuleProps> = ({
     }, 120);
   };
 
+  const handlePrintBooklet = () => {
+    if (!activeCert) return;
+    const esc = (s: string) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const accent = activeCert.accentColor || '#1e3a5f';
+    const avg = computeAverage(activeCert.subjects);
+    const splitIdx = Math.ceil(activeCert.subjects.length / 2);
+    const leftSubjects = activeCert.subjects.slice(0, Math.max(splitIdx, Math.min(8, activeCert.subjects.length)));
+    const rightSubjects = activeCert.subjects.slice(leftSubjects.length);
+
+    const renderSubjectRows = (rows: CertificateSubjectGrade[]) =>
+      rows
+        .map(
+          (s) => `
+          <tr>
+            <td class="bk-sub-name">${esc(s.subject)}</td>
+            <td class="bk-sub-grade">${esc(s.grade || '—')}</td>
+            ${activeCert.gradeSystem === 'wort' || s.remark ? `<td class="bk-sub-rem">${esc(s.remark || '')}</td>` : ''}
+          </tr>`
+        )
+        .join('');
+
+    const hasRemarks =
+      activeCert.gradeSystem === 'wort' || activeCert.subjects.some((s) => Boolean(s.remark));
+
+    const behaviorHtml =
+      activeCert.showBehavior && activeCert.behaviorItems.length > 0
+        ? `<div class="bk-block">
+            <div class="bk-sec-title">Arbeits- &amp; Sozialverhalten</div>
+            <table class="bk-tbl">
+              <tbody>
+                ${activeCert.behaviorItems
+                  .map(
+                    (b) => `<tr><td class="bk-sub-name">${esc(b.label)}</td><td class="bk-sub-grade">${esc(b.value || '—')}</td></tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>`
+        : '';
+
+    const logoHtml = activeCert.schoolLogoUrl
+      ? `<img src="${esc(activeCert.schoolLogoUrl)}" alt="" class="bk-logo" />`
+      : `<div class="bk-crest">&#9733;</div>`;
+
+    const html = `<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<title>Falt-Zeugnis (A4 Buch) – ${esc(activeCert.studentName || activeCert.certificateType)}</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    color: #0f172a; background: #fff;
+  }
+  .bk-sheet {
+    position: relative;
+    width: 297mm;
+    height: 210mm;
+    display: grid;
+    grid-template-columns: 148.5mm 148.5mm;
+    page-break-after: always;
+    overflow: hidden;
+  }
+  .bk-sheet:last-child { page-break-after: auto; }
+  .bk-fold {
+    position: absolute;
+    left: 148.5mm;
+    top: 4mm;
+    bottom: 4mm;
+    border-left: 0.7px dashed #94a3b8;
+    pointer-events: none;
+  }
+  .bk-fold-lbl {
+    position: absolute;
+    left: 148.5mm;
+    top: 2mm;
+    transform: translateX(-50%);
+    font-family: Arial, sans-serif;
+    font-size: 6pt;
+    color: #94a3b8;
+    background: #fff;
+    padding: 0 2mm;
+    letter-spacing: 0.08em;
+  }
+  .bk-half {
+    width: 148.5mm;
+    height: 210mm;
+    padding: 12mm 13mm 10mm;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .bk-frame {
+    flex: 1;
+    border: 2px solid ${accent};
+    outline: 0.8px solid ${accent};
+    outline-offset: -2.2mm;
+    padding: 9mm 9mm 7mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: center;
+  }
+  .bk-state {
+    font-family: Arial, sans-serif;
+    font-size: 7.5pt;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #475569;
+  }
+  .bk-school-name {
+    font-size: 16pt;
+    font-weight: 700;
+    color: ${accent};
+    margin: 2mm 0 1mm;
+  }
+  .bk-school-sub { font-size: 9pt; color: #334155; }
+  .bk-logo { width: 18mm; height: 18mm; object-fit: contain; margin: 4mm auto; }
+  .bk-crest {
+    width: 16mm; height: 16mm; margin: 4mm auto;
+    border: 1.8px solid ${accent}; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16pt; color: ${accent};
+  }
+  .bk-title {
+    font-size: 22pt;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 2mm 0 1.5mm;
+    letter-spacing: 0.02em;
+  }
+  .bk-year {
+    font-family: Arial, sans-serif;
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: ${accent};
+  }
+  .bk-student-card {
+    border: 1.2px solid ${accent};
+    border-radius: 2mm;
+    padding: 4mm 5mm;
+    margin: 3mm 0;
+    text-align: left;
+    background: #f8fafc;
+  }
+  .bk-st-lbl {
+    font-family: Arial, sans-serif;
+    font-size: 6.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #64748b;
+  }
+  .bk-st-name { font-size: 15pt; font-weight: 700; margin: 0.8mm 0 2.5mm; color: #0f172a; }
+  .bk-st-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 4mm; font-size: 8.5pt; }
+  .bk-cover-foot {
+    font-family: Arial, sans-serif;
+    font-size: 7.5pt;
+    color: #475569;
+    border-top: 0.7px solid #cbd5e1;
+    padding-top: 2.5mm;
+  }
+
+  /* Inner pages & back page */
+  .bk-head {
+    border-bottom: 1.5px solid ${accent};
+    padding-bottom: 2mm;
+    margin-bottom: 3.5mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .bk-head-title { font-size: 11.5pt; font-weight: 700; color: ${accent}; }
+  .bk-head-sub { font-family: Arial, sans-serif; font-size: 7.2pt; color: #64748b; }
+  .bk-sec-title {
+    font-family: Arial, sans-serif;
+    font-size: 7.8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: ${accent};
+    margin: 0 0 1.6mm;
+  }
+  .bk-block { margin-bottom: 4mm; }
+  table.bk-tbl { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  table.bk-tbl th, table.bk-tbl td {
+    border-bottom: 0.7px solid #cbd5e1;
+    padding: 2.1mm 2mm;
+    text-align: left;
+    vertical-align: middle;
+  }
+  table.bk-tbl th {
+    font-family: Arial, sans-serif;
+    font-size: 6.8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #475569;
+    border-bottom: 1.2px solid #0f172a;
+    background: #f8fafc;
+  }
+  .bk-sub-name { font-weight: 600; color: #0f172a; }
+  .bk-sub-grade { text-align: center !important; font-weight: 700; width: 22mm; }
+  .bk-sub-rem { font-size: 7.8pt; color: #334155; }
+  .bk-avg-box {
+    border: 1.3px solid ${accent};
+    border-radius: 2mm;
+    padding: 2.8mm 4mm;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f8fafc;
+    margin: 2mm 0 4mm;
+    font-family: Arial, sans-serif;
+    font-size: 9pt;
+  }
+  .bk-remarks {
+    border: 0.8px solid #cbd5e1;
+    border-radius: 2mm;
+    padding: 3mm 3.5mm;
+    font-size: 8.6pt;
+    line-height: 1.48;
+    white-space: pre-wrap;
+    min-height: 32mm;
+  }
+  .bk-att-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2mm;
+    font-family: Arial, sans-serif;
+    font-size: 7.6pt;
+  }
+  .bk-att-cell {
+    border: 0.8px solid #cbd5e1;
+    border-radius: 1.5mm;
+    padding: 2mm 2.5mm;
+    text-align: center;
+  }
+  .bk-att-val { font-size: 11pt; font-weight: 700; margin-top: 0.5mm; }
+  .bk-promo {
+    border-left: 3px solid ${accent};
+    background: #f8fafc;
+    padding: 2.6mm 3.5mm;
+    font-size: 8.8pt;
+    line-height: 1.4;
+  }
+  .bk-signs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6mm 7mm;
+    margin-top: auto;
+    padding-top: 5mm;
+    font-family: Arial, sans-serif;
+    font-size: 7.5pt;
+    color: #334155;
+  }
+  .bk-sign-line { border-top: 0.9px solid #0f172a; padding-top: 1.2mm; }
+  .bk-seal-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 4mm;
+    font-family: Arial, sans-serif;
+    font-size: 7.4pt;
+    color: #475569;
+  }
+  .bk-seal {
+    width: 22mm; height: 22mm;
+    border: 0.9px dashed #94a3b8;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 6.2pt; text-align: center; color: #94a3b8;
+  }
+  .bk-scale {
+    margin-top: 3mm;
+    font-family: Arial, sans-serif;
+    font-size: 6.8pt;
+    color: #475569;
+    border-top: 0.7px solid #e2e8f0;
+    padding-top: 1.8mm;
+    line-height: 1.35;
+  }
+  .bk-pgnum {
+    margin-top: 2mm;
+    font-family: Arial, sans-serif;
+    font-size: 6.8pt;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+  <!-- BOGEN 1: AUSSENSEITE (Links = Seite 4 Rückseite | Rechts = Seite 1 Vorderblatt) -->
+  <section class="bk-sheet">
+    <div class="bk-fold"></div>
+    <div class="bk-fold-lbl">FALTEN</div>
+
+    <!-- SEITE 4: RÜCKSEITE -->
+    <div class="bk-half">
+      <div class="bk-head">
+        <span class="bk-head-title">Vermerke &amp; Unterschriften</span>
+        <span class="bk-head-sub">${esc(activeCert.studentName)} · ${esc(activeCert.className)}</span>
+      </div>
+
+      ${activeCert.showAttendance ? `
+      <div class="bk-block">
+        <div class="bk-sec-title">Versäumnisse / Fehlzeiten</div>
+        <div class="bk-att-grid">
+          <div class="bk-att-cell"><div>Fehltage</div><div class="bk-att-val">${esc(activeCert.daysAbsent || '0')}</div><div>unentsch.: ${esc(activeCert.daysUnexcused || '0')}</div></div>
+          <div class="bk-att-cell"><div>Fehlstunden</div><div class="bk-att-val">${esc(activeCert.hoursAbsent || '0')}</div><div>unentsch.: ${esc(activeCert.hoursUnexcused || '0')}</div></div>
+          <div class="bk-att-cell"><div>Verspätungen</div><div class="bk-att-val">${esc(activeCert.lateCount || '0')}</div><div>&nbsp;</div></div>
+        </div>
+      </div>` : ''}
+
+      ${activeCert.showPromotion ? `
+      <div class="bk-block">
+        <div class="bk-sec-title">Versetzungs- / Abschlussvermerk</div>
+        <div class="bk-promo">${esc(activeCert.promotionNote || '__________________________________________________')}</div>
+      </div>` : ''}
+
+      <div class="bk-block" style="font-family:Arial,sans-serif;font-size:8.4pt;">
+        <strong>Ausgestellt:</strong> ${esc(activeCert.issuePlace || 'Ort')}, den ${esc(activeCert.issueDate || '____________')}
+      </div>
+
+      <div class="bk-signs">
+        <div class="bk-sign-line">${esc(activeCert.principalLabel || 'Schulleitung')}${activeCert.principalName ? `<br/>(${esc(activeCert.principalName)})` : ''}</div>
+        <div class="bk-sign-line">${esc(activeCert.teacherLabel || 'Klassenleitung')}${activeCert.teacherName ? `<br/>(${esc(activeCert.teacherName)})` : ''}</div>
+        ${activeCert.showParentSignature ? `<div class="bk-sign-line" style="grid-column:span 2;margin-top:3mm;">Kenntnisnahme der Erziehungsberechtigten / Datum</div>` : ''}
+      </div>
+
+      <div class="bk-seal-row">
+        <span>Beidseitig drucken · Kurze Kante wenden · In der Mitte falten</span>
+        ${activeCert.showStampArea ? `<div class="bk-seal">Schul-<br/>siegel</div>` : ''}
+      </div>
+
+      ${activeCert.showGradeScale ? `
+      <div class="bk-scale">
+        <strong>Notenstufen:</strong> 1 = sehr gut · 2 = gut · 3 = befriedigend · 4 = ausreichend · 5 = mangelhaft · 6 = ungenügend
+      </div>` : ''}
+
+      <div class="bk-pgnum"><span>Seite 4 von 4 · Rückseite</span><span>${esc(activeCert.schoolName)}</span></div>
+    </div>
+
+    <!-- SEITE 1: VORDERBLATT / DECKBLATT -->
+    <div class="bk-half">
+      <div class="bk-frame">
+        <div>
+          <div class="bk-state">${esc(activeCert.federalState || 'Bundesrepublik Deutschland')}</div>
+          <div class="bk-school-name">${esc(activeCert.schoolName || 'Schule')}</div>
+          <div class="bk-school-sub">${esc(activeCert.schoolSubtitle || '')}</div>
+        </div>
+
+        <div>
+          ${logoHtml}
+          <div class="bk-title">${esc(activeCert.certificateType)}</div>
+          <div class="bk-year">Schuljahr ${esc(activeCert.schoolYear)}${activeCert.semester ? ` · ${esc(activeCert.semester)}` : ''}</div>
+        </div>
+
+        <div class="bk-student-card">
+          <div class="bk-st-lbl">Zeugnis für</div>
+          <div class="bk-st-name">${esc(activeCert.studentName || '______________________')}</div>
+          <div class="bk-st-grid">
+            <div><span class="bk-st-lbl">Klasse</span><br/><strong>${esc(activeCert.className || '______')}</strong></div>
+            <div><span class="bk-st-lbl">Geburtsdatum</span><br/><strong>${esc(activeCert.birthDate || '__________')}</strong></div>
+            <div style="grid-column:span 2;"><span class="bk-st-lbl">Geburtsort</span><br/><strong>${esc(activeCert.birthPlace || '________________')}</strong></div>
+          </div>
+        </div>
+
+        <div class="bk-cover-foot">
+          ${esc(activeCert.issuePlace || 'Ort')}, den ${esc(activeCert.issueDate || '____________')} &nbsp;·&nbsp; Seite 1 (Vorderblatt)
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOGEN 2: INNENSEITE (Links = Seite 2 | Rechts = Seite 3) -->
+  <section class="bk-sheet">
+    <div class="bk-fold"></div>
+    <div class="bk-fold-lbl">FALTEN</div>
+
+    <!-- SEITE 2: INNEN LINKS -->
+    <div class="bk-half">
+      <div class="bk-head">
+        <span class="bk-head-title">Leistungen (Teil 1)</span>
+        <span class="bk-head-sub">${esc(activeCert.certificateType)} · ${esc(activeCert.schoolYear)}</span>
+      </div>
+
+      <div class="bk-block">
+        <div class="bk-sec-title">Unterrichtsfächer</div>
+        <table class="bk-tbl">
+          <thead>
+            <tr>
+              <th>Fach</th>
+              <th style="text-align:center;width:22mm;">Note</th>
+              ${hasRemarks ? `<th>Bemerkung</th>` : ''}
+            </tr>
+          </thead>
+          <tbody>${renderSubjectRows(leftSubjects)}</tbody>
+        </table>
+      </div>
+
+      ${behaviorHtml}
+
+      <div class="bk-pgnum" style="margin-top:auto;"><span>Seite 2 von 4</span><span>${esc(activeCert.studentName)}</span></div>
+    </div>
+
+    <!-- SEITE 3: INNEN RECHTS -->
+    <div class="bk-half">
+      <div class="bk-head">
+        <span class="bk-head-title">Leistungen (Teil 2) &amp; Bemerkungen</span>
+        <span class="bk-head-sub">Klasse ${esc(activeCert.className)}</span>
+      </div>
+
+      ${rightSubjects.length > 0 ? `
+      <div class="bk-block">
+        <div class="bk-sec-title">Weitere Fächer</div>
+        <table class="bk-tbl">
+          <thead>
+            <tr>
+              <th>Fach</th>
+              <th style="text-align:center;width:22mm;">Note</th>
+              ${hasRemarks ? `<th>Bemerkung</th>` : ''}
+            </tr>
+          </thead>
+          <tbody>${renderSubjectRows(rightSubjects)}</tbody>
+        </table>
+      </div>` : ''}
+
+      ${activeCert.showAverage && avg ? `
+      <div class="bk-avg-box">
+        <strong>Zeugnisdurchschnitt (errechnet)</strong>
+        <strong style="font-size:13pt;color:${accent};">Ø ${esc(avg)}</strong>
+      </div>` : ''}
+
+      <div class="bk-block" style="flex:1;display:flex;flex-direction:column;">
+        <div class="bk-sec-title">Bemerkungen / Lernentwicklung</div>
+        <div class="bk-remarks" style="flex:1;">${esc(activeCert.remarks || '')}</div>
+      </div>
+
+      <div class="bk-pgnum"><span>Seite 3 von 4</span><span>${esc(activeCert.schoolYear)}</span></div>
+    </div>
+  </section>
+</body>
+</html>`;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    window.setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } finally {
+        window.setTimeout(() => {
+          if (document.body.contains(iframe)) document.body.removeChild(iframe);
+        }, 1200);
+      }
+    }, 180);
+  };
+
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !activeCert) return;
@@ -1346,6 +1826,15 @@ export const CertificatesModule: React.FC<CertificatesModuleProps> = ({
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          <button
+            onClick={handlePrintBooklet}
+            title="Druckt ein echtes 4-seitiges Falt-Zeugnis auf A4 Querformat (beidseitig drucken, kurze Kante wenden, in der Mitte falten)"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 dark:border-indigo-700/60 dark:bg-indigo-950/40 dark:text-indigo-200"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            Falt-Zeugnis (A4 → Buch)
+          </button>
 
           <button
             onClick={handlePrint}
