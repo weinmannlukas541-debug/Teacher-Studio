@@ -19,6 +19,7 @@ import {
   Layers,
   PackagePlus,
   Presentation,
+  Printer,
   Search,
   Sparkles,
 } from 'lucide-react';
@@ -47,6 +48,14 @@ import {
 } from '../data/subjectTopicPacks';
 import { createDefaultTimetableConfig } from '../components/TimetableDesigner';
 import { DetectiveRiddlesPack } from '../components/DetectiveRiddlesPack';
+import { DocumentTemplatesPack } from '../components/DocumentTemplatesPack';
+import { DOCUMENT_TEMPLATES } from '../data/documentTemplates';
+import { TopicPackPrintModal } from '../components/TopicPackPrintModal';
+import {
+  printSingleExamFromPack,
+  printSingleWorksheetFromPack,
+  printTopicPack,
+} from '../services/topicPackPrint';
 
 interface TemplatesModuleProps {
   settings: TeacherSettings;
@@ -80,7 +89,7 @@ const GENERAL_CATEGORIES = [
   'Monatspläne',
 ] as const;
 
-type TopCategoryTab = 'all_subjects' | SubjectCategoryName | 'detective' | 'general';
+type TopCategoryTab = 'all_subjects' | SubjectCategoryName | 'documents' | 'detective' | 'general';
 
 interface TemplateCard {
   id: string;
@@ -131,6 +140,10 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
   const [bundleImportedId, setBundleImportedId] = useState<string | null>(null);
   const [boardTheme, setBoardTheme] = useState<'chalk' | 'white'>('chalk');
   const [copiedTag, setCopiedTag] = useState<string | null>(null);
+  const [printModalState, setPrintModalState] = useState<{
+    pack: TopicPackSpec;
+    preset: 'worksheets' | 'full' | 'exams';
+  } | null>(null);
 
   const selectedTopic: TopicPackSpec | null = useMemo(
     () => SUBJECT_TOPIC_PACKS.find((p) => p.id === selectedTopicId) ?? null,
@@ -147,6 +160,35 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
       examTopics: buildTopicExamTopics(selectedTopic),
     };
   }, [selectedTopic, settings.teacherName, settings.schoolName]);
+
+  const printModalContent = useMemo(() => {
+    if (!printModalState) return null;
+    if (selectedTopic && selectedTopic.id === printModalState.pack.id && topicContent) {
+      return topicContent;
+    }
+    const p = printModalState.pack;
+    return {
+      worksheets: buildTopicWorksheets(p, settings.teacherName, settings.schoolName),
+      kurztests: buildTopicKurztests(p, settings.teacherName),
+      klassenarbeit: buildTopicKlassenarbeit(p, settings.teacherName),
+      boardNote: buildTopicBoardNote(p),
+      examTopics: buildTopicExamTopics(p),
+    };
+  }, [printModalState, selectedTopic, topicContent, settings.teacherName, settings.schoolName]);
+
+  const renderPrintModal = () =>
+    printModalState && printModalContent ? (
+      <TopicPackPrintModal
+        key={`${printModalState.pack.id}-${printModalState.preset}`}
+        open={true}
+        onClose={() => setPrintModalState(null)}
+        pack={printModalState.pack}
+        content={printModalContent}
+        teacherName={settings.teacherName}
+        schoolName={settings.schoolName}
+        initialPreset={printModalState.preset}
+      />
+    ) : null;
 
   const escapeHtml = (value: string): string =>
     value
@@ -349,6 +391,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
     return SUBJECT_TOPIC_PACKS.filter((p) => {
       const subjectMatch =
         activeTab === 'all_subjects' ||
+        activeTab === 'documents' ||
         activeTab === 'detective' ||
         activeTab === 'general' ||
         p.subject === activeTab;
@@ -961,26 +1004,36 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
             Zurück zu {activeTab === 'all_subjects' ? 'allen Fächern' : selectedTopic.subject}
           </button>
 
-          <button
-            onClick={handleImportAllForTopic}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
-              isBundleImported
-                ? 'bg-emerald-600 text-white'
-                : 'bg-[var(--accent)] text-white hover:opacity-90'
-            }`}
-          >
-            {isBundleImported ? (
-              <>
-                <CheckCircle2 className="h-4 w-4" />
-                4 Arbeitsblätter &amp; 4 Prüfungen gespeichert
-              </>
-            ) : (
-              <>
-                <PackagePlus className="h-4 w-4" />
-                Komplettes Paket (8 Dateien) ins Studio laden
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPrintModalState({ pack: selectedTopic, preset: 'full' })}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-[#141720] dark:text-slate-100"
+            >
+              <Printer className="h-4 w-4" />
+              Paket drucken (Einzeln / Komplett)
+            </button>
+            <button
+              onClick={handleImportAllForTopic}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+                isBundleImported
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-[var(--accent)] text-white hover:opacity-90'
+              }`}
+            >
+              {isBundleImported ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  4 Arbeitsblätter &amp; 4 Prüfungen gespeichert
+                </>
+              ) : (
+                <>
+                  <PackagePlus className="h-4 w-4" />
+                  Komplettes Paket (8 Dateien) ins Studio laden
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Topic Hero Banner */}
@@ -1123,6 +1176,23 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                     Text kopieren
                   </>
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  printTopicPack(
+                    selectedTopic,
+                    topicContent,
+                    { includeBoardNote: true },
+                    settings.teacherName,
+                    settings.schoolName
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Drucken
               </button>
 
               <button
@@ -1269,16 +1339,26 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
 
         {/* SECTION 1: 4 LERNARBEITSBLÄTTER */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <FileText className="h-5 w-5 text-[var(--accent)]" />
               <h2 className="font-display text-lg font-semibold">
                 Lernarbeitsblätter ({topicContent.worksheets.length})
               </h2>
             </div>
-            <span className="text-xs text-slate-500">
-              Aufeinander aufbauend: Einstieg → Übung → Vertiefung → Sicherung
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden text-xs text-slate-500 sm:inline">
+                Aufeinander aufbauend: Einstieg → Übung → Vertiefung → Sicherung
+              </span>
+              <button
+                type="button"
+                onClick={() => setPrintModalState({ pack: selectedTopic, preset: 'worksheets' })}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Alle Arbeitsblätter drucken
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1359,14 +1439,32 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-500 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-300"
                     >
                       {showSol ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                      {showSol ? 'Lösung ausblenden' : 'Lösung ansehen'}
+                      {showSol ? 'Lösung ausblenden' : 'Lösung'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        printSingleWorksheetFromPack(
+                          selectedTopic,
+                          ws,
+                          false,
+                          false,
+                          settings.teacherName,
+                          settings.schoolName
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Drucken
                     </button>
 
                     <button
                       onClick={() => onInstantiateWorksheet(cloneWorksheetFresh(ws))}
                       className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
                     >
-                      Im Arbeitsblatt-Editor öffnen
+                      Im Editor öffnen
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -1378,16 +1476,26 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
 
         {/* SECTION 2: 3 PASSENDE KURZTESTS */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ClipboardCheck className="h-5 w-5 text-[var(--accent)]" />
               <h2 className="font-display text-lg font-semibold">
                 Passende Kurztests ({topicContent.kurztests.length})
               </h2>
             </div>
-            <span className="text-xs text-slate-500">
-              Inkl. Musterlösung, Erwartungshorizont &amp; Notenschlüssel
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden text-xs text-slate-500 sm:inline">
+                Inkl. Musterlösung, Erwartungshorizont &amp; Notenschlüssel
+              </span>
+              <button
+                type="button"
+                onClick={() => setPrintModalState({ pack: selectedTopic, preset: 'exams' })}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Alle Tests drucken
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -1462,10 +1570,28 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                     </button>
 
                     <button
+                      type="button"
+                      onClick={() =>
+                        printSingleExamFromPack(
+                          selectedTopic,
+                          kt,
+                          false,
+                          false,
+                          settings.teacherName,
+                          settings.schoolName
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Drucken
+                    </button>
+
+                    <button
                       onClick={() => onInstantiateExam(cloneExamFresh(kt))}
                       className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
                     >
-                      Kurztest öffnen
+                      Öffnen
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -1506,6 +1632,23 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                     Themenliste kopieren
                   </>
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  printTopicPack(
+                    selectedTopic,
+                    topicContent,
+                    { includeExamTopics: true },
+                    settings.teacherName,
+                    settings.schoolName
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Drucken
               </button>
 
               <button
@@ -1634,6 +1777,24 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                     </button>
 
                     <button
+                      type="button"
+                      onClick={() =>
+                        printSingleExamFromPack(
+                          selectedTopic,
+                          ka,
+                          false,
+                          false,
+                          settings.teacherName,
+                          settings.schoolName
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Drucken
+                    </button>
+
+                    <button
                       onClick={() => onInstantiateExam(cloneExamFresh(ka))}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
                     >
@@ -1689,6 +1850,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
             );
           })()}
         </section>
+        {renderPrintModal()}
       </div>
     );
   }
@@ -1709,7 +1871,9 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
             type="button"
             onClick={() => {
               setOnlyGrade6((prev) => !prev);
-              if (activeTab === 'general' || activeTab === 'detective') setActiveTab('all_subjects');
+              if (activeTab === 'general' || activeTab === 'detective' || activeTab === 'documents') {
+                setActiveTab('all_subjects');
+              }
             }}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
               onlyGrade6
@@ -1767,6 +1931,18 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
             </button>
           );
         })}
+
+        <button
+          onClick={() => handleSelectTab('documents')}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+            activeTab === 'documents'
+              ? 'bg-sky-600 text-white'
+              : 'border border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100 dark:border-sky-700/60 dark:bg-sky-950/30 dark:text-sky-200'
+          }`}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          Dokument-Vorlagen ({DOCUMENT_TEMPLATES.length})
+        </button>
 
         <button
           onClick={() => handleSelectTab('detective')}
@@ -1851,37 +2027,73 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
               </button>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-300/80 bg-gradient-to-r from-slate-900 to-slate-800 p-5 text-white dark:border-amber-600/50">
-            <div className="flex items-start gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
-                <Search className="h-5 w-5" />
-              </span>
-              <div>
-                <h3 className="font-display text-base font-semibold">
-                  Extra: Detektivrätsel-Pack (10 Kurz-Fälle + 4 Große Duplex-Fälle)
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-300">
-                  Kurze Fälle (½ A4-Seite, 2 pro Blatt) und große Fälle (Vorderseite Text, ganze Rückseite Fragen) — inkl. ausschneidbarer Tipp-Karten &amp; separatem Lösungsblatt.
-                </p>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-sky-300/80 bg-gradient-to-r from-sky-700 to-indigo-700 p-5 text-white dark:border-sky-600/50">
+              <div className="flex items-start gap-3">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+                  <FileText className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-semibold">
+                    Dokument-Vorlagen ({DOCUMENT_TEMPLATES.length} Stück)
+                  </h3>
+                  <p className="mt-0.5 text-xs text-sky-100">
+                    Elternbriefe, Einladungen, Ausflugszettel, Präsentationsvorbereitung (Planer, Karteikarten, Storyboard, Handout), Feedbackbögen &amp; Protokolle.
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => handleSelectTab('documents')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-sky-800 transition-colors hover:bg-sky-50"
+              >
+                Dokumente öffnen
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => handleSelectTab('detective')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-300"
-            >
-              Detektivrätsel öffnen
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-300/80 bg-gradient-to-r from-slate-900 to-slate-800 p-5 text-white dark:border-amber-600/50">
+              <div className="flex items-start gap-3">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
+                  <Search className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-semibold">
+                    Extra: Detektivrätsel-Pack (10 Kurz-Fälle + 4 Große Duplex-Fälle)
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-300">
+                    Kurze Fälle (½ A4-Seite, 2 pro Blatt) und große Fälle (Vorderseite Text, ganze Rückseite Fragen) — inkl. Tipp-Karten &amp; Lösungsblatt.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleSelectTab('detective')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-300"
+              >
+                Detektivrätsel öffnen
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
+      )}
+
+      {/* VIEW E: DOCUMENT TEMPLATES */}
+      {activeTab === 'documents' && (
+        <DocumentTemplatesPack
+          teacherName={settings.teacherName}
+          schoolName={settings.schoolName}
+          onInstantiateDocument={onInstantiateDocument}
+          externalQuery={query}
+        />
       )}
 
       {/* VIEW D: STANDALONE HALF-A4 DETECTIVE RIDDLES */}
       {activeTab === 'detective' && <DetectiveRiddlesPack />}
 
       {/* VIEW B: TOPICS LIST FOR SELECTED SUBJECT OR SEARCH/GRADE FILTER RESULTS */}
-      {((activeTab !== 'all_subjects' && activeTab !== 'general' && activeTab !== 'detective') ||
+      {((activeTab !== 'all_subjects' && activeTab !== 'general' && activeTab !== 'detective' && activeTab !== 'documents') ||
         (activeTab === 'all_subjects' && (Boolean(normalizedQuery) || onlyGrade6))) && (
         <div className="space-y-4">
           {activeTab === 'all_subjects' && onlyGrade6 && !normalizedQuery && (
@@ -1985,10 +2197,24 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--accent)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-white">
-                    <FolderOpen className="h-3.5 w-3.5" />
-                    Themen-Paket öffnen
-                    <ArrowRight className="h-3.5 w-3.5" />
+                  <div className="mt-4 flex items-center gap-2">
+                    <div className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-white">
+                      <FolderOpen className="h-3.5 w-3.5" />
+                      Paket öffnen
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPrintModalState({ pack, preset: 'full' });
+                      }}
+                      title="Einzeln oder komplett drucken"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Drucken
+                    </button>
                   </div>
                 </div>
               ))}
@@ -2045,6 +2271,7 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
           </div>
         </div>
       )}
+      {renderPrintModal()}
     </div>
   );
 };
