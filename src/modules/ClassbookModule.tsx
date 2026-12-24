@@ -17,6 +17,7 @@ import {
   FileSpreadsheet,
   PackageX,
   PhoneCall,
+  Copy,
 } from 'lucide-react';
 import { SchoolClass, Student } from '../types/studio';
 
@@ -89,6 +90,7 @@ interface ClassbookDraft {
   timetableSlots: Record<string, string>;
   pauseNotes: string;
   examLogRows: { id: string; date: string; subject: string; topic: string; duration: string; returnDate: string }[];
+  duplicateBothSides: boolean;
 }
 
 interface ClassbookModuleProps {
@@ -277,6 +279,7 @@ function createInitialDraft(teacherName: string): ClassbookDraft {
     timetableSlots: {},
     pauseNotes: '1. Große Pause: 09:30–09:50 (Schulhof) · 2. Große Pause: 11:25–11:40 (Pausenhalle)',
     examLogRows: [],
+    duplicateBothSides: false,
   };
 }
 
@@ -286,7 +289,8 @@ function renderTemplateHtml(
   schoolName: string,
   studentNames: string[],
   accentColor: string,
-  inkSaver: boolean
+  inkSaver: boolean,
+  classStudents: Student[] = []
 ): string {
   const accent = inkSaver ? '#0f172a' : accentColor;
   const thBg = inkSaver ? '#f8fafc' : '#e2e8f0';
@@ -818,13 +822,18 @@ function renderTemplateHtml(
         </tr>
       </thead>
       <tbody>
-        ${names.slice(0, 22).map((n, i) => `<tr>
+        ${names.slice(0, 22).map((n, i) => {
+          const stu = !blank ? classStudents[i] : undefined;
+          const contact = stu?.parentContact || '';
+          const emailOrNote = [stu?.email, stu?.remarks].filter(Boolean).join(' · ');
+          return `<tr>
           <td style="text-align:center;">${i + 1}</td>
           <td>${escapeHtml(n)}</td>
-          <td></td>
-          <td></td>
-          <td></td>
-        </tr>`).join('')}
+          <td>${escapeHtml(contact ? 'Eltern / Sorgeberecht.' : '')}</td>
+          <td>${escapeHtml(contact)}</td>
+          <td>${escapeHtml(emailOrNote)}</td>
+        </tr>`;
+        }).join('')}
       </tbody>
     </table>
     <div class="cb-sec">Kurzes Gesprächsprotokoll (Telefonate &amp; Elterngespräche)</div>
@@ -929,13 +938,17 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
     }
   }, [draft]);
 
-  const studentNames = useMemo(() => {
+  const classStudents = useMemo(() => {
     if (!draft.selectedClassId) return [];
     return students
       .filter((s) => s.classId === draft.selectedClassId)
-      .sort((a, b) => a.lastName.localeCompare(b.lastName, 'de'))
-      .map((s) => `${s.lastName}, ${s.firstName}`);
+      .sort((a, b) => a.lastName.localeCompare(b.lastName, 'de'));
   }, [draft.selectedClassId, students]);
+
+  const studentNames = useMemo(
+    () => classStudents.map((s) => `${s.lastName}, ${s.firstName}`),
+    [classStudents]
+  );
 
   const currentTplMeta = useMemo(
     () => TEMPLATES.find((t) => t.id === activeTpl) || TEMPLATES[0],
@@ -943,18 +956,92 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
   );
 
   const previewHtml = useMemo(
-    () => renderTemplateHtml(activeTpl, draft, schoolName, studentNames, accentColor, inkSaver),
-    [activeTpl, draft, schoolName, studentNames, accentColor, inkSaver]
+    () =>
+      renderTemplateHtml(
+        activeTpl,
+        draft,
+        schoolName,
+        studentNames,
+        accentColor,
+        inkSaver,
+        classStudents
+      ),
+    [activeTpl, draft, schoolName, studentNames, accentColor, inkSaver, classStudents]
   );
 
   const handleSelectClass = (classId: string) => {
     const cls = classes.find((c) => c.id === classId);
-    setDraft((prev) => ({
-      ...prev,
-      selectedClassId: classId,
-      className: cls ? cls.name : prev.className,
-      room: cls?.room ? cls.room : prev.room,
-    }));
+    if (!cls) {
+      setDraft((prev) => ({
+        ...prev,
+        selectedClassId: '',
+      }));
+      return;
+    }
+
+    const stuById = new Map(
+      students.filter((s) => s.classId === cls.id).map((s) => [s.id, s])
+    );
+
+    const autoExcuses: ClassbookExcuseRow[] = [];
+    const autoEntries: ClassbookEntryRow[] = [];
+
+    for (const [isoDate, dayMap] of Object.entries(cls.attendance || {})) {
+      const formattedDate = isoDate.includes('-')
+        ? isoDate.split('-').reverse().join('.')
+        : isoDate;
+      for (const [stuId, status] of Object.entries(dayMap || {})) {
+        const stu = stuById.get(stuId);
+        if (!stu) continue;
+        const fullName = `${stu.lastName}, ${stu.firstName}`;
+        if (status === 'fehlend' || status === 'entschuldigt') {
+          autoExcuses.push({
+            id: `auto-exc-${isoDate}-${stuId}`,
+            date: formattedDate,
+            student: fullName,
+            periodRange: 'Tag',
+            reason: status === 'entschuldigt' ? 'Entschuldigt (aus Anwesenheit)' : 'Fehlend (aus Anwesenheit)',
+            status: status === 'entschuldigt' ? 'Entschuldigt' : 'Offen',
+          });
+        } else if (status === 'verspätet') {
+          autoEntries.push({
+            id: `auto-late-${isoDate}-${stuId}`,
+            date: formattedDate,
+            period: '1.',
+            student: fullName,
+            kind: 'Verspätung',
+            text: 'Verspätet (aus Anwesenheit übernommen)',
+            measure: '',
+            teacher: (teacherName || '').slice(0, 3).toUpperCase(),
+          });
+        }
+      }
+    }
+
+    setDraft((prev) => {
+      const manualEntries = prev.entries.filter((e) => !e.id.startsWith('auto-late-'));
+      const manualExcuses = prev.excuses.filter((e) => !e.id.startsWith('auto-exc-'));
+      const nextTeachers = prev.subjectTeachers.map((t, idx) =>
+        idx === 0 && cls.subject
+          ? { subject: cls.subject, teacher: teacherName || t.teacher, hours: t.hours || '4' }
+          : t
+      );
+      return {
+        ...prev,
+        selectedClassId: classId,
+        className: cls.name,
+        room: cls.room || prev.room,
+        subjectLabel: cls.subject || prev.subjectLabel,
+        teacherLine: teacherName || prev.teacherLine,
+        seatingRows: cls.seatRows || prev.seatingRows,
+        seatingCols: cls.seatCols || prev.seatingCols,
+        seatingAutoFill: true,
+        useBlankTemplate: false,
+        subjectTeachers: nextTeachers,
+        excuses: [...autoExcuses, ...manualExcuses],
+        entries: [...autoEntries, ...manualEntries],
+      };
+    });
   };
 
   const handleAddEntry = () => {
@@ -991,6 +1078,14 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
     setNewExcReason('');
   };
 
+  const handlePrintCurrent = () => {
+    const html = draft.duplicateBothSides
+      ? `<div class="cb-page">${previewHtml}</div><div class="cb-page">${previewHtml}</div>`
+      : previewHtml;
+    const suffix = draft.duplicateBothSides ? ' (Beidseitig gleich)' : '';
+    openPrintDoc(html, `Klassenbuch – ${currentTplMeta.label}${suffix}`);
+  };
+
   const handlePrintBundle = () => {
     const allOrder: ClassbookTemplateId[] = [
       'cover',
@@ -1007,12 +1102,23 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
       'duties',
     ];
     const html = allOrder
-      .map(
-        (id) =>
-          `<div class="cb-page">${renderTemplateHtml(id, draft, schoolName, studentNames, accentColor, inkSaver)}</div>`
-      )
+      .map((id) => {
+        const page = `<div class="cb-page">${renderTemplateHtml(
+          id,
+          draft,
+          schoolName,
+          studentNames,
+          accentColor,
+          inkSaver,
+          classStudents
+        )}</div>`;
+        return draft.duplicateBothSides ? `${page}${page}` : page;
+      })
       .join('');
-    openPrintDoc(html, `Klassenbuch-Komplettpaket – ${draft.className}`);
+    openPrintDoc(
+      html,
+      `Klassenbuch-Komplettpaket – ${draft.className}${draft.duplicateBothSides ? ' (Beidseitig gleich)' : ''}`
+    );
   };
 
   return (
@@ -1058,9 +1164,9 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
           <button
             onClick={handlePrintBundle}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            title={`Druckt alle ${TEMPLATES.length} Klassenbuch-Seiten zusammen auf A4 Hochformat`}
+            title={`Druckt alle ${TEMPLATES.length} Klassenbuch-Seiten zusammen${draft.duplicateBothSides ? ' (jeweils 2× identisch für beidseitigen Druck)' : ''} auf A4 Hochformat`}
           >
-            <Files className="h-3.5 w-3.5" /> Komplettpaket ({TEMPLATES.length} Seiten)
+            <Files className="h-3.5 w-3.5" /> Komplettpaket ({draft.duplicateBothSides ? TEMPLATES.length * 2 : TEMPLATES.length} Seiten)
           </button>
         </div>
       </aside>
@@ -1122,12 +1228,29 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() =>
-                openPrintDoc(previewHtml, `Klassenbuch – ${currentTplMeta.label}`)
+                setDraft((p) => ({ ...p, duplicateBothSides: !p.duplicateBothSides }))
               }
+              title="Druckt dasselbe Blatt automatisch 2× (Vorder- und Rückseite identisch bei Duplexdruck)"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                draft.duplicateBothSides
+                  ? 'border-indigo-600 bg-indigo-600 text-white'
+                  : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <Copy className="h-3.5 w-3.5" />
+              {draft.duplicateBothSides ? 'Beidseitig gleich: AN' : 'Beidseitig gleich'}
+            </button>
+
+            <button
+              onClick={handlePrintCurrent}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
             >
-              <Printer className="h-3.5 w-3.5" /> A4 Hochformat drucken
+              <Printer className="h-3.5 w-3.5" />{' '}
+              {draft.duplicateBothSides
+                ? 'Beidseitig gleich drucken (2×)'
+                : 'A4 Hochformat drucken'}
             </button>
           </div>
         </div>
@@ -1140,20 +1263,26 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
             <div className="space-y-2.5 text-xs">
               <div>
                 <label className="mb-1 block font-medium text-slate-600 dark:text-slate-300">
-                  Klasse übernehmen (für Namenlisten)
+                  Klasse auswählen (füllt alles automatisch)
                 </label>
                 <select
                   value={draft.selectedClassId}
                   onChange={(e) => handleSelectClass(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium dark:border-slate-700 dark:bg-slate-900"
                 >
                   <option value="">Ohne Klassenliste (eigener Name / blanko)</option>
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} {c.room ? `(${c.room})` : ''}
+                      {c.name} {c.subject ? `· ${c.subject}` : ''} {c.room ? `(${c.room})` : ''}
                     </option>
                   ))}
                 </select>
+                {draft.selectedClassId && (
+                  <p className="mt-1 rounded-md bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    ✓ Automatisch übernommen: {classStudents.length} Schüler/innen, Raum, Fach,
+                    Sitzplan, Elternkontakte{draft.excuses.some((e) => e.id.startsWith('auto-exc-')) || draft.entries.some((e) => e.id.startsWith('auto-late-')) ? ' & Fehlzeiten/Verspätungen' : ''}.
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2">
