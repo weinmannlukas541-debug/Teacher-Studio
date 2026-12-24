@@ -20,13 +20,18 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
+  Bookmark,
 } from 'lucide-react';
 import {
   AwardStyleId,
+  BOOKMARK_PRESETS,
+  BookmarkItem,
+  BookmarkStyleId,
   CoverStyleId,
   IdCardStyleId,
   PRINT_ICON_OPTIONS,
   renderBinderCoverPageHtml,
+  renderBookmarksPageHtml,
   renderPrintIconSvg,
   renderTocPageHtml,
   RoomStyleId,
@@ -48,7 +53,8 @@ type PrintShopCategory =
   | 'nameTents'
   | 'labels'
   | 'folderCovers'
-  | 'tableOfContents';
+  | 'tableOfContents'
+  | 'bookmarks';
 
 interface PrintShopModuleProps {
   schoolName?: string;
@@ -75,6 +81,7 @@ const SHOP_TABS: {
   { id: 'stationSigns', label: 'Stationen & Bereiche', group: 'Tafel & Raum', icon: MapPin },
   { id: 'folderCovers', label: 'Ordner-Deckblätter (Fach)', group: 'Orga & Hefte', icon: BookOpen },
   { id: 'tableOfContents', label: 'Inhaltsverzeichnis (A4)', group: 'Orga & Hefte', icon: ListOrdered },
+  { id: 'bookmarks', label: 'Lesezeichen (Set)', group: 'Orga & Hefte', icon: Bookmark },
   { id: 'nameTents', label: 'Tisch-Namensschilder', group: 'Orga & Hefte', icon: UserSquare2 },
   { id: 'labels', label: 'Heft- & Ordner-Etiketten', group: 'Orga & Hefte', icon: Tag },
 ];
@@ -478,6 +485,20 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
   const [tocShowDone, setTocShowDone] = useState(true);
   const [tocIncludeCover, setTocIncludeCover] = useState(false);
   const [tocRows, setTocRows] = useState<TocRowEntry[]>([]);
+
+  // Bookmarks (Lesezeichen)
+  const [bmPresetId, setBmPresetId] = useState('reading');
+  const [bmStyle, setBmStyle] = useState<BookmarkStyleId>('ribbon');
+  const [bmCountPerSheet, setBmCountPerSheet] = useState<3 | 4 | 5>(4);
+  const [bmUseSingleColor, setBmUseSingleColor] = useState(false);
+  const [bmShowHole, setBmShowHole] = useState(true);
+  const [bmShowCutLines, setBmShowCutLines] = useState(true);
+  const [bmShowRuler, setBmShowRuler] = useState(true);
+  const [bmShowNameLine, setBmShowNameLine] = useState(false);
+  const [bmIncludeBack, setBmIncludeBack] = useState(false);
+  const [bmItems, setBmItems] = useState<BookmarkItem[]>(() =>
+    BOOKMARK_PRESETS[0].items.map((x) => ({ ...x, tips: [...x.tips] }))
+  );
 
   const effectiveAccent = inkSaver ? '#0f172a' : accentColor;
   const effectiveFill = inkSaver ? '#ffffff' : undefined;
@@ -1243,6 +1264,31 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
       };
     }
 
+    if (category === 'bookmarks') {
+      const bmHtml = renderBookmarksPageHtml({
+        items: bmItems.length
+          ? bmItems
+          : [{ kicker: 'LESETIPP', title: 'Mein Lesezeichen', subtitle: '', tips: ['Viel Spaß beim Lesen!'], footer: '', icon: 'book', color: accentColor }],
+        countPerSheet: bmCountPerSheet,
+        style: bmStyle,
+        useSingleColor: bmUseSingleColor,
+        accentColor,
+        inkSaver,
+        showHoleMark: bmShowHole,
+        showCutLines: bmShowCutLines,
+        showRuler: bmShowRuler,
+        showNameLine: bmShowNameLine,
+        includeBackPage: bmIncludeBack,
+        schoolLabel: [customSchoolName, className].filter(Boolean).join(' · '),
+      });
+      const presetLabel = BOOKMARK_PRESETS.find((p) => p.id === bmPresetId)?.label || 'Eigenes Set';
+      return {
+        landscape: true,
+        title: `Lesezeichen – ${presetLabel} (${bmCountPerSheet}×)`,
+        html: bmHtml,
+      };
+    }
+
     // Labels
     const labelList = labelSubjectsText
       .split('\n')
@@ -1387,6 +1433,16 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
     tocShowDone,
     tocIncludeCover,
     tocRows,
+    bmPresetId,
+    bmStyle,
+    bmCountPerSheet,
+    bmUseSingleColor,
+    bmShowHole,
+    bmShowCutLines,
+    bmShowRuler,
+    bmShowNameLine,
+    bmIncludeBack,
+    bmItems,
   ]);
 
   const groups = ['Pässe & Gutscheine', 'Urkunden & Lob', 'Tafel & Raum', 'Orga & Hefte'];
@@ -2290,6 +2346,260 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
                         ))}
                       </div>
                     )}
+                  </div>
+                </>
+              )}
+
+              {/* BOOKMARKS (LESEZEICHEN) */}
+              {category === 'bookmarks' && (
+                <>
+                  <div>
+                    <label className="mb-1 block font-medium">Vorlagen-Set laden</label>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {BOOKMARK_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setBmPresetId(preset.id);
+                            setBmItems(preset.items.map((x) => ({ ...x, tips: [...x.tips] })));
+                          }}
+                          className={`rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium ${
+                            bmPresetId === preset.id
+                              ? 'bg-[var(--accent)] text-white'
+                              : 'border border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-medium">Design-Stil</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {([
+                        { id: 'ribbon', label: 'Band / Farbkopf' },
+                        { id: 'pastel', label: 'Pastell / Weich' },
+                        { id: 'editorial', label: 'Klar / Modern' },
+                        { id: 'grid', label: 'Kariert / Notiz' },
+                      ] as const).map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => setBmStyle(st.id)}
+                          className={`rounded-lg py-1.5 text-[11px] font-medium ${
+                            bmStyle === st.id
+                              ? 'bg-[var(--accent)] text-white'
+                              : 'border border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-medium">Anzahl pro A4-Querformat</label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {([
+                        { n: 3, label: '3× breit' },
+                        { n: 4, label: '4× klassik' },
+                        { n: 5, label: '5× schlank' },
+                      ] as const).map((opt) => (
+                        <button
+                          key={opt.n}
+                          type="button"
+                          onClick={() => setBmCountPerSheet(opt.n)}
+                          className={`rounded-lg py-1.5 text-[11px] font-medium ${
+                            bmCountPerSheet === opt.n
+                              ? 'bg-[var(--accent)] text-white'
+                              : 'border border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                    <label className="flex items-center gap-1.5">
+                      <input type="checkbox" checked={bmShowHole} onChange={(e) => setBmShowHole(e.target.checked)} className="accent-[var(--accent)]" />
+                      Loch-Markierung
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <input type="checkbox" checked={bmShowCutLines} onChange={(e) => setBmShowCutLines(e.target.checked)} className="accent-[var(--accent)]" />
+                      Schnittlinien
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <input type="checkbox" checked={bmShowRuler} onChange={(e) => setBmShowRuler(e.target.checked)} className="accent-[var(--accent)]" />
+                      cm-Lineal links
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <input type="checkbox" checked={bmShowNameLine} onChange={(e) => setBmShowNameLine(e.target.checked)} className="accent-[var(--accent)]" />
+                      Name-Feld unten
+                    </label>
+                    <label className="col-span-2 flex items-center gap-1.5">
+                      <input type="checkbox" checked={bmUseSingleColor} onChange={(e) => setBmUseSingleColor(e.target.checked)} className="accent-[var(--accent)]" />
+                      Einheitliche Akzentfarbe statt Einzelfarben
+                    </label>
+                  </div>
+
+                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-semibold dark:border-slate-700 dark:bg-slate-900">
+                    <input type="checkbox" checked={bmIncludeBack} onChange={(e) => setBmIncludeBack(e.target.checked)} className="accent-[var(--accent)]" />
+                    Rückseite mit Lese-Tracker (2 Seiten, gespiegelt)
+                  </label>
+
+                  {/* Editable bookmark items */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold">Lesezeichen bearbeiten ({bmItems.length})</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBmPresetId('custom');
+                          setBmItems((prev) => [
+                            ...prev,
+                            {
+                              kicker: 'TIPP',
+                              title: 'Neues Lesezeichen',
+                              subtitle: 'Kurzer Untertitel',
+                              tips: ['Erster Punkt', 'Zweiter Punkt'],
+                              footer: 'Viel Erfolg!',
+                              icon: 'star',
+                              color: accentColor,
+                            },
+                          ]);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[10px] font-semibold text-white"
+                      >
+                        <Plus className="h-3 w-3" /> Neu
+                      </button>
+                    </div>
+                    <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                      {bmItems.map((item, idx) => (
+                        <div key={idx} className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900/60">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Karte {idx + 1}</span>
+                            <div className="flex items-center gap-0.5">
+                              <input
+                                type="color"
+                                value={item.color}
+                                onChange={(e) => {
+                                  setBmPresetId('custom');
+                                  setBmItems((prev) => prev.map((b, i) => (i === idx ? { ...b, color: e.target.value } : b)));
+                                }}
+                                title="Farbe wählen"
+                                className="h-5 w-5 cursor-pointer rounded border border-slate-300 bg-transparent p-0"
+                              />
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() =>
+                                  setBmItems((prev) => {
+                                    const copy = [...prev];
+                                    [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                                    return copy;
+                                  })
+                                }
+                                className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                              >
+                                <ArrowUp className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === bmItems.length - 1}
+                                onClick={() =>
+                                  setBmItems((prev) => {
+                                    const copy = [...prev];
+                                    [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
+                                    return copy;
+                                  })
+                                }
+                                className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                              >
+                                <ArrowDown className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={bmItems.length <= 1}
+                                onClick={() => {
+                                  setBmPresetId('custom');
+                                  setBmItems((prev) => prev.filter((_, i) => i !== idx));
+                                }}
+                                className="rounded p-0.5 text-slate-400 hover:text-red-500 disabled:opacity-30"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1">
+                            <input
+                              value={item.kicker}
+                              onChange={(e) => {
+                                setBmPresetId('custom');
+                                setBmItems((prev) => prev.map((b, i) => (i === idx ? { ...b, kicker: e.target.value } : b)));
+                              }}
+                              placeholder="Kicker"
+                              className={inputCls}
+                            />
+                            <select
+                              value={item.icon}
+                              onChange={(e) => {
+                                setBmPresetId('custom');
+                                setBmItems((prev) => prev.map((b, i) => (i === idx ? { ...b, icon: e.target.value } : b)));
+                              }}
+                              className={inputCls}
+                            >
+                              {PRINT_ICON_OPTIONS.map((ic) => (
+                                <option key={ic.id} value={ic.id}>{ic.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <input
+                            value={item.title}
+                            onChange={(e) => {
+                              setBmPresetId('custom');
+                              setBmItems((prev) => prev.map((b, i) => (i === idx ? { ...b, title: e.target.value } : b)));
+                            }}
+                            placeholder="Titel"
+                            className={inputCls}
+                          />
+                          <input
+                            value={item.subtitle}
+                            onChange={(e) => {
+                              setBmPresetId('custom');
+                              setBmItems((prev) => prev.map((b, i) => (i === idx ? { ...b, subtitle: e.target.value } : b)));
+                            }}
+                            placeholder="Untertitel"
+                            className={inputCls}
+                          />
+                          <textarea
+                            rows={3}
+                            value={item.tips.join('\n')}
+                            onChange={(e) => {
+                              setBmPresetId('custom');
+                              const lines = e.target.value.split('\n');
+                              setBmItems((prev) => prev.map((b, i) => (i === idx ? { ...b, tips: lines } : b)));
+                            }}
+                            placeholder="Tipps / Merksätze (eine Zeile pro Punkt)"
+                            className={inputCls}
+                          />
+                          <input
+                            value={item.footer}
+                            onChange={(e) => {
+                              setBmPresetId('custom');
+                              setBmItems((prev) => prev.map((b, i) => (i === idx ? { ...b, footer: e.target.value } : b)));
+                            }}
+                            placeholder="Fußtext unten"
+                            className={inputCls}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </>
               )}

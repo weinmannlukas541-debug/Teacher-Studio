@@ -51,7 +51,15 @@ export interface BookChapter {
 
 export interface LearningBook {
   id: string;
-  subject: 'Mathematik' | 'Deutsch' | 'Englisch';
+  subject:
+    | 'Mathematik'
+    | 'Deutsch'
+    | 'Englisch'
+    | 'Biologie'
+    | 'Physik'
+    | 'Chemie'
+    | 'Geschichte'
+    | 'Geografie';
   title: string;
   subtitle: string;
   gradeRange: string;

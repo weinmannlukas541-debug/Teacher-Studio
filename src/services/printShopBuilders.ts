@@ -442,3 +442,602 @@ export function renderTocPageHtml(o: TocPrintOptions): string {
     </div>
   </div>`;
 }
+
+export type BookmarkStyleId = 'ribbon' | 'pastel' | 'editorial' | 'grid';
+
+export interface BookmarkItem {
+  kicker: string;
+  title: string;
+  subtitle: string;
+  tips: string[];
+  footer: string;
+  icon: string;
+  color: string;
+}
+
+export interface BookmarkPresetPack {
+  id: string;
+  label: string;
+  items: BookmarkItem[];
+}
+
+export const BOOKMARK_PRESETS: BookmarkPresetPack[] = [
+  {
+    id: 'reading',
+    label: 'Lesetipps & Motivation',
+    items: [
+      {
+        kicker: 'LESETIPP',
+        title: 'Lesen ist Kino im Kopf',
+        subtitle: '5 Minuten pro Tag machen dich stärker!',
+        tips: [
+          'Suche dir einen ruhigen Leseplatz.',
+          'Stell dir Orte & Figuren genau vor.',
+          'Schwieriges Wort? Aus dem Satz erschließen.',
+          'Nach jedem Kapitel kurz nachdenken.',
+        ],
+        footer: 'Viel Spaß beim Lesen!',
+        icon: 'book',
+        color: '#2563eb',
+      },
+      {
+        kicker: 'CHECKLISTE',
+        title: 'Ich verstehe den Text',
+        subtitle: 'Kurzer Check beim Lesen',
+        tips: [
+          'Wer kommt im Text vor?',
+          'Wo und wann passiert es?',
+          'Was ist das Problem?',
+          'Wie wird es gelöst?',
+        ],
+        footer: 'W-Fragen helfen immer.',
+        icon: 'compass',
+        color: '#059669',
+      },
+      {
+        kicker: 'MOTIVATION',
+        title: 'Jede Seite zählt!',
+        subtitle: 'Du schaffst das nächste Kapitel.',
+        tips: [
+          'Lies in deinem eigenen Tempo.',
+          'Halte durch – es wird spannend!',
+          'Sprich über das, was dir gefällt.',
+          'Notiere dir Lieblingsstellen.',
+        ],
+        footer: 'Weiter so, Leseprofi!',
+        icon: 'star',
+        color: '#d97706',
+      },
+      {
+        kicker: 'BUCH-CHECK',
+        title: 'Mein Buch & ich',
+        subtitle: 'Gelesen bis:',
+        tips: [
+          'Datum: ________  S. ____',
+          'Datum: ________  S. ____',
+          'Datum: ________  S. ____',
+          'Sterne: ☆ ☆ ☆ ☆ ☆',
+        ],
+        footer: 'Gutes Buch? Empfiehl es weiter!',
+        icon: 'heart',
+        color: '#db2777',
+      },
+      {
+        kicker: 'LESEPROFI',
+        title: 'Stark laut lesen',
+        subtitle: 'Tipps für die Klasse',
+        tips: [
+          'Deutlich und nicht zu schnell sprechen.',
+          'An Punkt und Komma kurz atmen.',
+          'Satzmelodie bei ? und ! ändern.',
+          'Kurz den Kopf heben & Blickkontakt.',
+        ],
+        footer: 'Übung macht sicher!',
+        icon: 'trophy',
+        color: '#7c3aed',
+      },
+    ],
+  },
+  {
+    id: 'math',
+    label: 'Mathe-Spickzettel',
+    items: [
+      {
+        kicker: 'RECHENREGEL',
+        title: 'Punkt vor Strich',
+        subtitle: 'Reihenfolge beachten!',
+        tips: [
+          '1. Klammern zuerst: ( ... )',
+          '2. Potenzen berechnen: 3² = 9',
+          '3. Mal & Geteilt: · und :',
+          '4. Plus & Minus: + und −',
+        ],
+        footer: 'Klammern gehen immer vor!',
+        icon: 'math',
+        color: '#0284c7',
+      },
+      {
+        kicker: 'BRÜCHE',
+        title: 'Bruch-Basics',
+        subtitle: 'Zähler oben · Nenner unten',
+        tips: [
+          'Kürzen: oben & unten durch gleiche Zahl',
+          'Erweitern: oben & unten mal gleiche Zahl',
+          '+ / − : erst gleichnamig machen',
+          '· : Zähler·Zähler / Nenner·Nenner',
+        ],
+        footer: 'Durch Bruch teilen = mal Kehrwert!',
+        icon: 'circle',
+        color: '#0d9488',
+      },
+      {
+        kicker: 'EINHEITEN',
+        title: 'Umrechnen',
+        subtitle: 'Schnell im Blick',
+        tips: [
+          '1 km = 1000 m · 1 m = 100 cm',
+          '1 kg = 1000 g · 1 t = 1000 kg',
+          '1 L = 1000 mL',
+          '1 h = 60 min · 1 min = 60 s',
+        ],
+        footer: 'Immer zuerst gleiche Einheit!',
+        icon: 'check',
+        color: '#4f46e5',
+      },
+      {
+        kicker: 'PROZENT',
+        title: 'Wichtige Werte',
+        subtitle: 'Sofort wissen',
+        tips: [
+          '50 % = ½ = 0,5',
+          '25 % = ¼ = 0,25',
+          '75 % = ¾ = 0,75',
+          '10 % = 1/10 = 0,1 · 20 % = 1/5',
+        ],
+        footer: '1 % = geteilt durch 100',
+        icon: 'bolt',
+        color: '#d97706',
+      },
+      {
+        kicker: 'GEOMETRIE',
+        title: 'Fläche & Umfang',
+        subtitle: 'Wichtige Formeln',
+        tips: [
+          'Rechteck: u = 2·(a + b)',
+          'Rechteck: A = a · b',
+          'Quadrat: u = 4·a · A = a²',
+          'Dreieck: A = ½ · g · h',
+        ],
+        footer: 'Fläche immer in cm², m² usw.',
+        icon: 'compass',
+        color: '#ea580c',
+      },
+    ],
+  },
+  {
+    id: 'german',
+    label: 'Deutsch-Basics',
+    items: [
+      {
+        kicker: 'WORTARTEN',
+        title: 'Die 5 Wichtigsten',
+        subtitle: 'Groß & klein im Griff',
+        tips: [
+          'Nomen: Artikel + GROSS (der Hund)',
+          'Verb: was tut jemand? (rennen)',
+          'Adjektiv: wie ist es? (schnell)',
+          'Artikel: der, die, das, ein, eine',
+        ],
+        footer: 'Pronomen ersetzen Nomen (er, sie, es).',
+        icon: 'book',
+        color: '#dc2626',
+      },
+      {
+        kicker: 'DIE 4 FÄLLE',
+        title: 'Kasus-Fragen',
+        subtitle: 'So findest du den Fall',
+        tips: [
+          '1. Nominativ: Wer oder was?',
+          '2. Genitiv: Wessen?',
+          '3. Dativ: Wem?',
+          '4. Akkusativ: Wen oder was?',
+        ],
+        footer: 'Tipp: Frage mit dem Verb!',
+        icon: 'chat',
+        color: '#9333ea',
+      },
+      {
+        kicker: 'ZEICHENSETZUNG',
+        title: 'Komma-Check',
+        subtitle: 'Oft vergessen!',
+        tips: [
+          'Vor: aber, denn, sondern, doch',
+          'Vor: dass, weil, obwohl, wenn',
+          'Bei Aufzählungen (außer und/oder)',
+          'Wörtliche Rede: „…“, sagte er.',
+        ],
+        footer: 'Punkt, Fragezeichen, Ausrufezeichen prüfen!',
+        icon: 'check',
+        color: '#b45309',
+      },
+      {
+        kicker: 'AUFSATZ',
+        title: 'Text überarbeiten',
+        subtitle: 'In 4 Schritten besser',
+        tips: [
+          '1. Roter Faden: Passt alles zum Thema?',
+          '2. Satzanfänge abwechslungsreich?',
+          '3. Passende Adjektive & Verben?',
+          '4. Rechtschreibung & Punkte prüfen.',
+        ],
+        footer: 'Einmal leise für dich vorlesen!',
+        icon: 'star',
+        color: '#0284c7',
+      },
+      {
+        kicker: 'GROSS/KLEIN',
+        title: 'Nomen erkennen',
+        subtitle: 'Kleine Signalwörter',
+        tips: [
+          'Nach: der, die, das, ein, mein, sein',
+          'Nach: beim, zum, ins, am, vom',
+          'Endungen: -heit, -keit, -ung, -nis',
+          'Tageszeiten nach „am“: am Morgen',
+        ],
+        footer: '„heute morgen“ vs. „am Morgen“!',
+        icon: 'bolt',
+        color: '#059669',
+      },
+    ],
+  },
+  {
+    id: 'english',
+    label: 'Englisch-Basics',
+    items: [
+      {
+        kicker: 'QUESTIONS',
+        title: 'Question Words',
+        subtitle: 'Die 6 W-Fragen',
+        tips: [
+          'Who? = Wer?',
+          'What? = Was?',
+          'Where? = Wo? / Wohin?',
+          'When? = Wann? · Why? = Warum?',
+        ],
+        footer: 'How? = Wie? · How many? = Wie viele?',
+        icon: 'globe',
+        color: '#7c3aed',
+      },
+      {
+        kicker: 'GRAMMAR',
+        title: 'He, she, it …',
+        subtitle: 'Simple Present merken!',
+        tips: [
+          'I / you / we / they play',
+          'he / she / it plays (+ s!)',
+          'Verneinung: don’t / doesn’t',
+          'Frage: Do you …? / Does he …?',
+        ],
+        footer: 'He, she, it – das „s“ muss mit!',
+        icon: 'star',
+        color: '#2563eb',
+      },
+      {
+        kicker: 'SPEAKING',
+        title: 'Classroom Phrases',
+        subtitle: 'Sicher im Unterricht',
+        tips: [
+          'Can you repeat that, please?',
+          'What does … mean?',
+          'How do you spell …?',
+          'May I go to the toilet?',
+        ],
+        footer: 'Trau dich einfach zu sprechen!',
+        icon: 'chat',
+        color: '#059669',
+      },
+      {
+        kicker: 'WRITING',
+        title: 'Connectors',
+        subtitle: 'Sätze schön verbinden',
+        tips: [
+          'and (und) · but (aber)',
+          'because (weil) · so (deshalb)',
+          'First, … Next, … Finally, …',
+          'In my opinion, …',
+        ],
+        footer: 'So klingt dein Text sofort besser!',
+        icon: 'book',
+        color: '#db2777',
+      },
+      {
+        kicker: 'PRONOUNS',
+        title: 'Mein, dein, sein …',
+        subtitle: 'Besitz anzeigen',
+        tips: [
+          'I → my · you → your',
+          'he → his · she → her',
+          'it → its · we → our',
+          'they → their',
+        ],
+        footer: 'Nicht verwechseln: your / you’re!',
+        icon: 'users',
+        color: '#d97706',
+      },
+    ],
+  },
+  {
+    id: 'study',
+    label: 'Lern- & Prüfungstipps',
+    items: [
+      {
+        kicker: 'LERNEN',
+        title: 'Clever vorbereiten',
+        subtitle: 'Ohne Panik zur Arbeit',
+        tips: [
+          'Lieber 4× 15 Min. als 1× 60 Min.',
+          'Handy aus & Schreibtisch frei.',
+          'Stoff in eigenen Worten erklären.',
+          'Genug schlafen vor dem Test!',
+        ],
+        footer: 'Früh anfangen spart Stress.',
+        icon: 'calendar',
+        color: '#0f766e',
+      },
+      {
+        kicker: 'VOKABELN',
+        title: 'Wörter merken',
+        subtitle: 'So bleiben sie drin',
+        tips: [
+          'Laut vorsprechen & mitschreiben.',
+          'In einem kurzen Satz benutzen.',
+          'Schwierige auf Karteikarten.',
+          'Abends kurz wiederholen.',
+        ],
+        footer: 'Kleine Portionen wirken Wunder!',
+        icon: 'globe',
+        color: '#4f46e5',
+      },
+      {
+        kicker: 'KLASSENARBEIT',
+        title: 'Im Test ruhig bleiben',
+        subtitle: 'Dein Plan vor Ort',
+        tips: [
+          'Aufgaben einmal komplett lesen.',
+          'Leichte Aufgaben zuerst lösen.',
+          'Schlüsselwörter unterstreichen.',
+          'Am Ende 5 Min. kontrollieren!',
+        ],
+        footer: 'Tief durchatmen – du schaffst das!',
+        icon: 'trophy',
+        color: '#ea580c',
+      },
+      {
+        kicker: 'NOTIZEN',
+        title: 'Sauber markieren',
+        subtitle: 'Schneller wiederfinden',
+        tips: [
+          'Nur wichtige Wörter anstreichen.',
+          'Nicht ganze Absätze anmalen.',
+          'Fragezeichen an unklare Stellen.',
+          'Überschriften & Datum ergänzen.',
+        ],
+        footer: 'Weniger Farbe = mehr Durchblick.',
+        icon: 'palette',
+        color: '#db2777',
+      },
+      {
+        kicker: 'PAUSE',
+        title: 'Gehirn-Pause',
+        subtitle: 'Nach 25 Minuten lernen',
+        tips: [
+          'Kurz aufstehen & strecken.',
+          'Ein Glas Wasser trinken.',
+          'Fenster kurz öffnen (frische Luft).',
+          'Dann frisch in die nächste Runde.',
+        ],
+        footer: 'Pausen machen dich schneller!',
+        icon: 'sun',
+        color: '#d97706',
+      },
+    ],
+  },
+];
+
+export interface BookmarksPrintOptions {
+  items: BookmarkItem[];
+  countPerSheet: 3 | 4 | 5;
+  style: BookmarkStyleId;
+  useSingleColor: boolean;
+  accentColor: string;
+  inkSaver: boolean;
+  showHoleMark: boolean;
+  showCutLines: boolean;
+  showRuler: boolean;
+  showNameLine: boolean;
+  includeBackPage: boolean;
+  schoolLabel: string;
+}
+
+function renderRulerSvg(color: string): string {
+  const ticks: string[] = [];
+  // 16 cm ruler ticks mapped inside 160mm vertical strip
+  for (let mm = 0; mm <= 150; mm += 5) {
+    const isCm = mm % 10 === 0;
+    const len = isCm ? 3.2 : 1.8;
+    const label = isCm && mm > 0 && mm < 150 ? `<text x="3.8" y="${mm + 1.1}" font-size="2.2" font-family="Arial,sans-serif" font-weight="700" fill="${color}">${mm / 10}</text>` : '';
+    ticks.push(`<line x1="0" y1="${mm}" x2="${len}" y2="${mm}" stroke="${color}" stroke-width="${isCm ? 0.3 : 0.2}"/>${label}`);
+  }
+  return `<svg width="6mm" height="150mm" viewBox="0 0 6 150" style="position:absolute;left:0;top:16mm;pointer-events:none;">${ticks.join('')}</svg>`;
+}
+
+export function renderBookmarksPageHtml(o: BookmarksPrintOptions): string {
+  const n = o.countPerSheet;
+  const visibleItems = Array.from({ length: n }).map((_, i) => o.items[i % Math.max(1, o.items.length)]);
+
+  const baseCss = `<style>
+    .bm-sheet { height: 186mm; display:grid; grid-template-columns: repeat(${n}, 1fr); gap: ${o.showCutLines ? '3.5mm' : '4mm'}; page-break-after: always; }
+    .bm-sheet:last-child { page-break-after: auto; }
+    .bm-slot { position:relative; display:flex; flex-direction:column; height:100%; ${o.showCutLines ? 'border:0.9px dashed #94a3b8;padding:1.2mm;border-radius:3mm;' : ''} }
+    .bm-card { flex:1; border-radius:3.5mm; overflow:hidden; position:relative; display:flex; flex-direction:column; justify-content:space-between; background:#ffffff; }
+    .bm-hole { width:6.5mm; height:6.5mm; border-radius:999px; border:1.2px dashed #64748b; margin:0 auto; background:#ffffff; flex-shrink:0; }
+    .bm-kicker { font-size: 6.5pt; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+    .bm-title { font-weight: 900; line-height: 1.12; margin: 1.5mm 0 0; word-break: break-word; }
+    .bm-sub { font-size: 7.5pt; font-weight: 600; line-height: 1.25; margin-top: 1.5mm; }
+    .bm-tips { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap: 2.4mm; text-align:left; }
+    .bm-tips li { font-size: 7.6pt; line-height: 1.3; display:flex; gap: 1.8mm; align-items:flex-start; color:#1e293b; }
+    .bm-dot { width: 1.8mm; height: 1.8mm; border-radius: 999px; margin-top: 1.5mm; flex-shrink: 0; }
+    .bm-foot { font-size: 7pt; font-weight: 700; text-align:center; line-height:1.25; }
+    .bm-name { border-top: 1px dashed #cbd5e1; margin-top: 2mm; padding-top: 1.6mm; font-size: 6.3pt; font-weight: 700; color:#64748b; text-align:left; }
+  </style>`;
+
+  const frontCards = visibleItems
+    .map((item) => {
+      const rawColor = o.useSingleColor ? o.accentColor : item.color || o.accentColor;
+      const col = o.inkSaver ? '#0f172a' : rawColor;
+      const soft = o.inkSaver ? '#ffffff' : `${rawColor}16`;
+      const headerBg = o.inkSaver ? '#ffffff' : rawColor;
+      const headerFg = o.inkSaver ? '#0f172a' : '#ffffff';
+      const titleSize = n === 3 ? '15.5pt' : n === 4 ? '12.8pt' : '11pt';
+      const padLeft = o.showRuler ? '7mm' : '4mm';
+
+      const holeHtml = o.showHoleMark
+        ? `<div class="bm-hole" style="${o.style === 'ribbon' && !o.inkSaver ? 'border-color:rgba(255,255,255,0.85);' : `border-color:${col};`}"></div>`
+        : '';
+
+      const rulerHtml = o.showRuler ? renderRulerSvg(o.inkSaver ? '#334155' : col) : '';
+
+      const tipsHtml = item.tips
+        .filter((t) => t.trim())
+        .slice(0, 6)
+        .map(
+          (t) =>
+            `<li><span class="bm-dot" style="background:${col};"></span><span>${esc(t)}</span></li>`
+        )
+        .join('');
+
+      const iconHtml =
+        item.icon && item.icon !== 'none'
+          ? `<div style="width:12mm;height:12mm;border-radius:999px;display:flex;align-items:center;justify-content:center;margin:2.5mm auto 0;background:${o.style === 'ribbon' && !o.inkSaver ? 'rgba(255,255,255,0.22)' : '#ffffff'};border:${o.style === 'ribbon' && !o.inkSaver ? '1.5px solid rgba(255,255,255,0.55)' : `1.5px solid ${col}`};">${renderPrintIconSvg(item.icon, o.style === 'ribbon' && !o.inkSaver ? '#ffffff' : col, 22)}</div>`
+          : '';
+
+      const nameBlock = o.showNameLine
+        ? `<div class="bm-name">Name: _________________</div>`
+        : '';
+
+      const footerBlock = `<div style="padding:3mm 3.5mm 3.5mm ${padLeft};background:${o.style === 'pastel' ? '#ffffff' : soft};border-top:1px solid ${o.inkSaver ? '#cbd5e1' : `${rawColor}33`};">
+        ${item.footer.trim() ? `<div class="bm-foot" style="color:${col};">${esc(item.footer)}</div>` : ''}
+        ${nameBlock}
+      </div>`;
+
+      if (o.style === 'ribbon') {
+        return `<div class="bm-slot"><div class="bm-card" style="border:1.8px solid ${col};">
+          ${rulerHtml}
+          <div style="background:${headerBg};color:${headerFg};padding:3.5mm 3.5mm 4.5mm ${padLeft};text-align:center;${o.inkSaver ? 'border-bottom:2px solid #0f172a;' : ''}">
+            ${holeHtml}
+            ${iconHtml}
+            <div class="bm-kicker" style="margin-top:2.5mm;opacity:0.9;">${esc(item.kicker)}</div>
+            <div class="bm-title" style="font-size:${titleSize};color:${headerFg};">${esc(item.title)}</div>
+            ${item.subtitle.trim() ? `<div class="bm-sub" style="opacity:0.9;">${esc(item.subtitle)}</div>` : ''}
+          </div>
+          <div style="flex:1;padding:4.5mm 3.5mm 3mm ${padLeft};display:flex;flex-direction:column;justify-content:center;">
+            <ul class="bm-tips">${tipsHtml}</ul>
+          </div>
+          ${footerBlock}
+        </div></div>`;
+      }
+
+      if (o.style === 'pastel') {
+        return `<div class="bm-slot"><div class="bm-card" style="border:2px dashed ${col};background:${soft};">
+          ${rulerHtml}
+          <div style="padding:3.5mm 3.5mm 2mm ${padLeft};text-align:center;">
+            ${holeHtml}
+            ${iconHtml}
+            <div class="bm-kicker" style="color:${col};margin-top:2.5mm;">${esc(item.kicker)}</div>
+            <div class="bm-title" style="font-size:${titleSize};color:${col};">${esc(item.title)}</div>
+            ${item.subtitle.trim() ? `<div class="bm-sub" style="color:#475569;">${esc(item.subtitle)}</div>` : ''}
+          </div>
+          <div style="flex:1;margin:2mm 2.5mm 2.5mm ${o.showRuler ? '6.5mm' : '2.5mm'};padding:3mm 2.8mm;background:#ffffff;border:1.2px solid ${col};border-radius:2.5mm;display:flex;flex-direction:column;justify-content:center;">
+            <ul class="bm-tips">${tipsHtml}</ul>
+          </div>
+          ${footerBlock}
+        </div></div>`;
+      }
+
+      if (o.style === 'editorial') {
+        return `<div class="bm-slot"><div class="bm-card" style="border:1.6px solid #0f172a;border-top:5mm solid ${col};">
+          ${rulerHtml}
+          <div style="padding:3mm 3.5mm 2.5mm ${padLeft};text-align:center;border-bottom:1px solid #e2e8f0;">
+            ${holeHtml}
+            <div style="display:flex;align-items:center;justify-content:center;gap:1.5mm;margin-top:2mm;">
+              <span class="bm-kicker" style="color:${col};">${esc(item.kicker)}</span>
+            </div>
+            <div class="bm-title" style="font-size:${titleSize};color:#0f172a;">${esc(item.title)}</div>
+            <div style="width:12mm;height:1.1mm;background:${col};margin:2.5mm auto 0;"></div>
+            ${item.subtitle.trim() ? `<div class="bm-sub" style="color:#475569;">${esc(item.subtitle)}</div>` : ''}
+            ${iconHtml}
+          </div>
+          <div style="flex:1;padding:4mm 3.5mm 3mm ${padLeft};display:flex;flex-direction:column;justify-content:center;">
+            <ul class="bm-tips">${tipsHtml}</ul>
+          </div>
+          ${footerBlock}
+        </div></div>`;
+      }
+
+      // grid
+      return `<div class="bm-slot"><div class="bm-card" style="border:1.8px solid ${col};background-image:${o.inkSaver ? 'linear-gradient(to right,#e2e8f0 0.5px,transparent 0.5px),linear-gradient(to bottom,#e2e8f0 0.5px,transparent 0.5px)' : `linear-gradient(to right,${rawColor}1c 0.5px,transparent 0.5px),linear-gradient(to bottom,${rawColor}1c 0.5px,transparent 0.5px)`};background-size:4.5mm 4.5mm;">
+        ${rulerHtml}
+        <div style="padding:3.5mm 3.5mm 1mm ${padLeft};text-align:center;">
+          ${holeHtml}
+          <div style="background:#ffffff;border:1.5px solid ${col};border-radius:2mm;padding:2.8mm 2.2mm;margin-top:2.5mm;box-shadow:${o.inkSaver ? 'none' : `2.5px 2.5px 0 ${col}`};">
+            <div class="bm-kicker" style="color:${col};">// ${esc(item.kicker)}</div>
+            <div class="bm-title" style="font-size:${titleSize};color:#0f172a;">${esc(item.title)}</div>
+            ${item.subtitle.trim() ? `<div class="bm-sub" style="color:#475569;">${esc(item.subtitle)}</div>` : ''}
+          </div>
+          ${iconHtml}
+        </div>
+        <div style="flex:1;margin:2mm 2.5mm 2.5mm ${o.showRuler ? '6.5mm' : '2.5mm'};background:#ffffff;border:1.2px solid ${col};border-radius:2mm;padding:3mm 2.8mm;display:flex;flex-direction:column;justify-content:center;">
+          <ul class="bm-tips">${tipsHtml}</ul>
+        </div>
+        ${footerBlock}
+      </div></div>`;
+    })
+    .join('');
+
+  if (!o.includeBackPage) {
+    return `${baseCss}<div class="bm-sheet">${frontCards}</div>`;
+  }
+
+  // Mirror columns on page 2 so duplex flip along the short edge aligns front & back cleanly
+  const mirroredItems = [...visibleItems].reverse();
+  const backRows = Array.from({ length: 12 })
+    .map(
+      () =>
+        `<div style="border-bottom:0.8px solid #cbd5e1;height:7.5mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:6pt;color:#94a3b8;padding-bottom:0.6mm;"><span>Datum</span><span>S.</span></div>`
+    )
+    .join('');
+
+  const backCards = mirroredItems
+    .map((item) => {
+      const rawColor = o.useSingleColor ? o.accentColor : item.color || o.accentColor;
+      const col = o.inkSaver ? '#0f172a' : rawColor;
+      return `<div class="bm-slot"><div class="bm-card" style="border:1.5px solid ${col};padding:3.5mm 3.5mm 3mm;">
+        <div style="text-align:center;">
+          ${o.showHoleMark ? `<div class="bm-hole" style="border-color:${col};"></div>` : ''}
+          <div class="bm-kicker" style="color:${col};margin-top:2.5mm;">LESE-TRACKER</div>
+          <div style="font-size:8.5pt;font-weight:800;color:#0f172a;margin-top:1mm;">${esc(item.title)}</div>
+          <div style="font-size:6.5pt;color:#64748b;margin-top:1mm;">Buch: _________________</div>
+        </div>
+        <div style="flex:1;margin:3mm 0;">${backRows}</div>
+        <div style="font-size:6.3pt;text-align:center;color:#64748b;border-top:0.8px dashed #cbd5e1;padding-top:1.5mm;">
+          ${o.schoolLabel ? esc(o.schoolLabel) : 'Beidseitig drucken (kurze Kante spiegeln)'}
+        </div>
+      </div></div>`;
+    })
+    .join('');
+
+  return `${baseCss}
+    <div class="bm-sheet">${frontCards}</div>
+    <div class="bm-sheet">${backCards}</div>`;
+}
+

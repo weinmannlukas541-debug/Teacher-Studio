@@ -15,10 +15,26 @@ import {
 } from 'lucide-react';
 import { BookChapter, BookDiagramKind, LearningBook, MATH_BOOKS } from '../data/mathBooks';
 import { LANGUAGE_BOOKS } from '../data/languageBooks';
+import { EXTRA_LANGUAGE_BOOKS } from '../data/extraLanguageBooks';
+import { SCIENCE_AND_HUMANITIES_BOOKS } from '../data/scienceAndHumanitiesBooks';
 
-const ALL_BOOKS: LearningBook[] = [...MATH_BOOKS, ...LANGUAGE_BOOKS];
+const ALL_BOOKS: LearningBook[] = [
+  ...MATH_BOOKS,
+  ...LANGUAGE_BOOKS,
+  ...EXTRA_LANGUAGE_BOOKS,
+  ...SCIENCE_AND_HUMANITIES_BOOKS,
+];
 
-type SubjectFilter = 'Alle' | 'Mathematik' | 'Deutsch' | 'Englisch';
+type SubjectFilter =
+  | 'Alle'
+  | 'Mathematik'
+  | 'Deutsch'
+  | 'Englisch'
+  | 'Biologie'
+  | 'Physik'
+  | 'Chemie'
+  | 'Geschichte'
+  | 'Geografie';
 type PrintFormat = 'A4' | 'A5';
 
 interface BooksModuleProps {
@@ -284,7 +300,6 @@ function renderChapterPrintHtml(
   chapter: BookChapter,
   pageNumber: number,
   includeSolutions: boolean,
-  includeWorkLines: boolean,
   inkSaver: boolean
 ): string {
   const diagramAccent = inkSaver ? '#0f172a' : book.accentHex;
@@ -309,7 +324,6 @@ function renderChapterPrintHtml(
       (ex) => `
       <div class="exercise">
         <div class="exo-head"><strong>${escapeHtml(ex.label)}</strong> <span>(${escapeHtml(ex.level)})</span> ${escapeHtml(ex.prompt)}</div>
-        ${includeWorkLines ? '<div class="work-line"></div>' : ''}
         ${includeSolutions ? `<div class="sol"><strong>Lösung:</strong> ${escapeHtml(ex.solution)}</div>` : ''}
       </div>`
     )
@@ -340,7 +354,8 @@ function renderChapterPrintHtml(
     <h2>${book.subject === 'Mathematik' ? 'Beispiele mit Rechenweg' : 'Beispiele'}</h2>
     ${examplesHtml}
 
-    <h2>Aufgaben zum Üben</h2>
+    <h2>Aufgaben fürs Heft</h2>
+    <p class="book-note">Bearbeite die Aufgaben in deinem eigenen Heft – dieses Buch ist nicht zum Reinschreiben gedacht.</p>
     ${exercisesHtml}
 
     <footer class="page-foot">
@@ -405,9 +420,9 @@ function openBookPrintWindow(
   .ex-task { font-size: ${isA5 ? '7.9pt' : '9.5pt'}; margin: 0.8mm 0; }
   .steps { margin: 0.8mm 0; padding-left: 4.5mm; font-size: ${isA5 ? '7.7pt' : '9.3pt'}; }
   .ex-result { font-weight: 700; font-size: ${isA5 ? '7.9pt' : '9.5pt'}; margin-top: 1mm; color: #0f172a; }
-  .exercise { margin-bottom: ${isA5 ? '2mm' : '3mm'}; page-break-inside: avoid; font-size: ${isA5 ? '8pt' : '9.6pt'}; }
+  .exercise { margin-bottom: ${isA5 ? '2.2mm' : '3.2mm'}; page-break-inside: avoid; font-size: ${isA5 ? '8pt' : '9.7pt'}; }
   .exo-head span { font-size: ${isA5 ? '7.2pt' : '8.5pt'}; color: #475569; }
-  .work-line { height: ${isA5 ? '7.5mm' : '11mm'}; border-bottom: 1px dotted #94a3b8; margin-top: 1mm; }
+  .book-note { margin: 0 0 ${isA5 ? '2mm' : '2.6mm'}; font-size: ${isA5 ? '7.2pt' : '8.5pt'}; font-style: italic; color: #64748b; }
   .sol { margin-top: 1mm; padding: 1.2mm 2.2mm; background: ${inkSaver ? '#fff' : '#ecfdf5'}; border: ${inkSaver ? '1px solid #0f172a' : 'none'}; border-radius: 1.5mm; font-size: ${isA5 ? '7.5pt' : '9pt'}; color: ${inkSaver ? '#0f172a' : '#065f46'}; }
   ${inkSaver ? 'svg { filter: grayscale(100%) contrast(1.1); }' : ''}
 </style></head><body>${htmlContent}</body></html>`);
@@ -432,7 +447,6 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [chapterIndex, setChapterIndex] = useState(0);
   const [showSolutions, setShowSolutions] = useState(false);
-  const [includeWorkLines, setIncludeWorkLines] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>('Alle');
   const [printFormat, setPrintFormat] = useState<PrintFormat>('A4');
@@ -459,22 +473,29 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
   }, [searchQuery, subjectFilter]);
 
   const formatBookShortTitle = (book: LearningBook) =>
-    book.title
-      .replace('Mathematik-Lernbuch · ', '')
-      .replace('Deutsch-Lernbuch · ', '')
-      .replace('Englisch-Lernbuch · ', '');
+    book.title.replace(/^[^·]+·\s*/, '');
 
   if (!activeBook) {
-    const subjects: SubjectFilter[] = ['Alle', 'Mathematik', 'Deutsch', 'Englisch'];
+    const subjects: SubjectFilter[] = [
+      'Alle',
+      'Mathematik',
+      'Deutsch',
+      'Englisch',
+      'Biologie',
+      'Physik',
+      'Chemie',
+      'Geschichte',
+      'Geografie',
+    ];
     return (
       <div className="mx-auto max-w-6xl px-6 py-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Lernbücher
+              Lernbücher ({ALL_BOOKS.length})
             </h1>
             <p className="mt-1.5 text-sm text-slate-500">
-              Fertige Lernbücher für Mathematik, Deutsch und Englisch mit Erklärungen, Merksätzen, Beispielen, Aufgaben und Lösungen — druckbar als A4 oder A5-Heft.
+              Reine Lern- und Nachschlagebücher zum Lesen und Drucken (ohne Schreiblinien – Aufgaben werden ins Heft gelöst) als A4-Buch oder A5-Heft.
             </p>
           </div>
           <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -603,7 +624,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
   const displayAccent = inkSaver ? '#0f172a' : activeBook.accentHex;
 
   const handlePrintCurrentPage = () => {
-    const html = renderChapterPrintHtml(activeBook, chapter, pageNumber, showSolutions, includeWorkLines, inkSaver);
+    const html = renderChapterPrintHtml(activeBook, chapter, pageNumber, showSolutions, inkSaver);
     openBookPrintWindow(
       html,
       `${activeBook.title} – Seite ${pageNumber} (${printFormat})`,
@@ -632,12 +653,12 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
         </div>
         <div style="font-size:${printFormat === 'A5' ? '8pt' : '10pt'};color:#64748b;display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;padding-top:3mm">
           <span>${escapeHtml(schoolName)}</span>
-          <span>${escapeHtml(activeBook.editionNote)}</span>
+          <span>Reines Lernbuch · Nicht zum Reinschreiben</span>
         </div>
       </section>`;
 
     const pagesHtml = activeBook.chapters
-      .map((ch, idx) => renderChapterPrintHtml(activeBook, ch, idx + 2, showSolutions, includeWorkLines, inkSaver))
+      .map((ch, idx) => renderChapterPrintHtml(activeBook, ch, idx + 2, showSolutions, inkSaver))
       .join('');
 
     const solutionAppendix = !showSolutions
@@ -809,15 +830,9 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
               </button>
             )}
 
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={includeWorkLines}
-                onChange={(e) => setIncludeWorkLines(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[var(--accent)]"
-              />
-              {activeBook.subject === 'Mathematik' ? 'Platz zum Rechnen' : 'Schreiblinien'}
-            </label>
+            <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+              Reines Lernbuch
+            </span>
 
             <button
               onClick={() => setShowSolutions((v) => !v)}
@@ -962,9 +977,12 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
             {/* Practice Exercises */}
             <section className="mt-6 flex-1">
               <h2 className="border-b border-slate-200 pb-1 text-sm font-bold text-slate-900">
-                Aufgaben zum Üben
+                Aufgaben fürs Heft
               </h2>
-              <div className="mt-3 space-y-3.5 text-[13px]">
+              <p className="mt-1.5 text-[11px] italic text-slate-500">
+                Bearbeite die Aufgaben in deinem eigenen Heft – dieses Buch ist nicht zum Reinschreiben gedacht.
+              </p>
+              <div className="mt-3 space-y-3 text-[13px]">
                 {chapter.exercises.map((ex, i) => (
                   <div key={i} className="space-y-1.5">
                     <div className="leading-relaxed text-slate-900">
@@ -974,9 +992,6 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
                       </span>{' '}
                       {ex.prompt}
                     </div>
-                    {includeWorkLines && (
-                      <div className="h-7 border-b border-dotted border-slate-300" />
-                    )}
                     {showSolutions && (
                       <div
                         className={`flex items-start gap-1.5 rounded-lg px-3 py-1.5 text-xs ${
