@@ -22,6 +22,7 @@ export type SubjectCategoryName =
   | 'AES'
   | 'Klassenlehrerstunde'
   | 'Aufgaben für Langeweile'
+  | 'Detektivrätsel'
   | 'Musik';
 
 export interface TopicOpenTaskSpec {

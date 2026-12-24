@@ -14,6 +14,7 @@ import { TOPIC_PACKS_EXTRA_1 } from './subjectTopicPacksExtra1';
 import { TOPIC_PACKS_EXTRA_2 } from './subjectTopicPacksExtra2';
 import { TOPIC_PACKS_EXTRA_3 } from './subjectTopicPacksExtra3';
 import { TOPIC_PACKS_EXTRA_4 } from './subjectTopicPacksExtra4';
+import { TOPIC_PACKS_DETECTIVE } from './subjectTopicPacksDetective';
 
 export type {
   SubjectCategoryName,
@@ -127,6 +128,12 @@ export const SUBJECT_CATEGORIES: {
     tagline: 'Logikrätsel, Wortspiele, Kreativ-Challenges & gemischte Quiz-Runden',
   },
   {
+    id: 'Detektivrätsel',
+    label: 'Detektivrätsel',
+    accentHex: '#334155',
+    tagline: '10 Kriminalfälle: Alibi-Checks, Geheimcodes, Logik & Spurensuche',
+  },
+  {
     id: 'Musik',
     label: 'Musik',
     accentHex: '#9333ea',
@@ -142,4 +149,5 @@ export const SUBJECT_TOPIC_PACKS: TopicPackSpec[] = [
   ...TOPIC_PACKS_EXTRA_2,
   ...TOPIC_PACKS_EXTRA_3,
   ...TOPIC_PACKS_EXTRA_4,
+  ...TOPIC_PACKS_DETECTIVE,
 ];
