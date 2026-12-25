@@ -4,9 +4,11 @@ import {
   CheckSquare,
   ClipboardCheck,
   ClipboardList,
+  Download,
   FileText,
   Image as ImageIcon,
   Layers,
+  Loader2,
   Presentation,
   Printer,
   Square,
@@ -14,6 +16,10 @@ import {
 } from 'lucide-react';
 import { TopicPackSpec } from '../data/subjectTopicPacks';
 import {
+  downloadSingleDiagramPdf,
+  downloadSingleExamPdf,
+  downloadSingleWorksheetPdf,
+  downloadTopicPackPdf,
   estimateTopicPackPages,
   printSingleDiagramFromPack,
   printSingleExamFromPack,
@@ -80,6 +86,17 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
   );
   const [includeSolutions, setIncludeSolutions] = useState<boolean>(true);
   const [grayscale, setGrayscale] = useState<boolean>(false);
+  const [pdfBusyKey, setPdfBusyKey] = useState<string | null>(null);
+
+  const runPdfTask = async (key: string, fn: () => Promise<void>) => {
+    if (pdfBusyKey) return;
+    setPdfBusyKey(key);
+    try {
+      await fn();
+    } finally {
+      setPdfBusyKey(null);
+    }
+  };
 
   const options: TopicPackPrintOptions = {
     includeCoverSheet,
@@ -285,23 +302,49 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
                         <span className="shrink-0 text-[11px] text-slate-400">{pts} P.</span>
                       )}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        printSingleWorksheetFromPack(
-                          pack,
-                          ws,
-                          includeSolutions,
-                          grayscale,
-                          teacherName,
-                          schoolName
-                        )
-                      }
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    >
-                      <Printer className="h-3 w-3" />
-                      Einzeln
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={pdfBusyKey !== null}
+                        onClick={() =>
+                          runPdfTask(`ws-${idx}`, () =>
+                            downloadSingleWorksheetPdf(
+                              pack,
+                              ws,
+                              includeSolutions,
+                              grayscale,
+                              teacherName,
+                              schoolName
+                            )
+                          )
+                        }
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        {pdfBusyKey === `ws-${idx}` ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Download className="h-3 w-3" />
+                        )}
+                        PDF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          printSingleWorksheetFromPack(
+                            pack,
+                            ws,
+                            includeSolutions,
+                            grayscale,
+                            teacherName,
+                            schoolName
+                          )
+                        }
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        <Printer className="h-3 w-3" />
+                        Einzeln
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -368,24 +411,51 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
                           {diag.labels.length} Begriffe
                         </span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          printSingleDiagramFromPack(
-                            pack,
-                            diag,
-                            includeDiagramWordBank,
-                            includeSolutions,
-                            grayscale,
-                            teacherName,
-                            schoolName
-                          )
-                        }
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      >
-                        <Printer className="h-3 w-3" />
-                        Einzeln
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={pdfBusyKey !== null}
+                          onClick={() =>
+                            runPdfTask(`diag-${idx}`, () =>
+                              downloadSingleDiagramPdf(
+                                pack,
+                                diag,
+                                includeDiagramWordBank,
+                                includeSolutions,
+                                grayscale,
+                                teacherName,
+                                schoolName
+                              )
+                            )
+                          }
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          {pdfBusyKey === `diag-${idx}` ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Download className="h-3 w-3" />
+                          )}
+                          PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            printSingleDiagramFromPack(
+                              pack,
+                              diag,
+                              includeDiagramWordBank,
+                              includeSolutions,
+                              grayscale,
+                              teacherName,
+                              schoolName
+                            )
+                          }
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          <Printer className="h-3 w-3" />
+                          Einzeln
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -428,23 +498,49 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
                         {kt.durationMinutes} Min.
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        printSingleExamFromPack(
-                          pack,
-                          kt,
-                          includeSolutions,
-                          grayscale,
-                          teacherName,
-                          schoolName
-                        )
-                      }
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    >
-                      <Printer className="h-3 w-3" />
-                      Einzeln
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={pdfBusyKey !== null}
+                        onClick={() =>
+                          runPdfTask(`kt-${idx}`, () =>
+                            downloadSingleExamPdf(
+                              pack,
+                              kt,
+                              includeSolutions,
+                              grayscale,
+                              teacherName,
+                              schoolName
+                            )
+                          )
+                        }
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        {pdfBusyKey === `kt-${idx}` ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Download className="h-3 w-3" />
+                        )}
+                        PDF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          printSingleExamFromPack(
+                            pack,
+                            kt,
+                            includeSolutions,
+                            grayscale,
+                            teacherName,
+                            schoolName
+                          )
+                        }
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        <Printer className="h-3 w-3" />
+                        Einzeln
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -473,23 +569,49 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
                     {content.klassenarbeit.durationMinutes} Min.
                   </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    printSingleExamFromPack(
-                      pack,
-                      content.klassenarbeit,
-                      includeSolutions,
-                      grayscale,
-                      teacherName,
-                      schoolName
-                    )
-                  }
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <Printer className="h-3 w-3" />
-                  Einzeln
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={pdfBusyKey !== null}
+                    onClick={() =>
+                      runPdfTask('ka', () =>
+                        downloadSingleExamPdf(
+                          pack,
+                          content.klassenarbeit,
+                          includeSolutions,
+                          grayscale,
+                          teacherName,
+                          schoolName
+                        )
+                      )
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {pdfBusyKey === 'ka' ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Download className="h-3 w-3" />
+                    )}
+                    PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      printSingleExamFromPack(
+                        pack,
+                        content.klassenarbeit,
+                        includeSolutions,
+                        grayscale,
+                        teacherName,
+                        schoolName
+                      )
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <Printer className="h-3 w-3" />
+                    Einzeln
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -607,6 +729,23 @@ export const TopicPackPrintModal: React.FC<TopicPackPrintModalProps> = ({
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               Abbrechen
+            </button>
+            <button
+              type="button"
+              disabled={pageCount === 0 || pdfBusyKey !== null}
+              onClick={() =>
+                runPdfTask('bundle', () =>
+                  downloadTopicPackPdf(pack, content, options, teacherName, schoolName)
+                )
+              }
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-600 bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {pdfBusyKey === 'bundle' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              {pdfBusyKey === 'bundle' ? 'PDF wird erstellt…' : `Als PDF (${pageCount} S.)`}
             </button>
             <button
               type="button"

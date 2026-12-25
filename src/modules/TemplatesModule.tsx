@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Copy,
+  Download,
   Eye,
   EyeOff,
   FileEdit,
@@ -17,6 +18,7 @@ import {
   FolderOpen,
   GraduationCap,
   Layers,
+  Loader2,
   PackagePlus,
   Presentation,
   Printer,
@@ -53,6 +55,9 @@ import { DOCUMENT_TEMPLATES } from '../data/documentTemplates';
 import { TopicPackPrintModal } from '../components/TopicPackPrintModal';
 import { TopicDiagramsSection } from '../components/TopicDiagramsSection';
 import {
+  downloadSingleExamPdf,
+  downloadSingleWorksheetPdf,
+  downloadTopicPackPdf,
   printSingleExamFromPack,
   printSingleWorksheetFromPack,
   printTopicPack,
@@ -145,6 +150,17 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
     pack: TopicPackSpec;
     preset: 'worksheets' | 'full' | 'exams';
   } | null>(null);
+  const [pdfBusyKey, setPdfBusyKey] = useState<string | null>(null);
+
+  const runPdfTask = async (key: string, fn: () => Promise<void>) => {
+    if (pdfBusyKey) return;
+    setPdfBusyKey(key);
+    try {
+      await fn();
+    } finally {
+      setPdfBusyKey(null);
+    }
+  };
 
   const selectedTopic: TopicPackSpec | null = useMemo(
     () => SUBJECT_TOPIC_PACKS.find((p) => p.id === selectedTopicId) ?? null,
@@ -1197,6 +1213,30 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
 
               <button
                 type="button"
+                disabled={pdfBusyKey !== null}
+                onClick={() =>
+                  runPdfTask('board', () =>
+                    downloadTopicPackPdf(
+                      selectedTopic,
+                      topicContent,
+                      { includeBoardNote: true },
+                      settings.teacherName,
+                      settings.schoolName
+                    )
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                {pdfBusyKey === 'board' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                PDF
+              </button>
+
+              <button
+                type="button"
                 onClick={() =>
                   printTopicPack(
                     selectedTopic,
@@ -1471,6 +1511,31 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
 
                     <button
                       type="button"
+                      disabled={pdfBusyKey !== null}
+                      onClick={() =>
+                        runPdfTask(`ws-${ws.id}`, () =>
+                          downloadSingleWorksheetPdf(
+                            selectedTopic,
+                            ws,
+                            false,
+                            false,
+                            settings.teacherName,
+                            settings.schoolName
+                          )
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      {pdfBusyKey === `ws-${ws.id}` ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      PDF
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() =>
                         printSingleWorksheetFromPack(
                           selectedTopic,
@@ -1598,6 +1663,31 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
 
                     <button
                       type="button"
+                      disabled={pdfBusyKey !== null}
+                      onClick={() =>
+                        runPdfTask(`kt-${kt.id}`, () =>
+                          downloadSingleExamPdf(
+                            selectedTopic,
+                            kt,
+                            false,
+                            false,
+                            settings.teacherName,
+                            settings.schoolName
+                          )
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      {pdfBusyKey === `kt-${kt.id}` ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      PDF
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() =>
                         printSingleExamFromPack(
                           selectedTopic,
@@ -1659,6 +1749,30 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                     Themenliste kopieren
                   </>
                 )}
+              </button>
+
+              <button
+                type="button"
+                disabled={pdfBusyKey !== null}
+                onClick={() =>
+                  runPdfTask('topics', () =>
+                    downloadTopicPackPdf(
+                      selectedTopic,
+                      topicContent,
+                      { includeExamTopics: true },
+                      settings.teacherName,
+                      settings.schoolName
+                    )
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                {pdfBusyKey === 'topics' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                PDF
               </button>
 
               <button
@@ -1801,6 +1915,31 @@ export const TemplatesModule: React.FC<TemplatesModuleProps> = ({
                     >
                       {showSol ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                       {showSol ? 'Musterlösungen ausblenden' : 'Musterlösungen & Erwartungshorizont'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={pdfBusyKey !== null}
+                      onClick={() =>
+                        runPdfTask('ka', () =>
+                          downloadSingleExamPdf(
+                            selectedTopic,
+                            ka,
+                            false,
+                            false,
+                            settings.teacherName,
+                            settings.schoolName
+                          )
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      {pdfBusyKey === 'ka' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      PDF
                     </button>
 
                     <button

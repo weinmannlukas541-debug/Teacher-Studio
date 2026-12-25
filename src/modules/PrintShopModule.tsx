@@ -23,9 +23,12 @@ import {
   Bookmark,
   Columns2,
   ClipboardList,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import { SchoolClass, Student } from '../types/studio';
 import { PdfTwoUpTool } from '../components/PdfTwoUpTool';
+import { downloadHtmlAsPdf } from '../services/htmlToPdf';
 import {
   AwardStyleId,
   BOOKMARK_PRESETS,
@@ -355,6 +358,7 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
   onToggleInkSaver,
 }) => {
   const [category, setCategory] = useState<PrintShopCategory>('folderCovers');
+  const [pdfExporting, setPdfExporting] = useState(false);
   const [accentColor, setAccentColor] = useState('#0284c7');
   const [customSchoolName, setCustomSchoolName] = useState(schoolName);
   const [customTeacherName, setCustomTeacherName] = useState(teacherName);
@@ -1676,12 +1680,42 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
               {inkSaver ? 'Tinte sparen: AN' : 'Tinte sparen'}
             </button>
             {category !== 'pdfTwoUp' && (
-              <button
-                onClick={() => openPrintDoc(printHtmlPayload.html, printHtmlPayload.title, printHtmlPayload.landscape)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
-              >
-                <Printer className="h-3.5 w-3.5" /> Auf A4 drucken
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={pdfExporting}
+                  onClick={async () => {
+                    if (pdfExporting) return;
+                    setPdfExporting(true);
+                    try {
+                      await downloadHtmlAsPdf({
+                        title: printHtmlPayload.title,
+                        bodyHtml: printHtmlPayload.html,
+                        landscape: printHtmlPayload.landscape,
+                        grayscale: inkSaver,
+                        pageSelector: category === 'bookmarks' ? '.bm-sheet' : '.a4-page',
+                        marginMm: category === 'bookmarks' || category === 'folderCovers' || category === 'tableOfContents' || category === 'classLists' ? 0 : 6,
+                      });
+                    } finally {
+                      setPdfExporting(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {pdfExporting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
+                  {pdfExporting ? 'PDF…' : 'Als PDF'}
+                </button>
+                <button
+                  onClick={() => openPrintDoc(printHtmlPayload.html, printHtmlPayload.title, printHtmlPayload.landscape)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Auf A4 drucken
+                </button>
+              </>
             )}
           </div>
         </div>

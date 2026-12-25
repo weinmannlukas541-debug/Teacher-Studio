@@ -5,6 +5,7 @@ import {
   TopicExamTopicsOverview,
   TopicPackSpec,
 } from '../data/subjectTopicPacks';
+import { downloadHtmlAsPdf } from './htmlToPdf';
 
 export interface TopicPackContent {
   worksheets: WorksheetProject[];
@@ -1534,13 +1535,13 @@ export function estimateTopicPackPages(
   return pages;
 }
 
-export function printTopicPack(
+function buildTopicPackHtml(
   pack: TopicPackSpec,
   content: TopicPackContent,
   options: TopicPackPrintOptions,
   teacherName: string,
   schoolName: string
-): void {
+): { bodyHtml: string; grayscale: boolean } | null {
   const grayscale = Boolean(options.grayscale);
   const accent = grayscale ? '#0f172a' : pack.accentHex;
   const wsIndices = (options.worksheetIndices || []).filter(
@@ -1588,7 +1589,7 @@ export function printTopicPack(
     ...options,
     diagramIndices: diagIndices,
   });
-  if (totalPages === 0) return;
+  if (totalPages === 0) return null;
 
   const pageParts: string[] = [];
   let cursor = 1;
@@ -1720,10 +1721,40 @@ export function printTopicPack(
     });
   }
 
-  openPrintIframe(`${pack.subject} – ${pack.title}`, pageParts.join(''), grayscale);
+  return { bodyHtml: pageParts.join(''), grayscale };
 }
 
-export function printSingleDiagramFromPack(
+export function printTopicPack(
+  pack: TopicPackSpec,
+  content: TopicPackContent,
+  options: TopicPackPrintOptions,
+  teacherName: string,
+  schoolName: string
+): void {
+  const built = buildTopicPackHtml(pack, content, options, teacherName, schoolName);
+  if (!built) return;
+  openPrintIframe(`${pack.subject} – ${pack.title}`, built.bodyHtml, built.grayscale);
+}
+
+export async function downloadTopicPackPdf(
+  pack: TopicPackSpec,
+  content: TopicPackContent,
+  options: TopicPackPrintOptions,
+  teacherName: string,
+  schoolName: string
+): Promise<void> {
+  const built = buildTopicPackHtml(pack, content, options, teacherName, schoolName);
+  if (!built) return;
+  await downloadHtmlAsPdf({
+    title: `${pack.subject} - ${pack.title}`,
+    bodyHtml: built.bodyHtml,
+    extraCss: getPrintStyles(built.grayscale),
+    grayscale: built.grayscale,
+    pageSelector: '.a4-page',
+  });
+}
+
+function buildSingleDiagramHtml(
   pack: TopicPackSpec,
   diagram: TopicDiagramSpec,
   showWordBank: boolean,
@@ -1731,10 +1762,10 @@ export function printSingleDiagramFromPack(
   grayscale: boolean,
   teacherName: string,
   schoolName: string
-): void {
+): string {
   const accent = grayscale ? '#0f172a' : pack.accentHex;
   const totalPages = includeSolution ? 2 : 1;
-  const parts = [
+  return [
     renderDiagramPageHtml(
       pack,
       diagram,
@@ -1761,8 +1792,68 @@ export function printSingleDiagramFromPack(
           grayscale
         )
       : '',
-  ];
-  openPrintIframe(diagram.title, parts.join(''), grayscale);
+  ].join('');
+}
+
+export function printSingleDiagramFromPack(
+  pack: TopicPackSpec,
+  diagram: TopicDiagramSpec,
+  showWordBank: boolean,
+  includeSolution: boolean,
+  grayscale: boolean,
+  teacherName: string,
+  schoolName: string
+): void {
+  openPrintIframe(
+    diagram.title,
+    buildSingleDiagramHtml(pack, diagram, showWordBank, includeSolution, grayscale, teacherName, schoolName),
+    grayscale
+  );
+}
+
+export async function downloadSingleDiagramPdf(
+  pack: TopicPackSpec,
+  diagram: TopicDiagramSpec,
+  showWordBank: boolean,
+  includeSolution: boolean,
+  grayscale: boolean,
+  teacherName: string,
+  schoolName: string
+): Promise<void> {
+  await downloadHtmlAsPdf({
+    title: `${pack.subject} - ${diagram.title}`,
+    bodyHtml: buildSingleDiagramHtml(
+      pack,
+      diagram,
+      showWordBank,
+      includeSolution,
+      grayscale,
+      teacherName,
+      schoolName
+    ),
+    extraCss: getPrintStyles(grayscale),
+    grayscale,
+    pageSelector: '.a4-page',
+  });
+}
+
+function buildSingleWorksheetHtml(
+  pack: TopicPackSpec,
+  ws: WorksheetProject,
+  includeSolutions: boolean,
+  grayscale: boolean,
+  teacherName: string,
+  schoolName: string
+): string {
+  const accent = grayscale ? '#0f172a' : pack.accentHex;
+  const solSec = includeSolutions ? buildWorksheetSolutionSection(ws) : null;
+  const totalPages = solSec ? 2 : 1;
+  return [
+    renderWorksheetPageHtml(pack, ws, 1, totalPages, teacherName, schoolName, accent),
+    solSec
+      ? renderSolutionPagesHtml(pack, [solSec], 2, totalPages, teacherName, schoolName, accent)
+      : '',
+  ].join('');
 }
 
 export function printSingleWorksheetFromPack(
@@ -1773,31 +1864,50 @@ export function printSingleWorksheetFromPack(
   teacherName: string,
   schoolName: string
 ): void {
-  const accent = grayscale ? '#0f172a' : pack.accentHex;
-  const solSec = includeSolutions ? buildWorksheetSolutionSection(ws) : null;
-  const totalPages = solSec ? 2 : 1;
-  const parts = [
-    renderWorksheetPageHtml(pack, ws, 1, totalPages, teacherName, schoolName, accent),
-    solSec
-      ? renderSolutionPagesHtml(pack, [solSec], 2, totalPages, teacherName, schoolName, accent)
-      : '',
-  ];
-  openPrintIframe(ws.title, parts.join(''), grayscale);
+  openPrintIframe(
+    ws.title,
+    buildSingleWorksheetHtml(pack, ws, includeSolutions, grayscale, teacherName, schoolName),
+    grayscale
+  );
 }
 
-export function printSingleExamFromPack(
+export async function downloadSingleWorksheetPdf(
+  pack: TopicPackSpec,
+  ws: WorksheetProject,
+  includeSolutions: boolean,
+  grayscale: boolean,
+  teacherName: string,
+  schoolName: string
+): Promise<void> {
+  await downloadHtmlAsPdf({
+    title: `${pack.subject} - ${ws.title}`,
+    bodyHtml: buildSingleWorksheetHtml(
+      pack,
+      ws,
+      includeSolutions,
+      grayscale,
+      teacherName,
+      schoolName
+    ),
+    extraCss: getPrintStyles(grayscale),
+    grayscale,
+    pageSelector: '.a4-page',
+  });
+}
+
+function buildSingleExamHtml(
   pack: TopicPackSpec,
   exam: ExamProject,
   includeSolutions: boolean,
   grayscale: boolean,
   teacherName: string,
   schoolName: string
-): void {
+): string {
   const accent = grayscale ? '#0f172a' : pack.accentHex;
   const examPageCount = exam.examType === 'Klassenarbeit' && exam.tasks.length > 3 ? 2 : 1;
   const solSec = includeSolutions ? buildExamSolutionSection(exam) : null;
   const totalPages = examPageCount + (solSec ? 1 : 0);
-  const parts = [
+  return [
     renderExamPagesHtml(pack, exam, 1, totalPages, teacherName, schoolName, accent),
     solSec
       ? renderSolutionPagesHtml(
@@ -1810,6 +1920,44 @@ export function printSingleExamFromPack(
           accent
         )
       : '',
-  ];
-  openPrintIframe(exam.title, parts.join(''), grayscale);
+  ].join('');
+}
+
+export function printSingleExamFromPack(
+  pack: TopicPackSpec,
+  exam: ExamProject,
+  includeSolutions: boolean,
+  grayscale: boolean,
+  teacherName: string,
+  schoolName: string
+): void {
+  openPrintIframe(
+    exam.title,
+    buildSingleExamHtml(pack, exam, includeSolutions, grayscale, teacherName, schoolName),
+    grayscale
+  );
+}
+
+export async function downloadSingleExamPdf(
+  pack: TopicPackSpec,
+  exam: ExamProject,
+  includeSolutions: boolean,
+  grayscale: boolean,
+  teacherName: string,
+  schoolName: string
+): Promise<void> {
+  await downloadHtmlAsPdf({
+    title: `${pack.subject} - ${exam.title}`,
+    bodyHtml: buildSingleExamHtml(
+      pack,
+      exam,
+      includeSolutions,
+      grayscale,
+      teacherName,
+      schoolName
+    ),
+    extraCss: getPrintStyles(grayscale),
+    grayscale,
+    pageSelector: '.a4-page',
+  });
 }

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Image as ImageIcon, Printer } from 'lucide-react';
+import { Download, Eye, EyeOff, Image as ImageIcon, Loader2, Printer } from 'lucide-react';
 import { TopicDiagramSpec, TopicPackSpec } from '../data/subjectTopicPacks';
 import {
+  downloadSingleDiagramPdf,
+  downloadTopicPackPdf,
   printSingleDiagramFromPack,
   printTopicPack,
   TopicPackContent,
@@ -29,8 +31,19 @@ export const TopicDiagramsSection: React.FC<TopicDiagramsSectionProps> = ({
   const [showWordBank, setShowWordBank] = useState(true);
   const [grayscale, setGrayscale] = useState(false);
   const [includeSolPrint, setIncludeSolPrint] = useState(true);
+  const [pdfBusyKey, setPdfBusyKey] = useState<string | null>(null);
 
   if (diagrams.length === 0) return null;
+
+  const runPdfTask = async (key: string, fn: () => Promise<void>) => {
+    if (pdfBusyKey) return;
+    setPdfBusyKey(key);
+    try {
+      await fn();
+    } finally {
+      setPdfBusyKey(null);
+    }
+  };
 
   const handlePrintAll = () => {
     printTopicPack(
@@ -46,6 +59,22 @@ export const TopicDiagramsSection: React.FC<TopicDiagramsSectionProps> = ({
       schoolName
     );
   };
+
+  const handleDownloadAllPdf = () =>
+    runPdfTask('all', () =>
+      downloadTopicPackPdf(
+        pack,
+        content,
+        {
+          diagramIndices: diagrams.map((_, idx) => idx),
+          includeDiagramWordBank: showWordBank,
+          includeSolutions: includeSolPrint,
+          grayscale,
+        },
+        teacherName,
+        schoolName
+      )
+    );
 
   return (
     <section className="space-y-4">
@@ -102,6 +131,20 @@ export const TopicDiagramsSection: React.FC<TopicDiagramsSectionProps> = ({
             }`}
           >
             {grayscale ? 'S/W aktiv' : 'Farbe'}
+          </button>
+
+          <button
+            type="button"
+            disabled={pdfBusyKey !== null}
+            onClick={handleDownloadAllPdf}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {pdfBusyKey === 'all' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            Alle als PDF
           </button>
 
           <button
@@ -169,24 +212,51 @@ export const TopicDiagramsSection: React.FC<TopicDiagramsSectionProps> = ({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    printSingleDiagramFromPack(
-                      pack,
-                      diag,
-                      showWordBank,
-                      includeSolPrint,
-                      grayscale,
-                      teacherName,
-                      schoolName
-                    )
-                  }
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  Einzeln drucken
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pdfBusyKey !== null}
+                    onClick={() =>
+                      runPdfTask(diag.id, () =>
+                        downloadSingleDiagramPdf(
+                          pack,
+                          diag,
+                          showWordBank,
+                          includeSolPrint,
+                          grayscale,
+                          teacherName,
+                          schoolName
+                        )
+                      )
+                    }
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {pdfBusyKey === diag.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      printSingleDiagramFromPack(
+                        pack,
+                        diag,
+                        showWordBank,
+                        includeSolPrint,
+                        grayscale,
+                        teacherName,
+                        schoolName
+                      )
+                    }
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    Einzeln drucken
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-4 p-5">
