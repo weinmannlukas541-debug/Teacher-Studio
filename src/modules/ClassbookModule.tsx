@@ -21,6 +21,8 @@ import {
   Presentation,
   Compass,
   Smile,
+  ListTodo,
+  Check,
 } from 'lucide-react';
 import { SchoolClass, Student } from '../types/studio';
 
@@ -40,7 +42,18 @@ type ClassbookTemplateId =
   | 'reflectionAndGoals'
   | 'excuses'
   | 'parentContacts'
-  | 'duties';
+  | 'duties'
+  | 'yearPlan';
+
+interface YearPlanRow {
+  id: string;
+  month: string;
+  task: string;
+  category: 'Orga' | 'Eltern' | 'Noten & Zeugnis' | 'Unterricht' | 'Sicherheit' | 'Event';
+  dueDate: string;
+  status: 'Offen' | 'In Arbeit' | 'Erledigt';
+  note: string;
+}
 
 interface ClassbookEntryRow {
   id: string;
@@ -105,6 +118,7 @@ interface ClassbookDraft {
   reflectionImprove: string;
   reflectionGoals: string;
   reflectionPraise: string;
+  yearPlanRows: YearPlanRow[];
   duplicateBothSides: boolean;
 }
 
@@ -223,6 +237,31 @@ const TEMPLATES: {
     desc: 'Tafeldienst, Ordnungsdienst, Klassensprecher & mehr',
     icon: Users,
   },
+  {
+    id: 'yearPlan',
+    label: 'Jahresplan & Lehrer-Pflichten',
+    desc: 'Vorlage aller Jahresaufgaben zum Abhaken & Ergänzen',
+    icon: ListTodo,
+  },
+];
+
+const DEFAULT_YEAR_PLAN_TASKS: Omit<YearPlanRow, 'id'>[] = [
+  { month: 'Aug / Sep', task: 'Klassenliste, Notfallnummern & Einverständniserklärungen einsammeln', category: 'Orga', dueDate: '', status: 'Offen', note: 'Fotos, Schwimmen, Ausflüge' },
+  { month: 'September', task: 'Sitzplan, Stundenplan & Klassendienste festlegen', category: 'Orga', dueDate: '', status: 'Offen', note: '' },
+  { month: 'September', task: 'Sicherheitsbelehrung (Brandschutz, Sammelplatz, Fachräume) dokumentieren', category: 'Sicherheit', dueDate: '', status: 'Offen', note: 'Pflichteintrag' },
+  { month: 'September', task: 'Schulbücher & Arbeitshefte ausgeben (Zustand notieren)', category: 'Orga', dueDate: '', status: 'Offen', note: '' },
+  { month: 'Sep / Okt', task: '1. Elternabend vorbereiten & Elternsprecher wählen', category: 'Eltern', dueDate: '', status: 'Offen', note: 'Protokoll ablegen' },
+  { month: 'Oktober', task: 'Stoffverteilungsplan & Klassenarbeits-Termine für Halbjahr 1 festlegen', category: 'Unterricht', dueDate: '', status: 'Offen', note: '' },
+  { month: 'Nov / Dez', task: 'Klassenarbeiten Halbjahr 1 schreiben, korrigieren & Noten eintragen', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
+  { month: 'Nov / Dez', task: 'Elternsprechtage & Förder-/Entwicklungsgespräche durchführen', category: 'Eltern', dueDate: '', status: 'Offen', note: '' },
+  { month: 'Januar', task: 'Halbjahresnoten berechnen, Kopfnoten & Zeugniskonferenz vorbereiten', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
+  { month: 'Jan / Feb', task: 'Halbjahreszeugnisse prüfen, unterschreiben & ausgeben', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
+  { month: 'März', task: 'Wandertag, Klassenausflug oder Projektwoche planen', category: 'Event', dueDate: '', status: 'Offen', note: 'Elternbrief & Genehmigung' },
+  { month: 'Apr / Mai', task: 'Klassenarbeiten / Vergleichsarbeiten Halbjahr 2 durchführen', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
+  { month: 'Mai', task: 'Gefährdete Schüler/innen & Eltern frühzeitig informieren', category: 'Eltern', dueDate: '', status: 'Offen', note: 'Gespräch protokolliert' },
+  { month: 'Juni', task: 'Jahresnoten abschließen & Zeugniskonferenz vorbereiten', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
+  { month: 'Juli', task: 'Schulbücher einsammeln, Schäden notieren & Inventur abgeben', category: 'Orga', dueDate: '', status: 'Offen', note: '' },
+  { month: 'Juli', task: 'Jahreszeugnisse ausgeben, Klassenbuch & Akten archivieren', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
 ];
 
 const DEFAULT_DUTIES = [
@@ -326,6 +365,7 @@ function createInitialDraft(teacherName: string): ClassbookDraft {
     reflectionImprove: '',
     reflectionGoals: '',
     reflectionPraise: '',
+    yearPlanRows: DEFAULT_YEAR_PLAN_TASKS.map((t, i) => ({ ...t, id: `yp-${i + 1}` })),
     duplicateBothSides: false,
   };
 }
@@ -1094,6 +1134,54 @@ function renderTemplateHtml(
     </div>`;
   }
 
+  if (tplId === 'yearPlan') {
+    const rows = (draft.yearPlanRows || []);
+    const doneCount = rows.filter((r) => r.status === 'Erledigt').length;
+    return `<style>${baseCss}
+      table.cb-t td { padding: 1.9mm 2mm; font-size: 7.9pt; vertical-align: middle; }
+      .yp-check { display:inline-block; width:3.6mm; height:3.6mm; border:1.1px solid #0f172a; text-align:center; line-height:3.4mm; font-size:7pt; font-weight:800; }
+      .yp-cat { font-size:7pt; color:#475569; font-weight:600; }
+    </style>
+    <div class="cb-h1"><span>Jahresplan &amp; Lehrer-Pflichten</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-meta">
+      <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
+      <span><strong>${escapeHtml(schoolYearOrDefault(draft.schoolYear))}</strong></span>
+      <span><strong>Lehrkraft:</strong> ${escapeHtml(draft.teacherLine || '________________')}</span>
+      <span><strong>Stand:</strong> ${blank ? '____ / ____' : `${doneCount} / ${rows.length} erledigt`}</span>
+    </div>
+    <table class="cb-t">
+      <thead>
+        <tr>
+          <th style="width:6%;text-align:center">✓</th>
+          <th style="width:14%">Monat</th>
+          <th style="width:40%">Aufgabe / Pflicht im Schuljahr</th>
+          <th style="width:14%">Bereich</th>
+          <th style="width:11%">Frist</th>
+          <th style="width:15%">Notiz</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows
+          .map(
+            (r) => `<tr>
+              <td style="text-align:center"><span class="yp-check">${!blank && r.status === 'Erledigt' ? '✓' : ''}</span></td>
+              <td><strong>${escapeHtml(blank ? '' : r.month)}</strong></td>
+              <td>${escapeHtml(blank ? '' : r.task)}${!blank && r.status === 'In Arbeit' ? ' <em>(in Arbeit)</em>' : ''}</td>
+              <td><span class="yp-cat">${escapeHtml(blank ? '' : r.category)}</span></td>
+              <td>${escapeHtml(blank ? '' : r.dueDate)}</td>
+              <td>${escapeHtml(blank ? '' : r.note)}</td>
+            </tr>`
+          )
+          .join('')}
+        ${blank ? Array.from({ length: 6 }).map(() => `<tr style="height:8.5mm"><td style="text-align:center"><span class="yp-check"></span></td><td></td><td></td><td></td><td></td><td></td></tr>`).join('') : ''}
+      </tbody>
+    </table>
+    <div class="cb-foot">
+      <span>Jahresübersicht für Klassenleitung &amp; Fachunterricht · jederzeit erweiterbar</span>
+      <span>${escapeHtml(schoolYearOrDefault(draft.schoolYear))}</span>
+    </div>`;
+  }
+
   // duties
   return `<style>${baseCss}
     table.cb-t td { padding: 3.5mm; height: 18mm; vertical-align: middle; font-size: 9.8pt; }
@@ -1360,6 +1448,7 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
       'excuses',
       'parentContacts',
       'duties',
+      'yearPlan',
     ];
     const html = allOrder
       .map((id) => {
@@ -2397,6 +2486,182 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                   Wähle oben eine Klasse aus, um die Namen automatisch einzufügen — oder nutze den Blanko-Modus für leere Zeilen.
                 </p>
               )}
+
+              {activeTpl === 'yearPlan' && (() => {
+                const rows = draft.yearPlanRows || [];
+                const doneCount = rows.filter((r) => r.status === 'Erledigt').length;
+                return (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] dark:bg-slate-800/60">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        Erledigt: <span className="font-mono-tabular">{doneCount} / {rows.length}</span>
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft((p) => ({
+                              ...p,
+                              yearPlanRows: [
+                                ...(p.yearPlanRows || []),
+                                {
+                                  id: `yp-${Date.now()}`,
+                                  month: '',
+                                  task: '',
+                                  category: 'Orga',
+                                  dueDate: '',
+                                  status: 'Offen',
+                                  note: '',
+                                },
+                              ],
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-1 font-semibold text-white hover:bg-[var(--accent-hover)]"
+                        >
+                          <Plus className="h-3 w-3" /> Aufgabe
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft((p) => ({
+                              ...p,
+                              yearPlanRows: DEFAULT_YEAR_PLAN_TASKS.map((t, i) => ({
+                                ...t,
+                                id: `yp-${Date.now()}-${i}`,
+                              })),
+                            }))
+                          }
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        >
+                          Vorlage laden
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
+                      {rows.map((row, idx) => (
+                        <div
+                          key={row.id}
+                          className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900/60"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextStatus: YearPlanRow['status'] =
+                                  row.status === 'Offen'
+                                    ? 'In Arbeit'
+                                    : row.status === 'In Arbeit'
+                                    ? 'Erledigt'
+                                    : 'Offen';
+                                setDraft((p) => {
+                                  const next = [...(p.yearPlanRows || [])];
+                                  next[idx] = { ...next[idx], status: nextStatus };
+                                  return { ...p, yearPlanRows: next };
+                                });
+                              }}
+                              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold transition-colors ${
+                                row.status === 'Erledigt'
+                                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                                  : row.status === 'In Arbeit'
+                                  ? 'border-amber-500 bg-amber-100 text-amber-800'
+                                  : 'border-slate-300 bg-white text-slate-400'
+                              }`}
+                              title={`Status: ${row.status} (klicken zum Wechseln)`}
+                            >
+                              {row.status === 'Erledigt' ? <Check className="h-3.5 w-3.5" /> : row.status === 'In Arbeit' ? '…' : ''}
+                            </button>
+                            <input
+                              value={row.month}
+                              onChange={(e) =>
+                                setDraft((p) => {
+                                  const next = [...(p.yearPlanRows || [])];
+                                  next[idx] = { ...next[idx], month: e.target.value };
+                                  return { ...p, yearPlanRows: next };
+                                })
+                              }
+                              placeholder="Monat"
+                              className="w-24 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-semibold dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <select
+                              value={row.category}
+                              onChange={(e) =>
+                                setDraft((p) => {
+                                  const next = [...(p.yearPlanRows || [])];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    category: e.target.value as YearPlanRow['category'],
+                                  };
+                                  return { ...p, yearPlanRows: next };
+                                })
+                              }
+                              className="min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                            >
+                              <option value="Orga">Orga</option>
+                              <option value="Eltern">Eltern</option>
+                              <option value="Noten & Zeugnis">Noten &amp; Zeugnis</option>
+                              <option value="Unterricht">Unterricht</option>
+                              <option value="Sicherheit">Sicherheit</option>
+                              <option value="Event">Event</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDraft((p) => ({
+                                  ...p,
+                                  yearPlanRows: (p.yearPlanRows || []).filter((x) => x.id !== row.id),
+                                }))
+                              }
+                              className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              title="Zeile löschen"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          <input
+                            value={row.task}
+                            onChange={(e) =>
+                              setDraft((p) => {
+                                const next = [...(p.yearPlanRows || [])];
+                                next[idx] = { ...next[idx], task: e.target.value };
+                                return { ...p, yearPlanRows: next };
+                              })
+                            }
+                            placeholder="Aufgabe / Pflicht im Schuljahr …"
+                            className="w-full rounded-md border border-slate-200 px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                          />
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              value={row.dueDate}
+                              onChange={(e) =>
+                                setDraft((p) => {
+                                  const next = [...(p.yearPlanRows || [])];
+                                  next[idx] = { ...next[idx], dueDate: e.target.value };
+                                  return { ...p, yearPlanRows: next };
+                                })
+                              }
+                              placeholder="Frist / Datum"
+                              className="rounded-md border border-slate-200 px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <input
+                              value={row.note}
+                              onChange={(e) =>
+                                setDraft((p) => {
+                                  const next = [...(p.yearPlanRows || [])];
+                                  next[idx] = { ...next[idx], note: e.target.value };
+                                  return { ...p, yearPlanRows: next };
+                                })
+                              }
+                              placeholder="Notiz"
+                              className="rounded-md border border-slate-200 px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
