@@ -17,6 +17,7 @@ export type ModuleId =
   | 'pdf'
   | 'templates'
   | 'books'
+  | 'workbooks'
   | 'classbook'
   | 'printshop'
   | 'printerTester'

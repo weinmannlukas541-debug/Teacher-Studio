@@ -34,6 +34,7 @@ import {
   BookText,
   Banknote,
   Gauge,
+  NotebookPen,
 } from 'lucide-react';
 import {
   DocumentProject,
@@ -62,6 +63,7 @@ import { MediaLibraryModule } from './modules/MediaLibraryModule';
 import { PdfStudioModule } from './modules/PdfStudioModule';
 import { TemplatesModule } from './modules/TemplatesModule';
 import { BooksModule } from './modules/BooksModule';
+import { WorkbooksModule } from './modules/WorkbooksModule';
 import { ClassbookModule } from './modules/ClassbookModule';
 import { PrintShopModule } from './modules/PrintShopModule';
 import { PrinterTesterModule } from './modules/PrinterTesterModule';
@@ -88,6 +90,7 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ clas
   { id: 'pdf', label: 'PDF-Werkzeuge', icon: FileUp },
   { id: 'templates', label: 'Vorlagen', icon: Layers },
   { id: 'books', label: 'Bücher', icon: BookMarked },
+  { id: 'workbooks', label: 'Arbeitshefte', icon: NotebookPen },
   { id: 'classbook', label: 'Klassenbuch', icon: BookText },
   { id: 'printshop', label: 'Druckerei', icon: Printer },
   { id: 'printerTester', label: 'Drucker Tester', icon: Gauge },
@@ -724,6 +727,14 @@ export default function App() {
 
           {activeModule === 'books' && (
             <BooksModule
+              schoolName={workspace.settings.schoolName}
+              inkSaver={inkSaver}
+              onToggleInkSaver={() => setInkSaver((v) => !v)}
+            />
+          )}
+
+          {activeModule === 'workbooks' && (
+            <WorkbooksModule
               schoolName={workspace.settings.schoolName}
               inkSaver={inkSaver}
               onToggleInkSaver={() => setInkSaver((v) => !v)}
