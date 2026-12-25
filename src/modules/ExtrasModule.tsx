@@ -140,11 +140,12 @@ function renderBillsSheetHtml(
 
   const billCss = `
     .sheet-head { font-size: 7.5pt; color:#334155; display:flex; justify-content:space-between; margin-bottom:2.5mm; border-bottom:1px solid #94a3b8; padding-bottom:1mm; }
-    .bill-grid { display:grid; grid-template-columns: repeat(2, 1fr); gap: 3.5mm; }
-    .bill-fold-row { display:grid; grid-template-columns: 1fr 1fr; border: 1.4px dashed #0f172a; margin-bottom: 3.5mm; }
+    .bill-grid { display:grid; grid-template-columns: repeat(2, 1fr); gap: 0; border-top: 1.4px dashed #0f172a; border-left: 1.4px dashed #0f172a; }
+    .bill-fold-stack { border-top: 1.4px dashed #0f172a; border-left: 1.4px dashed #0f172a; border-right: 1.4px dashed #0f172a; }
+    .bill-fold-row { display:grid; grid-template-columns: 1fr 1fr; border-bottom: 1.4px dashed #0f172a; margin-bottom: 0; }
     .bill-fold-row .bill-cell:first-child { border-right: 1.2px dotted #0f172a; }
     .bill-cell { padding: 0; }
-    .bill-wrap { border: 1.4px dashed #0f172a; padding: 0; }
+    .bill-wrap { border-right: 1.4px dashed #0f172a; border-bottom: 1.4px dashed #0f172a; padding: 0; }
     .bill { position:relative; height: ${billH}; padding: 2.2mm; display:flex; }
     .bill-inner { position:relative; flex:1; border: 1.5px solid #0f172a; border-radius: 1.5mm; display:flex; align-items:center; justify-content:center; overflow:hidden; background: transparent; }
     .guilloche { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
@@ -163,11 +164,11 @@ function renderBillsSheetHtml(
   `;
 
   const head = showHint
-    ? `<div class="sheet-head"><span><strong>Spielgeld-Bogen</strong> · ${isFold ? 'Falten, laminieren &amp; ausschneiden' : 'Drucken, laminieren &amp; an den gestrichelten Linien schneiden'}</span><span>${bw ? 'S/W-Druck' : 'Farbe'} · Kein echtes Geld</span></div>`
+    ? `<div class="sheet-head"><span><strong>Spielgeld-Bogen</strong> · ${isFold ? 'Falten, laminieren &amp; an den gemeinsamen Linien mit einem Schnitt trennen' : 'Drucken, laminieren &amp; an den gemeinsamen Linien mit einem Schnitt trennen'}</span><span>${bw ? 'S/W-Druck' : 'Farbe'} · Kein echtes Geld</span></div>`
     : '';
 
   if (isFold) {
-    return `<style>${billCss}</style>${head}${Array.from({ length: count })
+    return `<style>${billCss}</style>${head}<div class="bill-fold-stack">${Array.from({ length: count })
       .map((_, i) => {
         const it = items[i % items.length];
         const bg = bw ? '#ffffff' : it.color;
@@ -177,7 +178,7 @@ function renderBillsSheetHtml(
           <div class="bill-cell">${renderBillFace(it.valueText, it.unit, bankName, serial, bg, true)}</div>
         </div>`;
       })
-      .join('')}`;
+      .join('')}</div>`;
   }
 
   return `<style>${billCss}</style>${head}<div class="bill-grid grid-rows">${Array.from({
