@@ -336,7 +336,7 @@ function openPrintDoc(html: string, title: string, landscape = false) {
         if (document.body.contains(iframe)) document.body.removeChild(iframe);
       }, 1200);
     }
-  }, 180);
+  }, 30);
 }
 
 function makeBoardItemsFromSet(setId: 'subjects' | 'phases' | 'calendar'): BoardCardItem[] {

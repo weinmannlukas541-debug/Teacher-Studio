@@ -15,7 +15,12 @@ export type BookDiagramKind =
   | 'parabola'
   | 'pq'
   | 'trigTriangle'
-  | 'cylinder';
+  | 'cylinder'
+  | 'sexedFemale'
+  | 'sexedMale'
+  | 'sexedCycle'
+  | 'sexedFertilization'
+  | 'sexedContraception';
 
 export interface BookExample {
   title: string;

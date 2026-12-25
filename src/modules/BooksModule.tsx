@@ -20,6 +20,7 @@ import { BookChapter, BookDiagramKind, LearningBook, MATH_BOOKS } from '../data/
 import { LANGUAGE_BOOKS } from '../data/languageBooks';
 import { EXTRA_LANGUAGE_BOOKS } from '../data/extraLanguageBooks';
 import { SCIENCE_AND_HUMANITIES_BOOKS } from '../data/scienceAndHumanitiesBooks';
+import { SEXED_DIAGRAMS_HEALTH, SEXED_DIAGRAMS_PUBERTY } from '../data/sexEdDiagrams';
 import { PdfTwoUpTool } from '../components/PdfTwoUpTool';
 
 const ALL_BOOKS: LearningBook[] = [
@@ -113,9 +114,13 @@ function escapeHtml(s: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function getDiagramSvg(kind: BookDiagramKind, accent: string): string {
+function getDiagramSvg(kind: BookDiagramKind, accent: string, grayscale = false): string {
   const wrap = (inner: string, w = 420, h = 150) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" style="max-width:${w}px;display:block;margin:0 auto">${inner}</svg>`;
+  const getSexedSvg = (id: string) =>
+    [...SEXED_DIAGRAMS_PUBERTY, ...SEXED_DIAGRAMS_HEALTH]
+      .find((d) => d.id === id)
+      ?.renderSvg(true, grayscale) ?? '';
 
   switch (kind) {
     case 'rounding':
@@ -354,6 +359,16 @@ function getDiagramSvg(kind: BookDiagramKind, accent: string): string {
           <text x="132" y="68" font-size="12" font-weight="700" fill="#0f172a">h</text>
         </g>
       `);
+    case 'sexedFemale':
+      return getSexedSvg('female_reproductive');
+    case 'sexedMale':
+      return getSexedSvg('male_reproductive');
+    case 'sexedCycle':
+      return getSexedSvg('menstrual_cycle');
+    case 'sexedFertilization':
+      return getSexedSvg('fertilization_path');
+    case 'sexedContraception':
+      return getSexedSvg('contraception_sites');
   }
 }
 
@@ -367,7 +382,7 @@ function renderChapterInnerHtml(
 ): string {
   const diagramAccent = inkSaver ? '#0f172a' : book.accentHex;
   const diagramHtml = chapter.diagram
-    ? `<div class="diagram">${getDiagramSvg(chapter.diagram, diagramAccent)}</div>`
+    ? `<div class="diagram">${getDiagramSvg(chapter.diagram, diagramAccent, inkSaver)}</div>`
     : '';
 
   const photosHtml = photos.length
@@ -549,7 +564,7 @@ function openBookPrintWindow(
         if (document.body.contains(iframe)) document.body.removeChild(iframe);
       }, 1000);
     }
-  }, 180);
+  }, 30);
 }
 
 export const BooksModule: React.FC<BooksModuleProps> = ({
@@ -993,7 +1008,7 @@ export const BooksModule: React.FC<BooksModuleProps> = ({
           <div
             className={`rounded-xl border bg-white p-2.5 ${compactMode ? 'mt-3' : 'mt-5'} ${inkSaver ? 'border-slate-400 grayscale' : 'border-slate-200'}`}
             dangerouslySetInnerHTML={{
-              __html: getDiagramSvg(ch.diagram, displayAccent),
+              __html: getDiagramSvg(ch.diagram, displayAccent, inkSaver),
             }}
           />
         )}

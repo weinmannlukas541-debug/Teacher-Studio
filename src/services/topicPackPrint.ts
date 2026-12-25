@@ -1506,7 +1506,7 @@ function openPrintIframe(title: string, bodyHtml: string, grayscale: boolean) {
     window.setTimeout(() => {
       if (iframe.parentNode) document.body.removeChild(iframe);
     }, 1500);
-  }, 220);
+  }, 30);
 }
 
 export function estimateTopicPackPages(

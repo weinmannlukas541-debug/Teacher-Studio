@@ -293,6 +293,298 @@ export const SCIENCE_AND_HUMANITIES_BOOKS: LearningBook[] = [
     ],
   },
   {
+    id: 'bio-sexed-book-69',
+    subject: 'Biologie',
+    title: 'Biologie · Sexualkunde (Klasse 6–9)',
+    subtitle: 'Pubertät, Geschlechtsorgane, Zyklus, Befruchtung, Verhütung & Verantwortung',
+    gradeRange: 'Klasse 6–9',
+    accentHex: '#15803d',
+    coverDescription:
+      'Sachliches, altersgerechtes Nachschlage- und Lesebuch zur Sexualkunde mit beschrifteten Schulbuch-Schaubildern, Merksätzen, Beispielen und Aufgaben fürs Heft.',
+    editionNote: 'Schulausgabe · Reines Lernbuch (nicht zum Reinschreiben)',
+    chapters: [
+      {
+        id: 'sexed-1',
+        number: 1,
+        title: 'Pubertät & Hormone',
+        subtitle: 'Warum sich Körper und Gefühle im Jugendalter verändern',
+        estimatedMinutes: 20,
+        explanation: [
+          'In der Pubertät beginnt der Körper, sich vom Kind zum Erwachsenen zu entwickeln. Das Gehirn (Hypophyse) schüttet Steuerhormone aus, die die Geschlechtsorgane anregen: Bei Mädchen entsteht vor allem Östrogen, bei Jungen Testosteron.',
+          'Diese Hormone lösen körperliche Veränderungen aus – etwa Wachstumsschübe, Achsel- und Schambehaarung, aktivere Schweiß- und Talgdrüsen sowie Stimmungsschwankungen. Jeder Mensch entwickelt sich dabei in seinem ganz eigenen Tempo.',
+        ],
+        keyRule: {
+          heading: 'Merksatz: Hormone & persönliches Tempo',
+          text: 'Östrogen und Testosteron steuern die Reifung in der Pubertät. Es gibt keinen festen Zeitplan – früher oder später zu starten ist völlig normal. Persönliche Grenzen und „Nein“ gelten immer und für alle.',
+        },
+        tip: 'Durch aktivere Schweiß- und Talgdrüsen sind tägliches Waschen, frische Kleidung und milde Hautpflege in der Pubertät besonders hilfreich.',
+        examples: [
+          {
+            title: 'Veränderungen sachlich einordnen',
+            task: 'Ordne Wachstumsschub, Stimmbruch, Brustwachstum und fettigere Haut zu.',
+            steps: [
+              'Bei allen Jugendlichen: Wachstumsschub und fettigere Haut.',
+              'Typisch bei Jungen: Stimmbruch (durch Wachstum des Kehlkopfs).',
+              'Typisch bei Mädchen: Brustwachstum.',
+            ],
+            result: 'Hormone wirken sowohl gemeinsam als auch geschlechtsspezifisch.',
+          },
+        ],
+        exercises: [
+          {
+            label: '1.',
+            level: 'Leicht',
+            prompt: 'Welche zwei wichtigen Geschlechtshormone spielen in der Pubertät eine Hauptrolle?',
+            solution: 'Östrogen (vor allem bei Mädchen) und Testosteron (vor allem bei Jungen).',
+          },
+          {
+            label: '2.',
+            level: 'Mittel',
+            prompt: 'Warum treten in der Pubertät häufig Pickel oder stärkerer Körpergeruch auf?',
+            solution: 'Durch die Hormone arbeiten Talg- und Schweißdrüsen deutlich aktiver.',
+          },
+          {
+            label: '3.',
+            level: 'Knobeln',
+            prompt: 'Warum sind bearbeitete Körperbilder in sozialen Medien kein realistischer Maßstab?',
+            solution: 'Sie sind häufig gefiltert, inszeniert oder stark bearbeitet und zeigen nicht die natürliche Vielfalt echter Körper.',
+          },
+        ],
+      },
+      {
+        id: 'sexed-2',
+        number: 2,
+        title: 'Weibliche Geschlechtsorgane',
+        subtitle: 'Aufbau und Aufgaben im Überblick',
+        estimatedMinutes: 25,
+        diagram: 'sexedFemale',
+        explanation: [
+          'Zu den inneren weiblichen Geschlechtsorganen gehören die beiden Eierstöcke (Ovarien), die Eileiter, die Gebärmutter (Uterus) mit ihrer Schleimhaut, der Gebärmutterhals (Zervix) und die Scheide (Vagina).',
+          'In den Eierstöcken reifen die Eizellen heran und es werden Hormone gebildet. Nach dem Eisprung gelangt eine Eizelle in den Eileiter. Die Gebärmutter ist ein kräftiger Hohlmuskel, dessen innere Schleimhaut sich jeden Zyklus neu aufbaut.',
+        ],
+        keyRule: {
+          heading: 'Die 4 wichtigsten Aufgaben',
+          text: 'Eierstock = Eizellreifung & Hormone · Eileiter = Transport & möglicher Ort der Befruchtung · Gebärmutter = Schutzraum für ein werdendes Kind · Scheide = elastische Verbindung nach außen.',
+        },
+        tip: 'Merke den Weg der Eizelle von oben nach unten: Eierstock → Eileiter → Gebärmutter.',
+        examples: [
+          {
+            title: 'Organ und Aufgabe zuordnen',
+            task: 'Wo baut sich jeden Monat die gut durchblutete Schleimhaut auf?',
+            steps: ['Die Eizelle reift im Eierstock.', 'Die Schleimhaut kleidet den Innenraum der Gebärmutter aus.'],
+            result: 'In der Gebärmutter (Gebärmutterschleimhaut / Endometrium).',
+          },
+        ],
+        exercises: [
+          {
+            label: '1.',
+            level: 'Leicht',
+            prompt: 'Nenne drei innere weibliche Geschlechtsorgane.',
+            solution: 'Zum Beispiel Eierstöcke, Eileiter, Gebärmutter, Gebärmutterhals oder Scheide.',
+          },
+          {
+            label: '2.',
+            level: 'Mittel',
+            prompt: 'Welche Aufgabe erfüllt die Gebärmutterschleimhaut?',
+            solution: 'Sie bietet einer befruchteten Eizelle eine nährstoffreiche Schicht zur Einnistung; wird sie nicht gebraucht, wird sie als Regelblutung abgestoßen.',
+          },
+          {
+            label: '3.',
+            level: 'Knobeln',
+            prompt: 'Warum besteht die Wand der Gebärmutter aus besonders kräftiger Muskulatur?',
+            solution: 'Sie muss sich während einer Schwangerschaft stark dehnen und bei der Geburt kräftig zusammenziehen können.',
+          },
+        ],
+      },
+      {
+        id: 'sexed-3',
+        number: 3,
+        title: 'Männliche Geschlechtsorgane',
+        subtitle: 'Aufbau und Weg der Spermien',
+        estimatedMinutes: 25,
+        diagram: 'sexedMale',
+        explanation: [
+          'In den beiden Hoden, die geschützt im Hodensack liegen, werden ab der Pubertät Spermien und das Hormon Testosteron gebildet. Im Nebenhoden reifen die Spermien heran und werden dort gespeichert.',
+          'Über die Samenleiter wandern sie vorbei an Samenbläschen und Prostata (Vorsteherdrüse), die schützende und nährstoffreiche Flüssigkeit dazugeben, und gelangen schließlich in die Harnröhre.',
+        ],
+        keyRule: {
+          heading: 'Weg der Spermien (Reihenfolge)',
+          text: 'Hoden → Nebenhoden (Reifung) → Samenleiter → Prostata & Samenbläschen (Samenflüssigkeit) → Harnröhre.',
+        },
+        tip: 'Die Hoden liegen außerhalb des Bauchraums im Hodensack, weil Spermien für ihre Reifung eine etwas kühlere Temperatur als 37 °C brauchen.',
+        examples: [
+          {
+            title: 'Warum gehört die Harnblase nicht zur Spermienbildung?',
+            task: 'Erkläre kurz den Unterschied.',
+            steps: [
+              'Die Harnblase speichert ausschließlich Urin aus den Nieren.',
+              'Erst die Harnröhre dient als gemeinsamer Ausführweg für Urin und Samenflüssigkeit (nie gleichzeitig).',
+            ],
+            result: 'Die Harnblase ist Teil des Harnsystems, dient im Längsschnitt aber der Lageorientierung.',
+          },
+        ],
+        exercises: [
+          {
+            label: '1.',
+            level: 'Leicht',
+            prompt: 'Wo werden die Spermien gebildet und wo reifen sie heran?',
+            solution: 'Gebildet in den Hoden, gereift und gespeichert in den Nebenhoden.',
+          },
+          {
+            label: '2.',
+            level: 'Mittel',
+            prompt: 'Welche Aufgabe haben Samenbläschen und Prostata?',
+            solution: 'Sie bilden den Großteil der Samenflüssigkeit, die die Spermien schützt, ernährt und beweglich hält.',
+          },
+          {
+            label: '3.',
+            level: 'Knobeln',
+            prompt: 'Warum liegen die Hoden außerhalb der Bauchhöhle?',
+            solution: 'Für eine optimale Spermienbildung wird eine Temperatur etwa 2–3 °C unter der Körperkerntemperatur benötigt.',
+          },
+        ],
+      },
+      {
+        id: 'sexed-4',
+        number: 4,
+        title: 'Der Menstruationszyklus',
+        subtitle: 'Das 28-Tage-Schema verständlich erklärt',
+        estimatedMinutes: 25,
+        diagram: 'sexedCycle',
+        explanation: [
+          'Ein typischer Menstruationszyklus dauert im Durchschnitt etwa 28 Tage (normal sind ca. 21 bis 35 Tage). Er beginnt immer mit dem ersten Tag der Regelblutung (Menstruation), an dem die nicht benötigte obere Schicht der Gebärmutterschleimhaut abgestoßen wird.',
+          'Anschließend baut sich die Schleimhaut in der Aufbauphase neu auf, während im Eierstock ein Follikel (Eibläschen) reift. Etwa in der Zyklusmitte (ca. Tag 14) kommt es zum Eisprung (Ovulation). Bleibt eine Befruchtung aus, beginnt nach rund zwei Wochen wieder die Regelblutung.',
+        ],
+        keyRule: {
+          heading: '4 Phasen im Überblick',
+          text: '1. Regelblutung (Tag 1–5) · 2. Aufbauphase (Tag 6–13) · 3. Eisprung (ca. Tag 14) · 4. Gelbkörperphase (Tag 15–28).',
+        },
+        tip: 'Gerade in den ersten Jahren nach Beginn der Pubertät schwankt die Zykluslänge oft stark – das ist völlig normal.',
+        examples: [
+          {
+            title: 'Zyklusbeginn richtig zählen',
+            task: 'Die Blutung startet am 3. Mai und dauert 5 Tage. Wann ist Tag 1 des neuen Zyklus?',
+            steps: ['Gezählt wird ab dem ersten Tag der Blutung, nicht ab dem letzten.'],
+            result: 'Tag 1 ist der 3. Mai.',
+          },
+        ],
+        exercises: [
+          {
+            label: '1.',
+            level: 'Leicht',
+            prompt: 'Was passiert während der Regelblutung in der Gebärmutter?',
+            solution: 'Die nicht benötigte obere Schicht der Gebärmutterschleimhaut wird zusammen mit etwas Blut abgestoßen.',
+          },
+          {
+            label: '2.',
+            level: 'Mittel',
+            prompt: 'Was versteht man unter dem Eisprung (Ovulation)?',
+            solution: 'Die Abgabe einer reifen Eizelle aus dem Follikel im Eierstock in den Eileiter (meist etwa in der Zyklusmitte).',
+          },
+          {
+            label: '3.',
+            level: 'Knobeln',
+            prompt: 'Warum kann man den genauen Tag des Eisprungs bei Jugendlichen nicht sicher vorhersagen?',
+            solution: 'Weil Zykluslängen individuell und besonders in der Jugend unregelmäßig schwanken.',
+          },
+        ],
+      },
+      {
+        id: 'sexed-5',
+        number: 5,
+        title: 'Befruchtung & Schwangerschaft',
+        subtitle: 'Von der Eizelle bis zur Einnistung',
+        estimatedMinutes: 25,
+        diagram: 'sexedFertilization',
+        explanation: [
+          'Trifft nach dem Eisprung im Eileiter ein Spermium auf eine reife Eizelle, verschmelzen ihre beiden Zellkerne (je 23 Chromosomen) zu einer Zygote mit 46 Chromosomen. Diesen Vorgang nennt man Befruchtung.',
+          'Auf dem Weg durch den Eileiter teilt sich die befruchtete Eizelle mehrfach (2-, 4-, 8-Zell-Stadium) und erreicht nach etwa 5 Tagen als Keimblase (Blastozyste) die Gebärmutter. Nach 6–7 Tagen nistet sie sich in der gut durchbluteten Gebärmutterschleimhaut ein. Eine Schwangerschaft dauert im Schnitt rund 40 Wochen (ca. 9 Monate).',
+        ],
+        keyRule: {
+          heading: 'Ort von Befruchtung und Einnistung',
+          text: 'Befruchtung = im Eileiter (Tag 0–1) · Zellteilungen = auf dem Weg (Tag 2–4) · Einnistung = in der Gebärmutterschleimhaut (Tag 6–7).',
+        },
+        tip: 'In der Schwangerschaft versorgt die Plazenta (Mutterkuchen) über die Nabelschnur das Kind mit Sauerstoff und Nährstoffen.',
+        examples: [
+          {
+            title: 'Chromosomenzahl prüfen',
+            task: 'Wie viele Chromosomen besitzt die befruchtete Eizelle (Zygote)?',
+            steps: ['Eizelle: 23 Chromosomen.', 'Spermium: 23 Chromosomen.', 'Zusammenführen: 23 + 23.'],
+            result: '46 Chromosomen (23 Paare).',
+          },
+        ],
+        exercises: [
+          {
+            label: '1.',
+            level: 'Leicht',
+            prompt: 'Wo genau findet die Befruchtung der Eizelle statt?',
+            solution: 'Im Eileiter.',
+          },
+          {
+            label: '2.',
+            level: 'Mittel',
+            prompt: 'Wie viele Tage nach der Befruchtung nistet sich die Keimblase typischerweise in der Gebärmutter ein?',
+            solution: 'Nach etwa 5 bis 7 Tagen.',
+          },
+          {
+            label: '3.',
+            level: 'Knobeln',
+            prompt: 'Welche Aufgabe übernimmt die Plazenta während einer Schwangerschaft?',
+            solution: 'Sie versorgt das Embryo/den Fötus über die Nabelschnur mit Sauerstoff und Nährstoffen und transportiert Abfallstoffe ab.',
+          },
+        ],
+      },
+      {
+        id: 'sexed-6',
+        number: 6,
+        title: 'Verhütung, STI-Schutz & Verantwortung',
+        subtitle: 'Methoden vergleichen und sicher handeln',
+        estimatedMinutes: 30,
+        diagram: 'sexedContraception',
+        explanation: [
+          'Verhütungsmethoden wirken auf verschiedene Weise: Mechanische Barrieren wie das Kondom oder das Diaphragma verhindern, dass Spermien zur Eizelle gelangen. Hormonelle Methoden (z. B. Antibabypille, Hormonring) unterdrücken meist den Eisprung. Langfristige Methoden wie die Kupferspirale wirken hormonfrei direkt in der Gebärmutter.',
+          'Die Sicherheit wird mit dem Pearl-Index angegeben: Je kleiner die Zahl, desto sicherer die Methode. Wichtig: Nur Barrieremethoden wie das Kondom schützen gleichzeitig vor einer ungewollten Schwangerschaft und vor den meisten sexuell übertragbaren Infektionen (STIs, z. B. Chlamydien oder HIV). Bei Fragen helfen Arztpraxen, pro familia, Gesundheitsämter oder die BZgA vertraulich und unter Schweigepflicht.',
+        ],
+        keyRule: {
+          heading: 'Pearl-Index & Doppelschutz',
+          text: 'Niedriger Pearl-Index = hohe Sicherheit (Schwangerschaften pro 100 Frauen in 1 Jahr). Vor STIs schützt bei den gängigen Methoden zuverlässig nur das Kondom. Sexualität beruht immer auf gegenseitigem Einverständnis!',
+        },
+        tip: 'Die „Pille danach“ ist eine Notfallverhütung nach einer Verhütungspanne – kein Ersatz für normale Verhütung.',
+        examples: [
+          {
+            title: 'Kondom vs. Pille vergleichen',
+            task: 'Nenne jeweils einen Vorteil und einen möglichen Anwendungsfehler.',
+            steps: [
+              'Kondom: Schützt vor Schwangerschaft UND vielen STIs · Fehler: falsche Größe, Beschädigung.',
+              'Pille: Sehr hoher Schwangerschaftsschutz bei richtiger Einnahme · Kein STI-Schutz · Fehler: Vergessen, Erbrechen/Durchfall.',
+            ],
+            result: 'Beide Methoden lassen sich bei Bedarf auch als „Double Dutch“-Schutz kombinieren.',
+          },
+        ],
+        exercises: [
+          {
+            label: '1.',
+            level: 'Leicht',
+            prompt: 'Welche Verhütungsmethode schützt gleichzeitig vor Schwangerschaft und vielen STIs?',
+            solution: 'Das Kondom (mechanische Barriere).',
+          },
+          {
+            label: '2.',
+            level: 'Mittel',
+            prompt: 'Was sagt ein kleiner Pearl-Index (z. B. 0,5 statt 15) aus?',
+            solution: 'Eine hohe Verhütungssicherheit: Bei 100 Frauen in einem Jahr treten statistisch nur etwa 0,5 statt 15 Schwangerschaften auf.',
+          },
+          {
+            label: '3.',
+            level: 'Knobeln',
+            prompt: 'Warum geben Fachleute für Pille oder Kondom oft zwei verschiedene Pearl-Indizes an?',
+            solution: 'Ein Wert beschreibt die optimale Anwendung ohne Fehler, der andere die typische Alltagsanwendung (inkl. Vergessen oder falscher Handhabung).',
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'phy-book-69',
     subject: 'Physik',
     title: 'Physik-Lernbuch · Klasse 6–9',
