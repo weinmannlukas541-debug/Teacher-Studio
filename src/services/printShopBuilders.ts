@@ -1041,3 +1041,269 @@ export function renderBookmarksPageHtml(o: BookmarksPrintOptions): string {
     <div class="bm-sheet">${backCards}</div>`;
 }
 
+export type ClassListTemplateId =
+  | 'roster'
+  | 'attendance'
+  | 'grades'
+  | 'money'
+  | 'checklist'
+  | 'conference';
+
+export interface ClassListTemplateMeta {
+  id: ClassListTemplateId;
+  label: string;
+  defaultTitle: string;
+  defaultSubtitle: string;
+  defaultLandscape: boolean;
+  defaultColumns: string[];
+  legend?: string;
+}
+
+export const CLASS_LIST_TEMPLATES: ClassListTemplateMeta[] = [
+  {
+    id: 'roster',
+    label: 'Klassenliste (Kontakt & Notizen)',
+    defaultTitle: 'Klassenliste',
+    defaultSubtitle: 'Kontaktdaten, Hinweise & Bemerkungen',
+    defaultLandscape: false,
+    defaultColumns: ['Telefon / Elternkontakt', 'E-Mail', 'Bemerkungen'],
+  },
+  {
+    id: 'attendance',
+    label: 'Anwesenheitsliste (Tage / Monat)',
+    defaultTitle: 'Anwesenheitsliste',
+    defaultSubtitle: 'Zeitraum: ________________________',
+    defaultLandscape: true,
+    defaultColumns: Array.from({ length: 15 }, (_, i) => String(i + 1)),
+    legend: 'Legende:  ✓ = anwesend   ·   F = unentschuldigt fehlend   ·   E = entschuldigt   ·   V = verspätet   ·   K = krank',
+  },
+  {
+    id: 'grades',
+    label: 'Noten- & Punkteliste',
+    defaultTitle: 'Noten- & Leistungsübersicht',
+    defaultSubtitle: 'Fach: ______________  ·  Halbjahr: ____',
+    defaultLandscape: true,
+    defaultColumns: ['KT 1', 'KT 2', 'KA 1', 'KA 2', 'Mündlich', 'Test', 'Ø', 'Note'],
+    legend: 'Hinweis: Punkte/Noten sauber mit Bleistift oder Kugelschreiber eintragen · Ø = rechnerischer Durchschnitt.',
+  },
+  {
+    id: 'money',
+    label: 'Geld- & Unterschriftenliste',
+    defaultTitle: 'Sammelliste / Rückmeldebogen',
+    defaultSubtitle: 'Zweck: ______________________  ·  Betrag: ______ €',
+    defaultLandscape: false,
+    defaultColumns: ['Zettel da', 'Betrag (€)', 'Bezahlt', 'Datum / Notiz'],
+    legend: 'Betrag bitte abgezählt im beschrifteten Umschlag abgeben. Rückgabe-Frist: ____________',
+  },
+  {
+    id: 'checklist',
+    label: 'Checkliste (Hausaufgaben / Abgaben)',
+    defaultTitle: 'Hausaufgaben- & Abgabecheckliste',
+    defaultSubtitle: 'Kreuze/Haken pro Aufgabe oder Material',
+    defaultLandscape: true,
+    defaultColumns: ['HA 1', 'HA 2', 'HA 3', 'HA 4', 'HA 5', 'Heft', 'Buch', 'Unterschr.', 'Notiz'],
+    legend: 'Legende:  ✓ = vollständig   ·   (✓) = verspätet / teilweise   ·   − = fehlt   ·   ! = nachreichen',
+  },
+  {
+    id: 'conference',
+    label: 'Elternsprechtag / Gesprächsliste',
+    defaultTitle: 'Elternsprechtag & Gesprächsliste',
+    defaultSubtitle: 'Datum: ______________  ·  Raum: ________',
+    defaultLandscape: true,
+    defaultColumns: ['Uhrzeit', 'Teilnahme', 'Themen / Stichpunkte', 'Vereinbarung / Nächster Schritt'],
+  },
+];
+
+export interface ClassListStudentRow {
+  lastName: string;
+  firstName: string;
+  contact?: string;
+  email?: string;
+}
+
+export interface ClassListRenderOptions {
+  templateId: ClassListTemplateId;
+  title: string;
+  subtitle: string;
+  classLabel: string;
+  schoolYear: string;
+  schoolLabel: string;
+  teacherLabel: string;
+  accentColor: string;
+  landscape: boolean;
+  punchMargin: boolean;
+  zebraRows: boolean;
+  showRowNumbers: boolean;
+  includeSignatureLine: boolean;
+  showDateLine: boolean;
+  legendText: string;
+  columns: string[];
+  students: ClassListStudentRow[];
+  blankExtraRows: number;
+  blankTotalRows: number;
+  inkSaver: boolean;
+}
+
+export function renderClassListPageHtml(o: ClassListRenderOptions): string {
+  const col = o.inkSaver ? '#0f172a' : o.accentColor;
+  const softBg = o.inkSaver ? '#f1f5f9' : `${o.accentColor}12`;
+  const zebraBg = o.inkSaver ? '#f8fafc' : '#f8fafc';
+  const padLeft = o.punchMargin ? '16mm' : '8mm';
+  const pageH = o.landscape ? '194mm' : '279mm';
+
+  const hasNames = o.students.length > 0;
+  const targetCount = hasNames
+    ? o.students.length + Math.max(0, o.blankExtraRows)
+    : Math.max(10, Math.min(40, o.blankTotalRows));
+
+  const rows: ClassListStudentRow[] = [];
+  for (let i = 0; i < targetCount; i++) {
+    rows.push(o.students[i] || { lastName: '', firstName: '', contact: '', email: '' });
+  }
+
+  const activeCols = o.columns.map((c) => c.trim()).filter(Boolean);
+  const isAttendance = o.templateId === 'attendance';
+  const isMoney = o.templateId === 'money';
+  const isChecklist = o.templateId === 'checklist';
+  const isConference = o.templateId === 'conference';
+  const isGrades = o.templateId === 'grades';
+  const isRoster = o.templateId === 'roster';
+
+  // Calculate crisp readable row height so list fits cleanly on a single A4 page
+  const approxBodyHeightMm = o.landscape ? 142 : 218;
+  const rowHeightMm = Math.max(5.8, Math.min(10.5, Number((approxBodyHeightMm / Math.max(12, rows.length)).toFixed(2))));
+
+  const nameWidth = isAttendance ? '24%' : isChecklist ? '22%' : isConference ? '20%' : isGrades ? '23%' : '26%';
+
+  const theadCols = activeCols
+    .map((label, idx) => {
+      let extraStyle = '';
+      if (isAttendance) {
+        extraStyle = 'text-align:center;padding:1.4mm 0.6mm;font-size:7pt;';
+      } else if (isChecklist) {
+        extraStyle =
+          idx === activeCols.length - 1
+            ? 'text-align:left;width:16%;'
+            : 'text-align:center;font-size:7pt;padding:1.4mm 1mm;';
+      } else if (isGrades) {
+        extraStyle = 'text-align:center;font-size:7.3pt;padding:1.4mm 1mm;';
+      } else if (isMoney && (idx === 0 || idx === 2)) {
+        extraStyle = 'text-align:center;width:12%;';
+      } else if (isConference && idx === 0) {
+        extraStyle = 'width:11%;text-align:center;';
+      } else if (isConference && idx === 1) {
+        extraStyle = 'width:9%;text-align:center;';
+      }
+      return `<th style="border:0.8px solid ${o.inkSaver ? '#334155' : '#94a3b8'};background:${softBg};color:#0f172a;font-size:7.4pt;font-weight:700;padding:1.5mm 1.8mm;${extraStyle}">${esc(label)}</th>`;
+    })
+    .join('');
+
+  const bodyRowsHtml = rows
+    .map((st, rIdx) => {
+      const bg = o.zebraRows && rIdx % 2 === 1 ? zebraBg : '#ffffff';
+      const displayName =
+        st.lastName && st.firstName
+          ? `<strong>${esc(st.lastName)}</strong>, ${esc(st.firstName)}`
+          : esc(st.lastName || st.firstName || '');
+
+      const cells = activeCols
+        .map((label, cIdx) => {
+          const lower = label.toLowerCase();
+          let content = '';
+          let cellStyle = 'padding:0.8mm 1.8mm;';
+
+          if (isRoster && lower.includes('tel') && st.contact) {
+            content = `<span style="font-size:7.2pt;color:#334155;">${esc(st.contact)}</span>`;
+          } else if (isRoster && lower.includes('mail') && st.email) {
+            content = `<span style="font-size:7pt;color:#334155;">${esc(st.email)}</span>`;
+          } else if (isMoney && (cIdx === 0 || cIdx === 2)) {
+            content = `<span style="display:inline-block;width:3.6mm;height:3.6mm;border:1px solid #475569;border-radius:0.6mm;"></span>`;
+            cellStyle = 'text-align:center;vertical-align:middle;';
+          } else if (isConference && cIdx === 1) {
+            content = `<span style="display:inline-block;width:3.6mm;height:3.6mm;border:1px solid #475569;border-radius:0.6mm;"></span>`;
+            cellStyle = 'text-align:center;vertical-align:middle;';
+          } else if (isAttendance || (isChecklist && cIdx < activeCols.length - 1)) {
+            cellStyle = 'text-align:center;padding:0.4mm;';
+          }
+
+          return `<td style="border:0.75px solid ${o.inkSaver ? '#475569' : '#cbd5e1'};background:${bg};${cellStyle}">${content}</td>`;
+        })
+        .join('');
+
+      return `<tr style="height:${rowHeightMm}mm;">
+        ${
+          o.showRowNumbers
+            ? `<td style="border:0.75px solid ${o.inkSaver ? '#475569' : '#cbd5e1'};background:${bg};text-align:center;font-size:7.2pt;font-weight:600;color:#475569;width:8mm;padding:0.6mm;">${rIdx + 1}</td>`
+            : ''
+        }
+        <td style="border:0.75px solid ${o.inkSaver ? '#475569' : '#cbd5e1'};background:${bg};font-size:7.8pt;color:#0f172a;padding:0.8mm 2mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${displayName}</td>
+        ${cells}
+      </tr>`;
+    })
+    .join('');
+
+  return `<div style="min-height:${pageH};padding:6mm 7mm 6mm ${padLeft};display:flex;flex-direction:column;justify-content:space-between;background:#ffffff;color:#0f172a;font-family:'Plus Jakarta Sans',Inter,Arial,sans-serif;position:relative;">
+    ${
+      o.punchMargin
+        ? `<div style="position:absolute;left:6mm;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:80mm;">
+            <span style="width:4mm;height:4mm;border-radius:50%;border:0.8px dashed #94a3b8;"></span>
+            <span style="width:4mm;height:4mm;border-radius:50%;border:0.8px dashed #94a3b8;"></span>
+          </div>`
+        : ''
+    }
+    <div>
+      <!-- Header -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:4mm;border-bottom:2.2px solid ${col};padding-bottom:2.5mm;margin-bottom:3mm;">
+        <div>
+          <div style="display:flex;align-items:center;gap:2mm;font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:${col};">
+            ${o.schoolLabel ? `<span>${esc(o.schoolLabel)}</span><span>·</span>` : ''}
+            <span>${esc(o.schoolYear)}</span>
+          </div>
+          <div style="font-size:15.5pt;font-weight:800;line-height:1.15;color:#0f172a;margin-top:0.6mm;">${esc(o.title)}</div>
+          ${o.subtitle.trim() ? `<div style="font-size:8.2pt;color:#475569;margin-top:0.6mm;">${esc(o.subtitle)}</div>` : ''}
+        </div>
+        <div style="text-align:right;font-size:8pt;color:#334155;line-height:1.45;">
+          ${o.classLabel ? `<div><strong style="color:${col};">Klasse:</strong> ${esc(o.classLabel)}</div>` : ''}
+          ${o.teacherLabel ? `<div><strong>Lehrkraft:</strong> ${esc(o.teacherLabel)}</div>` : ''}
+          ${o.showDateLine ? `<div><strong>Stand / Datum:</strong> _____________</div>` : ''}
+        </div>
+      </div>
+
+      <!-- Table -->
+      <table style="width:100%;border-collapse:collapse;table-layout:fixed;">
+        <thead>
+          <tr>
+            ${
+              o.showRowNumbers
+                ? `<th style="border:0.8px solid ${o.inkSaver ? '#334155' : '#94a3b8'};background:${softBg};color:#0f172a;font-size:7.2pt;font-weight:700;width:8mm;padding:1.4mm 0.8mm;text-align:center;">Nr.</th>`
+                : ''
+            }
+            <th style="border:0.8px solid ${o.inkSaver ? '#334155' : '#94a3b8'};background:${softBg};color:#0f172a;font-size:7.5pt;font-weight:700;width:${nameWidth};padding:1.5mm 2mm;text-align:left;">Name (Nachname, Vorname)</th>
+            ${theadCols}
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRowsHtml}
+        </tbody>
+      </table>
+
+      ${
+        o.legendText.trim()
+          ? `<div style="margin-top:2.5mm;padding:1.6mm 2.5mm;border:0.8px dashed ${o.inkSaver ? '#475569' : '#94a3b8'};border-radius:1.5mm;background:#f8fafc;font-size:7.2pt;color:#334155;">${esc(o.legendText)}</div>`
+          : ''
+      }
+    </div>
+
+    <!-- Footer -->
+    <div style="margin-top:3mm;padding-top:2mm;border-top:0.8px solid #cbd5e1;display:flex;justify-content:space-between;align-items:flex-end;font-size:7.2pt;color:#475569;">
+      <span>${esc(o.title)}${o.classLabel ? ` · ${esc(o.classLabel)}` : ''} · ${rows.length} Zeilen${hasNames ? ` (${o.students.length} Namen)` : ' (blanko)'}</span>
+      ${
+        o.includeSignatureLine
+          ? `<div style="display:flex;gap:8mm;"><span>Datum: _______________</span><span>Unterschrift Lehrkraft: _______________________</span></div>`
+          : `<span>${esc(o.schoolYear)}</span>`
+      }
+    </div>
+  </div>`;
+}
+
+

@@ -745,6 +745,8 @@ export default function App() {
             <PrintShopModule
               schoolName={workspace.settings.schoolName}
               teacherName={workspace.settings.teacherName}
+              classes={workspace.classes}
+              students={workspace.students}
               inkSaver={inkSaver}
               onToggleInkSaver={() => setInkSaver((v) => !v)}
             />

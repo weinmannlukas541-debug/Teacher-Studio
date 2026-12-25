@@ -1,5 +1,6 @@
 import { TopicPackSpec } from './subjectTopicPacksTypes';
 import { SEXED_DIAGRAMS_HEALTH, SEXED_DIAGRAMS_PUBERTY } from './sexEdDiagrams';
+import { MATH_DIAGRAMS_BIG_1X1, MATH_DIAGRAMS_SMALL_1X1 } from './mathDiagrams';
 
 /**
  * Erweiterung Teil 1: +3 Themen pro Fach für Mathematik, Deutsch, Englisch & Biologie
@@ -278,6 +279,192 @@ export const TOPIC_PACKS_EXTRA_1: TopicPackSpec[] = [
       'Ich löse quadratische Gleichungen sicher mit pq-Formel und quadratischer Ergänzung.',
       'Ich wende Parabeln auf Brückenbögen, Würfe und Schnittpunkte an.',
     ],
+  },
+  {
+    id: 'math_kleines_1x1',
+    subject: 'Mathematik',
+    gradeLevel: 'Klasse 2–5',
+    title: 'Das kleine Einmaleins (1×1 bis 10×10)',
+    subtitle: 'Kernaufgaben, Tausch- & Nachbaraufgaben, Quadratzahlen & Umkehraufgaben',
+    description:
+      'Komplettpaket zum sicheren Beherrschen des kleinen Einmaleins: Rechenstrategien über Kernaufgaben, Umkehraufgaben (Division), Sachaufgaben, 3 Kurztests, Klassenarbeit und ausfüllbare 10×10-Einmaleinstafel.',
+    accentHex: '#0284c7',
+    objectives: [
+      'Alle Malaufgaben von 1 × 1 bis 10 × 10 schnell und fehlerfrei im Kopf berechnen',
+      'Kernaufgaben (1×, 2×, 5×, 10×), Tauschaufgaben und Quadratzahlen geschickt nutzen',
+      'Zugehörige Umkehraufgaben (Geteiltaufgaben) und einfache Sachaufgaben sicher lösen',
+    ],
+    merksatz:
+      'Du musst nicht alle 100 Aufgaben einzeln auswendig lernen: Mit Tauschaufgaben (z. B. 7 · 4 = 4 · 7), Kernaufgaben (1×, 2×, 5×, 10×) und Quadratzahlen (z. B. 6 · 6 = 36) leitest du jede Aufgabe blitzschnell her!',
+    formulaLatex: 'a \\cdot b = b \\cdot a \\qquad \\text{Umkehrung: } (a \\cdot b) : b = a',
+    cloze: {
+      title: 'Rechentricks beim kleinen Einmaleins',
+      text: 'Weil man beim Multiplizieren die Faktoren vertauschen darf, nennt man 4 · 7 = 7 · 4 eine [[1:Tauschaufgabe]]. Eine Malaufgabe mit zwei gleichen Faktoren wie 6 · 6 = 36 heißt [[2:Quadratzahl]]. Die zugehörige Geteiltaufgabe 42 : 6 = 7 nennt man [[3:Umkehraufgabe]]. Multipliziert man eine beliebige Zahl mit 0, ist das Ergebnis immer [[4:null]].',
+      words: ['Tauschaufgabe', 'Quadratzahl', 'Umkehraufgabe', 'null'],
+      solution: '1. Tauschaufgabe · 2. Quadratzahl · 3. Umkehraufgabe · 4. null',
+    },
+    mc: {
+      prompt: 'Welches Ergebnis gehört zur Aufgabe 7 × 8?',
+      options: ['54', '56', '58', '64'],
+      correctIndex: 1,
+      solution: 'Richtig ist 56 (Eselsbrücke: 5-6 = 7 × 8, oder 7 · 7 + 7 = 49 + 7 = 56).',
+    },
+    trueFalse: {
+      prompt: 'Richtig oder Falsch? Prüfe die Einmaleins-Aussagen.',
+      items: [
+        { statement: '6 × 9 hat dasselbe Ergebnis wie 9 × 6 (nämlich 54).', isTrue: true },
+        { statement: 'Die Zahl 49 ist eine Quadratzahl, weil 7 × 7 = 49 ist.', isTrue: true },
+        { statement: '8 × 0 ergibt 8.', isTrue: false },
+        { statement: 'Wenn 6 × 8 = 48 ist, dann ist die Umkehraufgabe 48 : 8 = 6.', isTrue: true },
+      ],
+    },
+    matching: {
+      prompt: 'Aufgabe und passendes Ergebnis verbinden',
+      pairs: [
+        { left: '6 × 7', right: '42' },
+        { left: '8 × 9', right: '72' },
+        { left: '56 : 7', right: '8' },
+        { left: '9 × 9', right: '81' },
+      ],
+    },
+    openTasks: [
+      {
+        title: 'Schnellrechnen – Kern- und Malaufgaben',
+        prompt: 'Berechne im Kopf:\na) 3 · 7 = ____   b) 6 · 8 = ____   c) 9 · 4 = ____\nd) 7 · 7 = ____   e) 8 · 9 = ____   f) 4 · 6 = ____',
+        solution: 'a) 21 · b) 48 · c) 36 · d) 49 · e) 72 · f) 24.',
+        expectation: 'Alle 6 Einmaleins-Ergebnisse fehlerfrei notiert.',
+        points: 6,
+        isCalc: true,
+        afb: 'AFB I',
+      },
+      {
+        title: 'Umkehraufgaben (Division)',
+        prompt: 'Löse die Geteiltaufgaben und schreibe jeweils die Kontroll-Malaufgabe dazu:\na) 54 : 6 = ____   b) 63 : 9 = ____   c) 48 : 8 = ____   d) 42 : 7 = ____',
+        solution: 'a) 9 (Kontrolle: 9 · 6 = 54)\nb) 7 (Kontrolle: 7 · 9 = 63)\nc) 6 (Kontrolle: 6 · 8 = 48)\nd) 6 (Kontrolle: 6 · 7 = 42).',
+        expectation: 'Alle 4 Ergebnisse und Umkehrproben korrekt.',
+        points: 4,
+        isCalc: true,
+        afb: 'AFB I',
+      },
+      {
+        title: 'Schwierige Aufgaben geschickt zerlegen',
+        prompt: 'Zeige deinen Rechenweg über eine bekannte Nachbaraufgabe (z. B. 7 · 9 = 7 · 10 − 7 = 63):\na) 6 · 9 = ...\nb) 8 · 7 = ...\nc) 9 · 8 = ...',
+        solution: 'a) 6 · 10 − 6 = 60 − 6 = 54.\nb) 8 · 8 − 8 = 64 − 8 = 56 (oder 8 · 5 + 8 · 2 = 40 + 16 = 56).\nc) 9 · 10 − 9 · 2 = 90 − 18 = 72 (oder 10 · 8 − 8 = 72).',
+        expectation: 'Nachvollziehbarer Zerlegungsweg über Kern- oder Nachbaraufgaben.',
+        points: 6,
+        isCalc: true,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Sachaufgabe: Eierkartons & Klassenausflug',
+        prompt: 'a) Frau Weber kauft 6 Eierkartons mit je 10 Eiern und 4 Kartons mit je 6 Eiern. Wie viele Eier sind es insgesamt?\nb) 36 Kinder fahren in Booten über den See. In jedes Boot passen genau 6 Kinder. Wie viele Boote werden gebraucht?',
+        solution: 'a) 6 · 10 = 60 und 4 · 6 = 24 → 60 + 24 = 84 Eier.\nb) 36 : 6 = 6 Boote.',
+        expectation: 'Korrekte Rechnungen mit vollständigem Antwortsatz.',
+        points: 6,
+        isCalc: true,
+        afb: 'AFB III',
+      },
+    ],
+    checklistItems: [
+      'Ich löse alle Aufgaben des kleinen Einmaleins (1×1 bis 10×10) sicher im Kopf.',
+      'Ich kann schwierige Aufgaben über Kern-, Tausch- und Nachbaraufgaben herleiten.',
+      'Ich finde zu jeder Malaufgabe die passenden Geteiltaufgaben (Umkehraufgaben).',
+      'Ich übersetze einfache Textaufgaben sicher in Mal- oder Geteiltaufgaben.',
+    ],
+    diagrams: MATH_DIAGRAMS_SMALL_1X1,
+  },
+  {
+    id: 'math_grosses_1x1',
+    subject: 'Mathematik',
+    gradeLevel: 'Klasse 4–7',
+    title: 'Das große Einmaleins (11×11 bis 20×20)',
+    subtitle: 'Halbschriftliches Zerlegen, Quadratzahlen, 11er- & 15er-Trick und schnelle Kopfrechenstrategien',
+    description:
+      'Sicheres Kopfrechnen im großen Einmaleins (11 bis 20): Distributivgesetz-Tricks, Quadratzahlen von 11² bis 20², Sachaufgaben, 3 Kurztests, Klassenarbeit und ausfüllbare 11–20-Rechentafel.',
+    accentHex: '#0284c7',
+    objectives: [
+      'Alle Quadratzahlen von 11² = 121 bis 20² = 400 auswendig abrufen',
+      'Zweistellige Produkte bis 20 × 20 durch Zerlegen (Distributivgesetz) sicher im Kopf lösen',
+      'Rechentricks (11er-Trick, 15er-Trick, Verdoppeln/Halbieren) auf Sachaufgaben anwenden',
+    ],
+    merksatz:
+      'Im großen Einmaleins hilft Zerlegen: 14 · 13 = 14 · 10 + 14 · 3 = 140 + 42 = 182. Wer die Quadratzahlen 11² bis 20² (121, 144, 169, 196, 225, 256, 289, 324, 361, 400) kennt, rechnet noch schneller!',
+    formulaLatex: 'a \\cdot (b + c) = a \\cdot b + a \\cdot c \\qquad 11^2 = 121,\\; 12^2 = 144,\\; 15^2 = 225,\\; 20^2 = 400',
+    cloze: {
+      title: 'Strategien für das große Einmaleins',
+      text: 'Beim [[1:Zerlegen]] teilt man einen Faktor in Zehner und Einer, zum Beispiel 16 · 12 = 16 · 10 + 16 · 2. Die Quadratzahl von 12 lautet [[2:144]] und wird auch ein Gros genannt. Beim [[3:11er-Trick]] für 11 · 15 schreibt man die Quersumme 1 + 5 = 6 in die Mitte und erhält [[4:165]].',
+      words: ['Zerlegen', '144', '11er-Trick', '165'],
+      solution: '1. Zerlegen · 2. 144 · 3. 11er-Trick · 4. 165',
+    },
+    mc: {
+      prompt: 'Welches Ergebnis gehört zur Quadratzahl 14² (= 14 × 14)?',
+      options: ['169', '184', '196', '224'],
+      correctIndex: 2,
+      solution: 'Richtig ist 196 (Merktipp: 13² = 169 und 14² = 196 – die letzten beiden Ziffern sind vertauscht!).',
+    },
+    trueFalse: {
+      prompt: 'Richtig oder Falsch? Prüfe die Rechnungen im großen Einmaleins.',
+      items: [
+        { statement: '15 × 15 = 225.', isTrue: true },
+        { statement: '11 × 18 = 198.', isTrue: true },
+        { statement: '13 × 13 = 196.', isTrue: false },
+        { statement: '14 × 15 liefert dasselbe Ergebnis wie 7 × 30 (= 210).', isTrue: true },
+      ],
+    },
+    matching: {
+      prompt: 'Quadratzahl / Aufgabe und Ergebnis verbinden',
+      pairs: [
+        { left: '12 × 12', right: '144' },
+        { left: '16 × 16', right: '256' },
+        { left: '18 × 11', right: '198' },
+        { left: '19 × 19', right: '361' },
+      ],
+    },
+    openTasks: [
+      {
+        title: 'Quadratzahlen 11² bis 20²',
+        prompt: 'Ergänze die fehlenden Quadratzahlen:\na) 11² = ____   b) 13² = ____   c) 14² = ____\nd) 16² = ____   e) 17² = ____   f) 18² = ____',
+        solution: 'a) 121 · b) 169 · c) 196 · d) 256 · e) 289 · f) 324.',
+        expectation: 'Alle 6 Quadratzahlen fehlerfrei aus dem Gedächtnis oder sauber berechnet.',
+        points: 6,
+        isCalc: true,
+        afb: 'AFB I',
+      },
+      {
+        title: 'Geschickt zerlegen (Rechenweg zeigen)',
+        prompt: 'Berechne im Kopf und notiere den Zerlegungsweg:\na) 13 · 14 = ...\nb) 16 · 15 = ...\nc) 19 · 17 = ...',
+        solution: 'a) 13 · 10 + 13 · 4 = 130 + 52 = 182 (oder 13² + 13 = 169 + 13 = 182).\nb) 8 · 30 = 240 (oder 16 · 10 + 16 · 5 = 160 + 80 = 240).\nc) 20 · 17 − 17 = 340 − 17 = 323.',
+        expectation: 'Jeweils ein geschickter Rechenweg und das richtige Produkt angegeben.',
+        points: 6,
+        isCalc: true,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Verdoppeln, Halbieren & Umkehraufgaben',
+        prompt: 'Löse ohne schriftliche Division:\na) 192 : 12 = ____   b) 255 : 15 = ____   c) 18 · 15 = ____   d) 14 · 18 = ____',
+        solution: 'a) 16 (12 · 16 = 120 + 72 = 192).\nb) 17 (15 · 17 = 150 + 105 = 255).\nc) 9 · 30 = 270.\nd) 7 · 36 = 252 (oder 14 · 20 − 28 = 252).',
+        expectation: 'Alle 4 Aufgaben korrekt gelöst.',
+        points: 4,
+        isCalc: true,
+        afb: 'AFB II',
+      },
+      {
+        title: 'Sachaufgabe: Kinosaal & Schulfest',
+        prompt: 'a) Ein Kinosaal hat 16 Reihen mit jeweils 18 Sitzplätzen. Für eine Schulvorstellung sind 14 Reihen komplett besetzt und in den letzten beiden Reihen sitzen jeweils 12 Kinder. Wie viele Plätze bleiben frei?\nb) Für das Schulfest werden 15 Kisten mit je 19 Flaschen Apfelschorle geliefert. Reichen sie für 280 Gäste, wenn jeder eine Flasche bekommt?',
+        solution: 'a) Gesamt: 16 · 18 = 288 Plätze. Frei in den letzten 2 Reihen: 2 · (18 − 12) = 12 freie Plätze (oder 288 − (14·18 + 24) = 288 − 276 = 12).\nb) 15 · 19 = 15 · 20 − 15 = 285 Flaschen → Ja, es bleiben sogar 5 Flaschen übrig.',
+        expectation: 'Korrekte Zwischenschritte und präzise Antwortsätze.',
+        points: 6,
+        isCalc: true,
+        afb: 'AFB III',
+      },
+    ],
+    checklistItems: [
+      'Ich kenne alle Quadratzahlen von 11² (= 121) bis 20² (= 400).',
+      'Ich wende den 11er-Trick, das Zerlegen sowie Verdoppeln/Halbieren sicher an.',
+      'Ich löse Multiplikationen und Umkehraufgaben bis 20 × 20 fehlerfrei.',
+      'Ich berechne mehrschrittige Sachaufgaben nachvollziehbar mit Antwortsatz.',
+    ],
+    diagrams: MATH_DIAGRAMS_BIG_1X1,
   },
 
   // ===================== DEUTSCH (+3 → gesamt 10) =====================

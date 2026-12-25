@@ -22,18 +22,24 @@ import {
   ArrowDown,
   Bookmark,
   Columns2,
+  ClipboardList,
 } from 'lucide-react';
+import { SchoolClass, Student } from '../types/studio';
 import { PdfTwoUpTool } from '../components/PdfTwoUpTool';
 import {
   AwardStyleId,
   BOOKMARK_PRESETS,
   BookmarkItem,
   BookmarkStyleId,
+  CLASS_LIST_TEMPLATES,
+  ClassListStudentRow,
+  ClassListTemplateId,
   CoverStyleId,
   IdCardStyleId,
   PRINT_ICON_OPTIONS,
   renderBinderCoverPageHtml,
   renderBookmarksPageHtml,
+  renderClassListPageHtml,
   renderPrintIconSvg,
   renderTocPageHtml,
   RoomStyleId,
@@ -57,11 +63,14 @@ type PrintShopCategory =
   | 'folderCovers'
   | 'tableOfContents'
   | 'bookmarks'
+  | 'classLists'
   | 'pdfTwoUp';
 
 interface PrintShopModuleProps {
   schoolName?: string;
   teacherName?: string;
+  classes?: SchoolClass[];
+  students?: Student[];
   inkSaver: boolean;
   onToggleInkSaver: () => void;
 }
@@ -84,6 +93,7 @@ const SHOP_TABS: {
   { id: 'stationSigns', label: 'Stationen & Bereiche', group: 'Tafel & Raum', icon: MapPin },
   { id: 'folderCovers', label: 'Ordner-Deckblätter (Fach)', group: 'Orga & Hefte', icon: BookOpen },
   { id: 'tableOfContents', label: 'Inhaltsverzeichnis (A4)', group: 'Orga & Hefte', icon: ListOrdered },
+  { id: 'classLists', label: 'Klassenlisten & Formulare', group: 'Orga & Hefte', icon: ClipboardList },
   { id: 'bookmarks', label: 'Lesezeichen (Set)', group: 'Orga & Hefte', icon: Bookmark },
   { id: 'pdfTwoUp', label: 'PDF → 2× A5 (A4 quer)', group: 'Orga & Hefte', icon: Columns2 },
   { id: 'nameTents', label: 'Tisch-Namensschilder', group: 'Orga & Hefte', icon: UserSquare2 },
@@ -339,6 +349,8 @@ function makeBoardItemsFromSet(setId: 'subjects' | 'phases' | 'calendar'): Board
 export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
   schoolName = 'Meine Schule',
   teacherName = 'Lehrkraft',
+  classes = [],
+  students = [],
   inkSaver,
   onToggleInkSaver,
 }) => {
@@ -503,6 +515,90 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
   const [bmItems, setBmItems] = useState<BookmarkItem[]>(() =>
     BOOKMARK_PRESETS[0].items.map((x) => ({ ...x, tips: [...x.tips] }))
   );
+
+  // Class Lists & Forms
+  const [clTemplateId, setClTemplateId] = useState<ClassListTemplateId>('roster');
+  const [clTitle, setClTitle] = useState<string>(CLASS_LIST_TEMPLATES[0].defaultTitle);
+  const [clSubtitle, setClSubtitle] = useState<string>(CLASS_LIST_TEMPLATES[0].defaultSubtitle);
+  const [clLandscape, setClLandscape] = useState<boolean>(CLASS_LIST_TEMPLATES[0].defaultLandscape);
+  const [clColumnsText, setClColumnsText] = useState<string>(
+    CLASS_LIST_TEMPLATES[0].defaultColumns.join(', ')
+  );
+  const [clLegend, setClLegend] = useState<string>(CLASS_LIST_TEMPLATES[0].legend || '');
+  const [clSourceMode, setClSourceMode] = useState<'class' | 'custom' | 'blank'>(
+    classes.length > 0 ? 'class' : 'custom'
+  );
+  const [clSelectedClassId, setClSelectedClassId] = useState<string>(classes[0]?.id || '');
+  const [clCustomNamesText, setClCustomNamesText] = useState<string>(
+    'Bauer, Emma\nBecker, Noah\nFischer, Mia\nHoffmann, Leon\nKlein, Hannah\nMüller, Lukas\nSchmidt, Lea\nWeber, Jonas'
+  );
+  const [clSortMode, setClSortMode] = useState<'original' | 'lastName' | 'firstName'>('lastName');
+  const [clBlankTotalRows, setClBlankTotalRows] = useState<number>(28);
+  const [clBlankExtraRows, setClBlankExtraRows] = useState<number>(2);
+  const [clPunchMargin, setClPunchMargin] = useState<boolean>(true);
+  const [clZebraRows, setClZebraRows] = useState<boolean>(true);
+  const [clShowRowNumbers, setClShowRowNumbers] = useState<boolean>(true);
+  const [clShowDateLine, setClShowDateLine] = useState<boolean>(true);
+  const [clIncludeSignature, setClIncludeSignature] = useState<boolean>(true);
+
+  const applyClassListTemplate = (id: ClassListTemplateId) => {
+    const tpl = CLASS_LIST_TEMPLATES.find((t) => t.id === id);
+    if (!tpl) return;
+    setClTemplateId(id);
+    setClTitle(tpl.defaultTitle);
+    setClSubtitle(tpl.defaultSubtitle);
+    setClLandscape(tpl.defaultLandscape);
+    setClColumnsText(tpl.defaultColumns.join(', '));
+    setClLegend(tpl.legend || '');
+  };
+
+  const resolvedClassListRows = useMemo<ClassListStudentRow[]>(() => {
+    let list: ClassListStudentRow[] = [];
+    if (clSourceMode === 'class') {
+      const targetClass = classes.find((c) => c.id === clSelectedClassId) || classes[0];
+      if (targetClass) {
+        list = students
+          .filter((s) => s.classId === targetClass.id)
+          .map((s) => ({
+            lastName: s.lastName || '',
+            firstName: s.firstName || '',
+            contact: s.parentContact || '',
+            email: s.email || '',
+          }));
+      }
+    } else if (clSourceMode === 'custom') {
+      list = clCustomNamesText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          if (line.includes(',')) {
+            const [last, first] = line.split(',').map((p) => p.trim());
+            return { lastName: last || '', firstName: first || '' };
+          }
+          const parts = line.split(/\s+/);
+          if (parts.length >= 2) {
+            return {
+              firstName: parts.slice(0, -1).join(' '),
+              lastName: parts[parts.length - 1],
+            };
+          }
+          return { lastName: line, firstName: '' };
+        });
+    }
+
+    if (clSortMode === 'lastName') {
+      return [...list].sort((a, b) =>
+        `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'de')
+      );
+    }
+    if (clSortMode === 'firstName') {
+      return [...list].sort((a, b) =>
+        `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'de')
+      );
+    }
+    return list;
+  }, [clSourceMode, clSelectedClassId, classes, students, clCustomNamesText, clSortMode]);
 
   const effectiveAccent = inkSaver ? '#0f172a' : accentColor;
   const effectiveFill = inkSaver ? '#ffffff' : undefined;
@@ -1293,6 +1389,39 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
       };
     }
 
+    if (category === 'classLists') {
+      const selectedClass = classes.find((c) => c.id === clSelectedClassId) || classes[0];
+      const activeClassLabel =
+        clSourceMode === 'class' && selectedClass ? selectedClass.name : className;
+      const listHtml = renderClassListPageHtml({
+        templateId: clTemplateId,
+        title: clTitle,
+        subtitle: clSubtitle,
+        classLabel: activeClassLabel,
+        schoolYear,
+        schoolLabel: customSchoolName,
+        teacherLabel: customTeacherName,
+        accentColor,
+        landscape: clLandscape,
+        punchMargin: clPunchMargin,
+        zebraRows: clZebraRows,
+        showRowNumbers: clShowRowNumbers,
+        includeSignatureLine: clIncludeSignature,
+        showDateLine: clShowDateLine,
+        legendText: clLegend,
+        columns: clColumnsText.split(','),
+        students: resolvedClassListRows,
+        blankExtraRows: clBlankExtraRows,
+        blankTotalRows: clBlankTotalRows,
+        inkSaver,
+      });
+      return {
+        landscape: clLandscape,
+        title: `${clTitle}${activeClassLabel ? ` – ${activeClassLabel}` : ''}`,
+        html: listHtml,
+      };
+    }
+
     // Labels
     const labelList = labelSubjectsText
       .split('\n')
@@ -1447,6 +1576,23 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
     bmShowNameLine,
     bmIncludeBack,
     bmItems,
+    clTemplateId,
+    clTitle,
+    clSubtitle,
+    clLandscape,
+    clColumnsText,
+    clLegend,
+    clSourceMode,
+    clSelectedClassId,
+    clBlankTotalRows,
+    clBlankExtraRows,
+    clPunchMargin,
+    clZebraRows,
+    clShowRowNumbers,
+    clShowDateLine,
+    clIncludeSignature,
+    resolvedClassListRows,
+    classes,
   ]);
 
   const groups = ['Pässe & Gutscheine', 'Urkunden & Lob', 'Tafel & Raum', 'Orga & Hefte'];
@@ -2611,6 +2757,259 @@ export const PrintShopModule: React.FC<PrintShopModuleProps> = ({
                         </div>
                       ))}
                     </div>
+                  </div>
+                </>
+              )}
+
+              {/* CLASS LISTS & FORMS */}
+              {category === 'classLists' && (
+                <>
+                  <div>
+                    <label className="mb-1 block font-medium">Listen-Vorlage</label>
+                    <select
+                      value={clTemplateId}
+                      onChange={(e) => applyClassListTemplate(e.target.value as ClassListTemplateId)}
+                      className={inputCls}
+                    >
+                      {CLASS_LIST_TEMPLATES.map((tpl) => (
+                        <option key={tpl.id} value={tpl.id}>
+                          {tpl.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-medium">Schülerdaten-Quelle</label>
+                    <div className="grid grid-cols-3 gap-1">
+                      <button
+                        type="button"
+                        disabled={classes.length === 0}
+                        onClick={() => setClSourceMode('class')}
+                        className={`rounded-lg py-1.5 text-[11px] font-medium disabled:opacity-40 ${
+                          clSourceMode === 'class'
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'border border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        Meine Klasse
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setClSourceMode('custom')}
+                        className={`rounded-lg py-1.5 text-[11px] font-medium ${
+                          clSourceMode === 'custom'
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'border border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        Eigene Namen
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setClSourceMode('blank')}
+                        className={`rounded-lg py-1.5 text-[11px] font-medium ${
+                          clSourceMode === 'blank'
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'border border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        Blanko
+                      </button>
+                    </div>
+                  </div>
+
+                  {clSourceMode === 'class' && classes.length > 0 && (
+                    <div>
+                      <label className="mb-1 block font-medium">Klasse wählen</label>
+                      <select
+                        value={clSelectedClassId}
+                        onChange={(e) => setClSelectedClassId(e.target.value)}
+                        className={inputCls}
+                      >
+                        {classes.map((c) => {
+                          const cnt = students.filter((s) => s.classId === c.id).length;
+                          return (
+                            <option key={c.id} value={c.id}>
+                              {c.name} ({cnt} Schüler)
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
+
+                  {clSourceMode === 'custom' && (
+                    <div>
+                      <label className="mb-1 block font-medium">
+                        Namen (eine Zeile pro Person, z. B. „Nachname, Vorname“)
+                      </label>
+                      <textarea
+                        rows={5}
+                        value={clCustomNamesText}
+                        onChange={(e) => setClCustomNamesText(e.target.value)}
+                        placeholder={'Müller, Lukas\nSchmidt, Lea\nWeber, Jonas'}
+                        className={inputCls}
+                      />
+                    </div>
+                  )}
+
+                  {clSourceMode === 'blank' ? (
+                    <div>
+                      <label className="mb-1 block font-medium">Anzahl leere Zeilen</label>
+                      <div className="grid grid-cols-4 gap-1">
+                        {[20, 25, 28, 32].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setClBlankTotalRows(n)}
+                            className={`rounded-lg py-1.5 text-[11px] font-medium ${
+                              clBlankTotalRows === n
+                                ? 'bg-[var(--accent)] text-white'
+                                : 'border border-slate-200 dark:border-slate-700'
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <label className="mb-1 block font-medium">Sortierung</label>
+                        <select
+                          value={clSortMode}
+                          onChange={(e) =>
+                            setClSortMode(e.target.value as 'original' | 'lastName' | 'firstName')
+                          }
+                          className={inputCls}
+                        >
+                          <option value="lastName">Nachname A–Z</option>
+                          <option value="firstName">Vorname A–Z</option>
+                          <option value="original">Reihenfolge behalten</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-medium">Leere Zusatzzeilen</label>
+                        <select
+                          value={clBlankExtraRows}
+                          onChange={(e) => setClBlankExtraRows(Number(e.target.value))}
+                          className={inputCls}
+                        >
+                          {[0, 2, 4, 6].map((n) => (
+                            <option key={n} value={n}>
+                              +{n} Zeilen
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="mb-1 block font-medium">Ausrichtung</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setClLandscape(false)}
+                        className={`rounded-lg py-1.5 font-medium ${
+                          !clLandscape
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'border border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        A4 Hochformat
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setClLandscape(true)}
+                        className={`rounded-lg py-1.5 font-medium ${
+                          clLandscape
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'border border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        A4 Querformat
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-medium">Titel</label>
+                    <input
+                      value={clTitle}
+                      onChange={(e) => setClTitle(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Untertitel</label>
+                    <input
+                      value={clSubtitle}
+                      onChange={(e) => setClSubtitle(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Spalten (mit Komma trennen)</label>
+                    <textarea
+                      rows={2}
+                      value={clColumnsText}
+                      onChange={(e) => setClColumnsText(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium">Legende / Hinweis (optional)</label>
+                    <input
+                      value={clLegend}
+                      onChange={(e) => setClLegend(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={clPunchMargin}
+                        onChange={(e) => setClPunchMargin(e.target.checked)}
+                      />
+                      Lochrand links freihalten
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={clZebraRows}
+                        onChange={(e) => setClZebraRows(e.target.checked)}
+                      />
+                      Zebrastreifen (besser lesbar)
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={clShowRowNumbers}
+                        onChange={(e) => setClShowRowNumbers(e.target.checked)}
+                      />
+                      Zeilennummern (1, 2, 3 …)
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={clShowDateLine}
+                        onChange={(e) => setClShowDateLine(e.target.checked)}
+                      />
+                      Datum-Feld oben anzeigen
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={clIncludeSignature}
+                        onChange={(e) => setClIncludeSignature(e.target.checked)}
+                      />
+                      Unterschriftszeile unten
+                    </label>
                   </div>
                 </>
               )}
