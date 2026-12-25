@@ -1,8 +1,9 @@
 import { WORKBOOKS_PART_1 } from './workbooksPart1';
 import { WORKBOOKS_PART_2 } from './workbooksPart2';
+import { WORKBOOKS_PART_3 } from './workbooksPart3';
 import { Workbook } from './workbookTypes';
 
-export const ALL_WORKBOOKS: Workbook[] = [...WORKBOOKS_PART_1, ...WORKBOOKS_PART_2];
+export const ALL_WORKBOOKS: Workbook[] = [...WORKBOOKS_PART_1, ...WORKBOOKS_PART_2, ...WORKBOOKS_PART_3];
 
 /**
  * Editorial publisher-grade SVG cover artwork for slots beyond the 6 generated images
