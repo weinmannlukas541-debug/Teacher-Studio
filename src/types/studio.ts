@@ -18,6 +18,7 @@ export type ModuleId =
   | 'templates'
   | 'books'
   | 'workbooks'
+  | 'liveBoard'
   | 'classbook'
   | 'printshop'
   | 'printerTester'

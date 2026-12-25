@@ -35,6 +35,7 @@ import {
   Banknote,
   Gauge,
   NotebookPen,
+  MonitorPlay,
 } from 'lucide-react';
 import {
   DocumentProject,
@@ -64,6 +65,7 @@ import { PdfStudioModule } from './modules/PdfStudioModule';
 import { TemplatesModule } from './modules/TemplatesModule';
 import { BooksModule } from './modules/BooksModule';
 import { WorkbooksModule } from './modules/WorkbooksModule';
+import { ClassroomBoardModule, ClassroomPresenterView } from './modules/ClassroomBoardModule';
 import { ClassbookModule } from './modules/ClassbookModule';
 import { PrintShopModule } from './modules/PrintShopModule';
 import { PrinterTesterModule } from './modules/PrinterTesterModule';
@@ -73,6 +75,7 @@ import { SettingsModule } from './modules/SettingsModule';
 
 const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'liveBoard', label: 'Für Lehrer im Unterricht', icon: MonitorPlay },
   { id: 'documents', label: 'Dokumente', icon: FileText },
   { id: 'worksheets', label: 'Arbeitsblätter', icon: LayoutGrid },
   { id: 'exams', label: 'Prüfungen', icon: ClipboardCheck },
@@ -113,6 +116,10 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [selectedIds, setSelectedIds] = useState<Partial<Record<ModuleId, string>>>({});
+  const [boardPresenterActive, setBoardPresenterActive] = useState(false);
+  const [isPresenterWindow, setIsPresenterWindow] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.location.hash === '#presenter'
+  );
   const [mathOpen, setMathOpen] = useState(false);
   const [gradeCalcOpen, setGradeCalcOpen] = useState(false);
   const [liveToolsOpen, setLiveToolsOpen] = useState(false);
@@ -145,6 +152,9 @@ export default function App() {
       setWorkspace(ws);
       setLastSavedAt(new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
     });
+    const onHash = () => setIsPresenterWindow(window.location.hash === '#presenter');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
   // Sync theme & accent color CSS variables
@@ -283,10 +293,21 @@ export default function App() {
     );
   }
 
+  if (isPresenterWindow) {
+    return (
+      <ClassroomPresenterView
+        worksheets={workspace.worksheets}
+        documents={workspace.documents}
+        exams={workspace.exams}
+        schoolName={workspace.settings.schoolName}
+      />
+    );
+  }
+
   return (
     <div className="print-shell flex h-screen w-screen overflow-hidden bg-[var(--surface-canvas)] text-slate-900 dark:text-slate-100">
       {/* Mobile Sidebar Backdrop */}
-      {mobileNavOpen && (
+      {mobileNavOpen && !boardPresenterActive && (
         <div
           onClick={() => setMobileNavOpen(false)}
           className="fixed inset-0 z-30 bg-black/40 lg:hidden"
@@ -296,7 +317,7 @@ export default function App() {
       {/* Left Sidebar Navigation */}
       <aside
         className={`no-print fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white/95 backdrop-blur-md transition-transform duration-200 lg:static lg:translate-x-0 dark:border-slate-800 dark:bg-[#141720]/95 ${
-          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+          boardPresenterActive ? 'hidden' : mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="flex h-14 items-center justify-between border-b border-slate-200 px-5 dark:border-slate-800">
@@ -349,7 +370,7 @@ export default function App() {
       {/* Main Content Area */}
       <div className="print-shell flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Studio Bar */}
-        <header className="no-print flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/85 px-4 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-[#141720]/85">
+        <header className={`no-print flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/85 px-4 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-[#141720]/85 ${boardPresenterActive ? 'hidden' : ''}`}>
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileNavOpen(true)}
@@ -738,6 +759,16 @@ export default function App() {
               schoolName={workspace.settings.schoolName}
               inkSaver={inkSaver}
               onToggleInkSaver={() => setInkSaver((v) => !v)}
+            />
+          )}
+
+          {activeModule === 'liveBoard' && (
+            <ClassroomBoardModule
+              worksheets={workspace.worksheets}
+              documents={workspace.documents}
+              exams={workspace.exams}
+              schoolName={workspace.settings.schoolName}
+              onPresenterModeChange={setBoardPresenterActive}
             />
           )}
 
