@@ -25,6 +25,7 @@ import {
   Check,
 } from 'lucide-react';
 import { SchoolClass, Student } from '../types/studio';
+import { SUBJECT_CATEGORIES, SUBJECT_TOPIC_PACKS } from '../data/subjectTopicPacks';
 
 type ClassbookTemplateId =
   | 'cover'
@@ -49,10 +50,75 @@ interface YearPlanRow {
   id: string;
   month: string;
   task: string;
-  category: 'Orga' | 'Eltern' | 'Noten & Zeugnis' | 'Unterricht' | 'Sicherheit' | 'Event';
+  category: string;
   dueDate: string;
   status: 'Offen' | 'In Arbeit' | 'Erledigt';
   note: string;
+}
+
+const LEGACY_ADMIN_CATEGORIES = new Set([
+  'Orga',
+  'Eltern',
+  'Noten & Zeugnis',
+  'Sicherheit',
+  'Event',
+  'Unterricht',
+]);
+
+const YEAR_PLAN_SUBJECT_OPTIONS = [
+  'Mathematik',
+  'Deutsch',
+  'Englisch',
+  'Biologie',
+  'Physik',
+  'Chemie',
+  'Geschichte',
+  'Geografie',
+  'Wirtschaft',
+  'Gemeinschaftskunde',
+  'Kunst',
+  'Musik',
+  'Technik',
+  'AES',
+  'Sport',
+  'Ethik / Religion',
+  'Informatik',
+  'Sonstiges',
+];
+
+const SCHOOL_YEAR_MONTHS = [
+  'Aug / Sep',
+  'September',
+  'Oktober',
+  'November',
+  'Dezember',
+  'Januar',
+  'Februar',
+  'März',
+  'April',
+  'Mai',
+  'Juni',
+  'Juli',
+];
+
+function buildSubjectYearPlanRows(subjectId: string): YearPlanRow[] {
+  const packs = SUBJECT_TOPIC_PACKS.filter((p) => p.subject === subjectId);
+  if (packs.length === 0) return [];
+  return packs.map((pack, idx) => {
+    const monthIdx = Math.min(
+      SCHOOL_YEAR_MONTHS.length - 1,
+      Math.floor((idx * SCHOOL_YEAR_MONTHS.length) / Math.max(1, packs.length))
+    );
+    return {
+      id: `yp-${subjectId}-${Date.now()}-${idx}`,
+      month: SCHOOL_YEAR_MONTHS[monthIdx],
+      task: pack.title,
+      category: pack.subject,
+      dueDate: pack.gradeLevel,
+      status: 'Offen',
+      note: pack.subtitle,
+    };
+  });
 }
 
 interface ClassbookEntryRow {
@@ -239,29 +305,29 @@ const TEMPLATES: {
   },
   {
     id: 'yearPlan',
-    label: 'Jahresplan & Lehrer-Pflichten',
-    desc: 'Vorlage aller Jahresaufgaben zum Abhaken & Ergänzen',
+    label: 'Jahresplan & Pflichtthemen',
+    desc: 'Nur die Unterrichtsthemen des Schuljahres pro Fach zum Abhaken & Ergänzen',
     icon: ListTodo,
   },
 ];
 
 const DEFAULT_YEAR_PLAN_TASKS: Omit<YearPlanRow, 'id'>[] = [
-  { month: 'Aug / Sep', task: 'Klassenliste, Notfallnummern & Einverständniserklärungen einsammeln', category: 'Orga', dueDate: '', status: 'Offen', note: 'Fotos, Schwimmen, Ausflüge' },
-  { month: 'September', task: 'Sitzplan, Stundenplan & Klassendienste festlegen', category: 'Orga', dueDate: '', status: 'Offen', note: '' },
-  { month: 'September', task: 'Sicherheitsbelehrung (Brandschutz, Sammelplatz, Fachräume) dokumentieren', category: 'Sicherheit', dueDate: '', status: 'Offen', note: 'Pflichteintrag' },
-  { month: 'September', task: 'Schulbücher & Arbeitshefte ausgeben (Zustand notieren)', category: 'Orga', dueDate: '', status: 'Offen', note: '' },
-  { month: 'Sep / Okt', task: '1. Elternabend vorbereiten & Elternsprecher wählen', category: 'Eltern', dueDate: '', status: 'Offen', note: 'Protokoll ablegen' },
-  { month: 'Oktober', task: 'Stoffverteilungsplan & Klassenarbeits-Termine für Halbjahr 1 festlegen', category: 'Unterricht', dueDate: '', status: 'Offen', note: '' },
-  { month: 'Nov / Dez', task: 'Klassenarbeiten Halbjahr 1 schreiben, korrigieren & Noten eintragen', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
-  { month: 'Nov / Dez', task: 'Elternsprechtage & Förder-/Entwicklungsgespräche durchführen', category: 'Eltern', dueDate: '', status: 'Offen', note: '' },
-  { month: 'Januar', task: 'Halbjahresnoten berechnen, Kopfnoten & Zeugniskonferenz vorbereiten', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
-  { month: 'Jan / Feb', task: 'Halbjahreszeugnisse prüfen, unterschreiben & ausgeben', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
-  { month: 'März', task: 'Wandertag, Klassenausflug oder Projektwoche planen', category: 'Event', dueDate: '', status: 'Offen', note: 'Elternbrief & Genehmigung' },
-  { month: 'Apr / Mai', task: 'Klassenarbeiten / Vergleichsarbeiten Halbjahr 2 durchführen', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
-  { month: 'Mai', task: 'Gefährdete Schüler/innen & Eltern frühzeitig informieren', category: 'Eltern', dueDate: '', status: 'Offen', note: 'Gespräch protokolliert' },
-  { month: 'Juni', task: 'Jahresnoten abschließen & Zeugniskonferenz vorbereiten', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
-  { month: 'Juli', task: 'Schulbücher einsammeln, Schäden notieren & Inventur abgeben', category: 'Orga', dueDate: '', status: 'Offen', note: '' },
-  { month: 'Juli', task: 'Jahreszeugnisse ausgeben, Klassenbuch & Akten archivieren', category: 'Noten & Zeugnis', dueDate: '', status: 'Offen', note: '' },
+  { month: 'Aug / Sep', task: 'Grundrechenarten, Kopfrechnen & Einmaleins', category: 'Mathematik', dueDate: '4 Wochen', status: 'Offen', note: 'Wiederholung & Basis' },
+  { month: 'September', task: 'Wortarten, Satzglieder & Rechtschreibstrategien', category: 'Deutsch', dueDate: '4 Wochen', status: 'Offen', note: 'Grammatik-Grundlage' },
+  { month: 'September', task: 'Present Simple, Present Progressive & Grundwortschatz', category: 'Englisch', dueDate: '3 Wochen', status: 'Offen', note: 'Wortschatz & Zeiten' },
+  { month: 'Oktober', task: 'Brüche, Dezimalzahlen & Anteile berechnen', category: 'Mathematik', dueDate: '5 Wochen', status: 'Offen', note: 'Pflichtthema' },
+  { month: 'Oktober', task: 'Pflanzen, Blütenaufbau & Fotosynthese', category: 'Biologie', dueDate: '4 Wochen', status: 'Offen', note: 'Praxis & Schaubilder' },
+  { month: 'November', task: 'Berichte schreiben & Texte zusammenfassen', category: 'Deutsch', dueDate: '4 Wochen', status: 'Offen', note: 'Textproduktion' },
+  { month: 'November', task: 'Deutschland, Bundesländer & Orientierung auf der Karte', category: 'Geografie', dueDate: '4 Wochen', status: 'Offen', note: 'Kartenarbeit' },
+  { month: 'Dezember', task: 'Geometrie: Winkel, Flächeninhalt & Umfang', category: 'Mathematik', dueDate: '4 Wochen', status: 'Offen', note: 'Geodreieck & Konstruktion' },
+  { month: 'Januar', task: 'Antike bis Mittelalter – Leben & Gesellschaft', category: 'Geschichte', dueDate: '4 Wochen', status: 'Offen', note: 'Epochenüberblick' },
+  { month: 'Jan / Feb', task: 'Simple Past, Fragen & Verneinungen', category: 'Englisch', dueDate: '4 Wochen', status: 'Offen', note: 'Irregular Verbs' },
+  { month: 'Februar', task: 'Optik, Schall oder Magnetismus & Stromkreis', category: 'Physik', dueDate: '4 Wochen', status: 'Offen', note: 'Versuche & Gesetze' },
+  { month: 'März', task: 'Prozentrechnung, Dreisatz & Zuordnungen', category: 'Mathematik', dueDate: '5 Wochen', status: 'Offen', note: 'Alltagsaufgaben' },
+  { month: 'April', task: 'Körper des Menschen, Gesundheit & Sexualkunde', category: 'Biologie', dueDate: '4 Wochen', status: 'Offen', note: 'Altersgerechte Aufklärung' },
+  { month: 'Mai', task: 'Stoffe, Wasser, Luft & Trennverfahren', category: 'Chemie', dueDate: '4 Wochen', status: 'Offen', note: 'Experimente & Sicherheit' },
+  { month: 'Juni', task: 'Erzählungen, Fabeln, Balladen oder Lektüre', category: 'Deutsch', dueDate: '4 Wochen', status: 'Offen', note: 'Literatur & Lesen' },
+  { month: 'Juli', task: 'Daten, Diagramme, Wahrscheinlichkeit & Jahreswiederholung', category: 'Mathematik', dueDate: '3 Wochen', status: 'Offen', note: 'Sicherung' },
 ];
 
 const DEFAULT_DUTIES = [
@@ -1135,29 +1201,29 @@ function renderTemplateHtml(
   }
 
   if (tplId === 'yearPlan') {
-    const rows = (draft.yearPlanRows || []);
+    const rows = draft.yearPlanRows || [];
     const doneCount = rows.filter((r) => r.status === 'Erledigt').length;
     return `<style>${baseCss}
       table.cb-t td { padding: 1.9mm 2mm; font-size: 7.9pt; vertical-align: middle; }
       .yp-check { display:inline-block; width:3.6mm; height:3.6mm; border:1.1px solid #0f172a; text-align:center; line-height:3.4mm; font-size:7pt; font-weight:800; }
-      .yp-cat { font-size:7pt; color:#475569; font-weight:600; }
+      .yp-cat { font-size:7pt; color:#334155; font-weight:700; }
     </style>
-    <div class="cb-h1"><span>Jahresplan &amp; Lehrer-Pflichten</span><span class="badge">${escapeHtml(draft.className)}</span></div>
+    <div class="cb-h1"><span>Jahresplan &amp; Pflichtthemen</span><span class="badge">${escapeHtml(draft.className)}</span></div>
     <div class="cb-meta">
       <span><strong>Schule:</strong> ${escapeHtml(schoolName)}</span>
       <span><strong>${escapeHtml(schoolYearOrDefault(draft.schoolYear))}</strong></span>
       <span><strong>Lehrkraft:</strong> ${escapeHtml(draft.teacherLine || '________________')}</span>
-      <span><strong>Stand:</strong> ${blank ? '____ / ____' : `${doneCount} / ${rows.length} erledigt`}</span>
+      <span><strong>Durchgenommen:</strong> ${blank ? '____ / ____' : `${doneCount} / ${rows.length} Themen`}</span>
     </div>
     <table class="cb-t">
       <thead>
         <tr>
           <th style="width:6%;text-align:center">✓</th>
           <th style="width:14%">Monat</th>
-          <th style="width:40%">Aufgabe / Pflicht im Schuljahr</th>
-          <th style="width:14%">Bereich</th>
-          <th style="width:11%">Frist</th>
-          <th style="width:15%">Notiz</th>
+          <th style="width:38%">Unterrichtsthema / Pflichtthema</th>
+          <th style="width:15%">Fach</th>
+          <th style="width:12%">Umfang / Stufe</th>
+          <th style="width:15%">Schwerpunkt</th>
         </tr>
       </thead>
       <tbody>
@@ -1166,7 +1232,7 @@ function renderTemplateHtml(
             (r) => `<tr>
               <td style="text-align:center"><span class="yp-check">${!blank && r.status === 'Erledigt' ? '✓' : ''}</span></td>
               <td><strong>${escapeHtml(blank ? '' : r.month)}</strong></td>
-              <td>${escapeHtml(blank ? '' : r.task)}${!blank && r.status === 'In Arbeit' ? ' <em>(in Arbeit)</em>' : ''}</td>
+              <td>${escapeHtml(blank ? '' : r.task)}${!blank && r.status === 'In Arbeit' ? ' <em>(läuft)</em>' : ''}</td>
               <td><span class="yp-cat">${escapeHtml(blank ? '' : r.category)}</span></td>
               <td>${escapeHtml(blank ? '' : r.dueDate)}</td>
               <td>${escapeHtml(blank ? '' : r.note)}</td>
@@ -1177,7 +1243,7 @@ function renderTemplateHtml(
       </tbody>
     </table>
     <div class="cb-foot">
-      <span>Jahresübersicht für Klassenleitung &amp; Fachunterricht · jederzeit erweiterbar</span>
+      <span>Stoffverteilungsplan der Pflichtthemen im Schuljahr · jederzeit anpassbar</span>
       <span>${escapeHtml(schoolYearOrDefault(draft.schoolYear))}</span>
     </div>`;
   }
@@ -1236,7 +1302,16 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        return { ...createInitialDraft(teacherName), ...JSON.parse(raw) };
+        const parsed = JSON.parse(raw) as Partial<ClassbookDraft>;
+        const merged = { ...createInitialDraft(teacherName), ...parsed };
+        const savedRows = Array.isArray(parsed.yearPlanRows) ? parsed.yearPlanRows : [];
+        const isOnlyLegacyAdmin =
+          savedRows.length > 0 &&
+          savedRows.every((r) => LEGACY_ADMIN_CATEGORIES.has(String(r?.category || '')));
+        if (isOnlyLegacyAdmin) {
+          merged.yearPlanRows = DEFAULT_YEAR_PLAN_TASKS.map((t, i) => ({ ...t, id: `yp-${i + 1}` }));
+        }
+        return merged;
       }
     } catch {
       // ignore storage errors
@@ -2494,7 +2569,7 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] dark:bg-slate-800/60">
                       <span className="font-semibold text-slate-700 dark:text-slate-200">
-                        Erledigt: <span className="font-mono-tabular">{doneCount} / {rows.length}</span>
+                        Durchgenommen: <span className="font-mono-tabular">{doneCount} / {rows.length}</span>
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         <button
@@ -2508,7 +2583,7 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                                   id: `yp-${Date.now()}`,
                                   month: '',
                                   task: '',
-                                  category: 'Orga',
+                                  category: 'Mathematik',
                                   dueDate: '',
                                   status: 'Offen',
                                   note: '',
@@ -2518,7 +2593,7 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                           }
                           className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-1 font-semibold text-white hover:bg-[var(--accent-hover)]"
                         >
-                          <Plus className="h-3 w-3" /> Aufgabe
+                          <Plus className="h-3 w-3" /> Thema
                         </button>
                         <button
                           type="button"
@@ -2533,9 +2608,32 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                           }
                           className="rounded-md border border-slate-300 bg-white px-2 py-1 font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                         >
-                          Vorlage laden
+                          Alle Kernthemen
                         </button>
                       </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <select
+                        defaultValue=""
+                        onChange={(e) => {
+                          const subj = e.target.value;
+                          if (!subj) return;
+                          const nextRows = buildSubjectYearPlanRows(subj);
+                          if (nextRows.length > 0) {
+                            setDraft((p) => ({ ...p, yearPlanRows: nextRows }));
+                          }
+                          e.target.value = '';
+                        }}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <option value="">Fach-Themenvorlage aus Bibliothek laden…</option>
+                        {SUBJECT_CATEGORIES.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            Nur {cat.label}-Themen laden
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
@@ -2584,25 +2682,24 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                               className="w-24 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-semibold dark:border-slate-700 dark:bg-slate-900"
                             />
                             <select
-                              value={row.category}
+                              value={YEAR_PLAN_SUBJECT_OPTIONS.includes(row.category) ? row.category : 'Sonstiges'}
                               onChange={(e) =>
                                 setDraft((p) => {
                                   const next = [...(p.yearPlanRows || [])];
                                   next[idx] = {
                                     ...next[idx],
-                                    category: e.target.value as YearPlanRow['category'],
+                                    category: e.target.value,
                                   };
                                   return { ...p, yearPlanRows: next };
                                 })
                               }
                               className="min-w-0 flex-1 rounded-md border border-slate-200 px-1.5 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
                             >
-                              <option value="Orga">Orga</option>
-                              <option value="Eltern">Eltern</option>
-                              <option value="Noten & Zeugnis">Noten &amp; Zeugnis</option>
-                              <option value="Unterricht">Unterricht</option>
-                              <option value="Sicherheit">Sicherheit</option>
-                              <option value="Event">Event</option>
+                              {YEAR_PLAN_SUBJECT_OPTIONS.map((subj) => (
+                                <option key={subj} value={subj}>
+                                  {subj}
+                                </option>
+                              ))}
                             </select>
                             <button
                               type="button"
@@ -2627,7 +2724,7 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                                 return { ...p, yearPlanRows: next };
                               })
                             }
-                            placeholder="Aufgabe / Pflicht im Schuljahr …"
+                            placeholder="Unterrichtsthema / Pflichtthema …"
                             className="w-full rounded-md border border-slate-200 px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
                           />
                           <div className="grid grid-cols-2 gap-1.5">
@@ -2640,7 +2737,7 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                                   return { ...p, yearPlanRows: next };
                                 })
                               }
-                              placeholder="Frist / Datum"
+                              placeholder="Umfang / Klassenstufe"
                               className="rounded-md border border-slate-200 px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
                             />
                             <input
@@ -2652,7 +2749,7 @@ export const ClassbookModule: React.FC<ClassbookModuleProps> = ({
                                   return { ...p, yearPlanRows: next };
                                 })
                               }
-                              placeholder="Notiz"
+                              placeholder="Schwerpunkt / Notiz"
                               className="rounded-md border border-slate-200 px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
                             />
                           </div>
