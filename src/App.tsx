@@ -36,6 +36,8 @@ import {
   Gauge,
   NotebookPen,
   MonitorPlay,
+  FileCheck2,
+  FileSignature,
 } from 'lucide-react';
 import {
   DocumentProject,
@@ -63,6 +65,7 @@ import { CalendarAndTasksModule } from './modules/CalendarAndTasksModule';
 import { MediaLibraryModule } from './modules/MediaLibraryModule';
 import { PdfStudioModule } from './modules/PdfStudioModule';
 import { TemplatesModule } from './modules/TemplatesModule';
+import { AssessmentPacksModule } from './modules/AssessmentPacksModule';
 import { BooksModule } from './modules/BooksModule';
 import { WorkbooksModule } from './modules/WorkbooksModule';
 import { ClassroomBoardModule, ClassroomPresenterView } from './modules/ClassroomBoardModule';
@@ -92,6 +95,8 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: React.ComponentType<{ clas
   { id: 'media', label: 'Medien', icon: ImageIcon },
   { id: 'pdf', label: 'PDF-Werkzeuge', icon: FileUp },
   { id: 'templates', label: 'Vorlagen', icon: Layers },
+  { id: 'kurztests', label: 'Kurztests', icon: FileCheck2 },
+  { id: 'klassenarbeiten', label: 'Klassenarbeiten', icon: FileSignature },
   { id: 'books', label: 'Bücher', icon: BookMarked },
   { id: 'workbooks', label: 'Arbeitshefte', icon: NotebookPen },
   { id: 'classbook', label: 'Klassenbuch', icon: BookText },
@@ -742,6 +747,20 @@ export default function App() {
                 setWorkspace((prev) => (prev ? { ...prev, lessons: [lp, ...prev.lessons] } : prev));
                 setSelectedIds((p) => ({ ...p, lessons: lp.id }));
                 setActiveModule('lessons');
+              }}
+            />
+          )}
+
+          {(activeModule === 'kurztests' || activeModule === 'klassenarbeiten') && (
+            <AssessmentPacksModule
+              key={activeModule}
+              mode={activeModule}
+              settings={workspace.settings}
+              inkSaver={inkSaver}
+              onInstantiateExam={(ex) => {
+                setWorkspace((prev) => (prev ? { ...prev, exams: [ex, ...prev.exams] } : prev));
+                setSelectedIds((p) => ({ ...p, exams: ex.id }));
+                setActiveModule('exams');
               }}
             />
           )}

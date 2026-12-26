@@ -16,6 +16,8 @@ export type ModuleId =
   | 'media'
   | 'pdf'
   | 'templates'
+  | 'kurztests'
+  | 'klassenarbeiten'
   | 'books'
   | 'workbooks'
   | 'liveBoard'
