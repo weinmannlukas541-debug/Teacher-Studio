@@ -7,14 +7,21 @@ import {
   Files,
   Scissors,
   FileText,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   HOME_TEMPLATES,
   HomeTemplateId,
   renderHomeTemplateHtml,
 } from '../data/extraPrintTemplates';
+import {
+  FAZBEAR_DOCS,
+  FazbearAuditForm,
+  FazbearDocId,
+  renderFazbearAuditHtml,
+} from '../data/fazbearAuditDocs';
 
-type ExtrasTab = 'bills' | 'coins' | 'custom' | HomeTemplateId;
+type ExtrasTab = 'bills' | 'coins' | 'custom' | 'fazbearAudit' | HomeTemplateId;
 type BillLayout = 'grid8' | 'grid10' | 'fold4';
 type CoinGridSize = 'large' | 'medium' | 'compact';
 
@@ -267,13 +274,38 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
   const [paperKind, setPaperKind] = useState<'grid' | 'lined' | 'dots'>('grid');
   const [cityCols, setCityCols] = useState('Stadt, Land, Fluss, Name, Tier, Beruf');
 
+  // Fazbear multi-document audit pack states
+  const [fazbearForm, setFazbearForm] = useState<FazbearAuditForm>({
+    branchName: "Freddy Fazbear's Pizza",
+    branchCode: 'Filiale #04',
+    city: 'Hurricane, UT',
+    caseNumber: `FZ-${new Date().getFullYear()}-004`,
+    operatorName: 'Franchise-Leitung',
+    inspectorName: 'Prüfstelle Nord',
+    inspectionDate: new Date().toLocaleDateString('de-DE'),
+    decision: 'open',
+    notes: '',
+  });
+  const [fazbearSelectedDocs, setFazbearSelectedDocs] = useState<FazbearDocId[]>(
+    FAZBEAR_DOCS.map((d) => d.id)
+  );
+  const [fazbearPreviewDoc, setFazbearPreviewDoc] = useState<FazbearDocId>('cover');
+
   const effectiveBw = inkSaver || bwMode;
   const activeHomeMeta = useMemo(
     () => HOME_TEMPLATES.find((t) => t.id === tab) || null,
     [tab]
   );
 
+  const fazbearPrintHtml = useMemo(
+    () => renderFazbearAuditHtml(fazbearSelectedDocs, fazbearForm, { bw: effectiveBw }),
+    [fazbearSelectedDocs, fazbearForm, effectiveBw]
+  );
+
   const previewHtml = useMemo(() => {
+    if (tab === 'fazbearAudit') {
+      return renderFazbearAuditHtml([fazbearPreviewDoc], fazbearForm, { bw: effectiveBw });
+    }
     if (activeHomeMeta) {
       return renderHomeTemplateHtml(activeHomeMeta.id, {
         bw: effectiveBw,
@@ -337,6 +369,8 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
     customPlanTitle,
     paperKind,
     cityCols,
+    fazbearForm,
+    fazbearPreviewDoc,
   ]);
 
   const handlePrintStarterPack = () => {
@@ -434,6 +468,27 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               </div>
             </div>
           ))}
+          <div>
+            <div className="mb-1 px-2 text-[11px] font-semibold text-slate-500">Prüfmappen &amp; Dokumente</div>
+            <div className="space-y-0.5">
+              <button
+                onClick={() => setTab('fazbearAudit')}
+                className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${
+                  tab === 'fazbearAudit'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold">FNAF Filial-Prüfmappe</div>
+                  <div className={`mt-0.5 truncate text-[10.5px] ${tab === 'fazbearAudit' ? 'text-white/80' : 'text-slate-400'}`}>
+                    6 Dokumente + Bestätigung
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
         </nav>
 
         <div className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-800">
@@ -459,6 +514,7 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               { id: 'bills' as const, label: 'Geldscheine' },
               { id: 'coins' as const, label: 'Münzen' },
               { id: 'custom' as const, label: 'Eigenes' },
+              { id: 'fazbearAudit' as const, label: 'FNAF Prüfmappe' },
               ...HOME_TEMPLATES.map((t) => ({ id: t.id, label: t.label })),
             ].map((t) => (
               <button
@@ -475,7 +531,9 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
 
           <div className="hidden md:block">
             <div className="text-sm font-semibold text-slate-900 dark:text-white">
-              {activeHomeMeta
+              {tab === 'fazbearAudit'
+                ? 'FNAF Filial-Prüfmappe (Freigabe-Dokumente)'
+                : activeHomeMeta
                 ? activeHomeMeta.label
                 : tab === 'bills'
                 ? 'Spielgeld-Geldscheine'
@@ -484,7 +542,9 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
                 : 'Eigenes Spielgeld'}
             </div>
             <div className="text-[11px] text-slate-500">
-              {activeHomeMeta
+              {tab === 'fazbearAudit'
+                ? `Mehrseitige A4-Prüfmappe · ${fazbearSelectedDocs.length} von ${FAZBEAR_DOCS.length} Dokumenten ausgewählt`
+                : activeHomeMeta
                 ? `A4 Hochformat · ${activeHomeMeta.sub}`
                 : 'A4 Hochformat · Immer deutlich als „SPIELGELD“ markiert'}
             </div>
@@ -515,8 +575,10 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
             <button
               onClick={() =>
                 openPrintDoc(
-                  previewHtml,
-                  activeHomeMeta
+                  tab === 'fazbearAudit' ? fazbearPrintHtml : previewHtml,
+                  tab === 'fazbearAudit'
+                    ? `FNAF Prüfmappe – ${fazbearForm.branchName} (${fazbearSelectedDocs.length} Seiten)`
+                    : activeHomeMeta
                     ? activeHomeMeta.label
                     : tab === 'bills'
                     ? 'Spielgeld – Geldscheine'
@@ -527,7 +589,10 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               }
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
             >
-              <Printer className="h-3.5 w-3.5" /> A4 drucken
+              <Printer className="h-3.5 w-3.5" />
+              {tab === 'fazbearAudit'
+                ? `Prüfmappe drucken (${fazbearSelectedDocs.length} S.)`
+                : 'A4 drucken'}
             </button>
           </div>
         </div>
@@ -816,7 +881,162 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               </div>
             )}
 
-            {!activeHomeMeta && (
+            {tab === 'fazbearAudit' && (
+              <div className="space-y-3.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  Druckt eine komplette mehrseitige <strong>Prüf- &amp; Freigabeakte</strong> für eine fiktive FNAF-Filiale (Rechtliches, Sicherheit, Technik, Mängelbericht) mit <strong>offizieller Bestätigung &amp; Unterschrift</strong> auf der letzten Seite.
+                </div>
+
+                <div className="space-y-2">
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Filialname</label>
+                    <input
+                      value={fazbearForm.branchName}
+                      onChange={(e) => setFazbearForm((f) => ({ ...f, branchName: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Filial-Nr.</label>
+                      <input
+                        value={fazbearForm.branchCode}
+                        onChange={(e) => setFazbearForm((f) => ({ ...f, branchCode: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Aktenzeichen</label>
+                      <input
+                        value={fazbearForm.caseNumber}
+                        onChange={(e) => setFazbearForm((f) => ({ ...f, caseNumber: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono-tabular dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Ort / Standort</label>
+                      <input
+                        value={fazbearForm.city}
+                        onChange={(e) => setFazbearForm((f) => ({ ...f, city: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Prüfdatum</label>
+                      <input
+                        value={fazbearForm.inspectionDate}
+                        onChange={(e) => setFazbearForm((f) => ({ ...f, inspectionDate: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Betreiber / Franchise-Nehmer</label>
+                    <input
+                      value={fazbearForm.operatorName}
+                      onChange={(e) => setFazbearForm((f) => ({ ...f, operatorName: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Prüfer / Prüfstelle</label>
+                    <input
+                      value={fazbearForm.inspectorName}
+                      onChange={(e) => setFazbearForm((f) => ({ ...f, inspectorName: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Entscheidung auf Bestätigung</label>
+                    <select
+                      value={fazbearForm.decision}
+                      onChange={(e) =>
+                        setFazbearForm((f) => ({
+                          ...f,
+                          decision: e.target.value as FazbearAuditForm['decision'],
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <option value="open">Offen (zum Ankreuzen auf Papier)</option>
+                      <option value="approved">☑ Freigegeben (ohne Auflagen)</option>
+                      <option value="conditional">☑ Freigegeben mit Auflagen</option>
+                      <option value="rejected">☑ Nicht freigegeben (Nachprüfung)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Bemerkungen / Hinweise</label>
+                    <textarea
+                      rows={2}
+                      value={fazbearForm.notes}
+                      onChange={(e) => setFazbearForm((f) => ({ ...f, notes: e.target.value }))}
+                      placeholder="Optionale Auflagen oder Hinweise für Deckblatt & Bestätigung"
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">Dokumente drucken &amp; Vorschau</span>
+                    <button
+                      type="button"
+                      onClick={() => setFazbearSelectedDocs(FAZBEAR_DOCS.map((d) => d.id))}
+                      className="text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                    >
+                      Alle 6 wählen
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    {FAZBEAR_DOCS.map((doc) => {
+                      const checked = fazbearSelectedDocs.includes(doc.id);
+                      const isPreview = fazbearPreviewDoc === doc.id;
+                      return (
+                        <div
+                          key={doc.id}
+                          className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors ${
+                            isPreview
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                              : 'border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              setFazbearSelectedDocs((prev) => {
+                                if (e.target.checked) {
+                                  return FAZBEAR_DOCS.map((d) => d.id).filter(
+                                    (id) => id === doc.id || prev.includes(id)
+                                  );
+                                }
+                                if (prev.length <= 1) return prev;
+                                return prev.filter((id) => id !== doc.id);
+                              });
+                            }}
+                            className="h-3.5 w-3.5 accent-[var(--accent)]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setFazbearPreviewDoc(doc.id)}
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <div className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                              {doc.pageLabel}
+                            </div>
+                            <div className="truncate text-[10px] text-slate-500">{doc.subtitle}</div>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {!activeHomeMeta && tab !== 'fazbearAudit' && (
               <label className="flex items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
                 <input
                   type="checkbox"
