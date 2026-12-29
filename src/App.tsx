@@ -898,6 +898,8 @@ export default function App() {
         activeModule={activeModule}
         defaultSubject={workspace.settings.defaultSubject}
         contextPreview={aiContextPreview}
+        settings={workspace.settings}
+        onChangeSettings={(settings) => setWorkspace((prev) => (prev ? { ...prev, settings } : prev))}
         onApplySuggestion={(text) => {
           setPendingInsert({
             target: activeModule,

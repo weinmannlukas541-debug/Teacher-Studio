@@ -68,6 +68,9 @@ import {
   ArrowLeft,
   ClipboardList,
   Wrench,
+  ArrowUp,
+  ArrowDown,
+  ImagePlus,
 } from 'lucide-react';
 import {
   MediaItem,
@@ -97,6 +100,14 @@ import {
 import { SUBJECT_WORKSHEET_TEMPLATES } from '../data/worksheetTemplates';
 import { SHEET_DESIGN_PRESETS, SheetDesignPreset } from '../data/worksheetDesigns';
 import { EXTRA_BAUSTEINE } from '../data/extraWorksheetBausteine';
+import { WorksheetDesignStudioModal } from '../components/WorksheetDesignStudioModal';
+import { WorksheetSmartToolsModal } from '../components/WorksheetSmartToolsModal';
+import {
+  beautifyWorksheet,
+  computeSnapGuides,
+  SnapGuide,
+  swapWorksheetPages,
+} from '../services/worksheetSmartTools';
 
 interface WorksheetDesignerModuleProps {
   worksheets: WorksheetProject[];
@@ -239,6 +250,9 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
   const [paperGenOpen, setPaperGenOpen] = useState(false);
   const [rubricOpen, setRubricOpen] = useState(false);
   const [wsPowerToolsOpen, setWsPowerToolsOpen] = useState(false);
+  const [designStudioOpen, setDesignStudioOpen] = useState(false);
+  const [smartToolsOpen, setSmartToolsOpen] = useState(false);
+  const [snapGuides, setSnapGuides] = useState<{ pageNum: number; guides: SnapGuide[] } | null>(null);
 
   // Undo / Redo & Clipboard
   const [undoStack, setUndoStack] = useState<WorksheetElement[][]>([]);
@@ -480,22 +494,25 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
     setSelectedElIds([]);
   };
 
-  const addElement = (type: WorksheetElementType) => {
+  const addElement = (type: WorksheetElementType, dropPos?: { page: number; x: number; y: number }) => {
     if (!activeWs) return;
-    if (type === 'image') {
+    if (type === 'image' && !dropPos) {
       setImagePickerOpen(true);
       return;
     }
     const isTask = TASK_EL_TYPES.includes(type);
     const nextTaskNum = activeWs.elements.filter((e) => e.taskNumber || e.showTaskNumber).length + 1;
     const fullW = pageWidth - 88;
+    const targetPage = dropPos?.page ?? activePage;
+    const targetX = dropPos ? Math.max(8, Math.min(pageWidth - 180, Math.round(dropPos.x))) : 44;
+    const targetY = dropPos ? Math.max(8, Math.min(pageHeight - 60, Math.round(dropPos.y))) : suggestedNextY;
 
     const base: WorksheetElement = {
       id: uid('wse'),
       type,
-      page: activePage,
-      x: 44,
-      y: suggestedNextY,
+      page: targetPage,
+      x: targetX,
+      y: targetY,
       width:
         type === 'title' ||
         type === 'subtitle' ||
@@ -957,6 +974,19 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
     }));
   };
 
+  const duplicateSelected = () => {
+    if (!activeWs || selectedElements.length === 0) return;
+    const clones: WorksheetElement[] = selectedElements.map((el) => ({
+      ...JSON.parse(JSON.stringify(el)),
+      id: uid('wse'),
+      x: Math.min(pageWidth - el.width - 8, el.x + 18),
+      y: Math.min(pageHeight - el.height - 8, el.y + 18),
+      groupId: undefined,
+    }));
+    updateWs((ws) => ({ ...ws, elements: [...ws.elements, ...clones] }));
+    setSelectedElIds(clones.map((c) => c.id));
+  };
+
   const alignSelected = (align: 'left' | 'center' | 'right') => {
     if (!activeWs || selectedElements.length === 0) return;
     const idSet = new Set(selectedElIds);
@@ -1151,6 +1181,31 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
       const dy = (m.clientY - startY) / zoom;
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
 
+      let guideSnappedX: number | null = null;
+      let guideSnappedY: number | null = null;
+      if (mode === 'move' && activeIds.length === 1 && activeWs) {
+        const origPrimary = origPositions.get(el.id);
+        if (origPrimary) {
+          const siblings = activeWs.elements.filter(
+            (s) => s.page === el.page && !activeIds.includes(s.id)
+          );
+          const snapRes = computeSnapGuides(
+            { x: origPrimary.x + dx, y: origPrimary.y + dy, width: origPrimary.w, height: origPrimary.h },
+            siblings,
+            pageWidth,
+            pageHeight,
+            6
+          );
+          if (snapRes.guides.length > 0) {
+            setSnapGuides({ pageNum: el.page, guides: snapRes.guides });
+            if (snapRes.guides.some((g) => g.axis === 'x')) guideSnappedX = snapRes.snappedX;
+            if (snapRes.guides.some((g) => g.axis === 'y')) guideSnappedY = snapRes.snappedY;
+          } else {
+            setSnapGuides(null);
+          }
+        }
+      }
+
       updateWs(
         (ws) => ({
           ...ws,
@@ -1158,10 +1213,18 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
             const orig = origPositions.get(item.id);
             if (!orig) return item;
             if (mode === 'move') {
+              const rawX =
+                guideSnappedX !== null && item.id === el.id
+                  ? guideSnappedX
+                  : Math.round((orig.x + dx) / snap) * snap;
+              const rawY =
+                guideSnappedY !== null && item.id === el.id
+                  ? guideSnappedY
+                  : Math.round((orig.y + dy) / snap) * snap;
               return {
                 ...item,
-                x: Math.max(4, Math.min(pageWidth - item.width - 4, Math.round((orig.x + dx) / snap) * snap)),
-                y: Math.max(4, Math.min(pageHeight - item.height - 4, Math.round((orig.y + dy) / snap) * snap)),
+                x: Math.max(4, Math.min(pageWidth - item.width - 4, rawX)),
+                y: Math.max(4, Math.min(pageHeight - item.height - 4, rawY)),
               };
             }
             if (item.id !== el.id) return item;
@@ -1179,6 +1242,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
     const onUp = () => {
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
+      setSnapGuides(null);
       if (moved) {
         setUndoStack((prev) => [...prev.slice(-39), initialSnapshot]);
         setRedoStack([]);
@@ -1378,7 +1442,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
         <div className="flex-1 overflow-y-auto p-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-              Bausteine hinzufügen
+              Bausteine (Klick oder Ziehen)
             </span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
@@ -1387,15 +1451,55 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
               return (
                 <button
                   key={item.type}
+                  draggable={Boolean(activeWs && viewMode === 'editor')}
+                  onDragStart={(ev) => {
+                    ev.dataTransfer.setData('application/x-ws-element', item.type);
+                    ev.dataTransfer.effectAllowed = 'copy';
+                  }}
                   disabled={!activeWs || viewMode !== 'editor'}
                   onClick={() => addElement(item.type)}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-left text-[11px] font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200"
+                  className="flex cursor-grab items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-left text-[11px] font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] active:cursor-grabbing disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200"
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{item.label}</span>
                 </button>
               );
             })}
+            <button
+              draggable={Boolean(activeWs && viewMode === 'editor')}
+              onDragStart={(ev) => {
+                ev.dataTransfer.setData('application/x-ws-placeholder', 'image');
+                ev.dataTransfer.effectAllowed = 'copy';
+              }}
+              disabled={!activeWs || viewMode !== 'editor'}
+              onClick={() => {
+                if (!activeWs) return;
+                const el: WorksheetElement = {
+                  id: uid('wse'),
+                  type: 'image',
+                  page: activePage,
+                  x: 44,
+                  y: suggestedNextY,
+                  width: 300,
+                  height: 180,
+                  title: 'Platzhalter für Bild / Skizze',
+                  content: 'Hier Bild einfügen oder einkleben',
+                  imageUrl: '',
+                  bgColor: '#f8fafc',
+                  borderColor: '#94a3b8',
+                  borderWidth: 1.5,
+                  borderStyle: 'dashed',
+                  borderRadius: 8,
+                  paddingPx: 10,
+                };
+                updateWs((ws) => ({ ...ws, elements: [...ws.elements, el] }));
+                setSelectedElIds([el.id]);
+              }}
+              className="flex cursor-grab items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-2 py-2 text-left text-[11px] font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800/70 dark:text-slate-200"
+            >
+              <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Bild-Platzhalter</span>
+            </button>
           </div>
           <div className="mt-4">
             <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
@@ -1407,6 +1511,11 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                 return (
                   <button
                     key={item.id}
+                    draggable={Boolean(activeWs && viewMode === 'editor')}
+                    onDragStart={(ev) => {
+                      ev.dataTransfer.setData('application/x-ws-extra', item.id);
+                      ev.dataTransfer.effectAllowed = 'copy';
+                    }}
                     disabled={!activeWs || viewMode !== 'editor'}
                     onClick={() => {
                       if (!activeWs) return;
@@ -1422,7 +1531,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                       updateWs((ws) => ({ ...ws, elements: [...ws.elements, el] }));
                       setSelectedElIds([el.id]);
                     }}
-                    className="flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent)]/5 px-2 py-2 text-left text-[11px] font-medium text-slate-700 hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--accent)] disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200"
+                    className="flex cursor-grab items-center gap-1.5 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent)]/5 px-2 py-2 text-left text-[11px] font-medium text-slate-700 hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:text-[var(--accent)] active:cursor-grabbing disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200"
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
                     <span className="truncate">{item.label}</span>
@@ -1820,6 +1929,22 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
 
             <div className="flex flex-wrap items-center gap-1.5">
               <button
+                onClick={() => setDesignStudioOpen(true)}
+                className="flex items-center gap-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors"
+                title="Design & Gestaltung: Vorlagen, Schriftarten, Farben, Boxen & Symbole"
+              >
+                <Palette className="h-3.5 w-3.5" /> Design &amp; Gestaltung
+              </button>
+
+              <button
+                onClick={() => setSmartToolsOpen(true)}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[var(--accent)] hover:text-[var(--accent)] dark:border-slate-700 dark:text-slate-200"
+                title="Aufgaben-Generator, Differenzierung, Lösungsgenerator, Punkte & Verschönern"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Smart-Tools
+              </button>
+
+              <button
                 onClick={() => setTaskGenOpen(true)}
                 className="flex items-center gap-1 rounded-lg bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors"
               >
@@ -1979,6 +2104,14 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                 >
                   <ClipboardPaste className="h-3.5 w-3.5" />
                 </button>
+                <button
+                  onClick={duplicateSelected}
+                  disabled={selectedElIds.length === 0}
+                  title="Auswahl duplizieren"
+                  className="rounded-md p-1.5 text-slate-600 hover:bg-white disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  <CopyPlus className="h-3.5 w-3.5" />
+                </button>
 
                 {selectedElIds.length > 0 && (
                   <>
@@ -2116,34 +2249,57 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                     + Seite
                   </button>
                   {activeWs.pageCount > 1 && (
-                    <button
-                      onClick={() => {
-                        const target = activePage;
-                        updateWs((ws) => ({
-                          ...ws,
-                          pageCount: Math.max(1, ws.pageCount - 1),
-                          elements: ws.elements
-                            .filter((e) => e.page !== target)
-                            .map((e) => (e.page > target ? { ...e, page: e.page - 1 } : e)),
-                        }));
-                        setActivePage((p) => Math.max(1, p - 1));
-                      }}
-                      className="rounded-md px-1.5 py-0.5 text-[11px] text-red-500 hover:bg-white/60"
-                      title="Aktuelle Seite löschen"
-                    >
-                      - S.
-                    </button>
+                    <>
+                      <button
+                        onClick={() => {
+                          if (activePage <= 1) return;
+                          updateWs((ws) => swapWorksheetPages(ws, activePage, activePage - 1));
+                          setActivePage((p) => p - 1);
+                        }}
+                        disabled={activePage <= 1}
+                        className="rounded-md p-0.5 text-slate-600 hover:bg-white/60 disabled:opacity-30 dark:text-slate-300"
+                        title="Seite nach vorne verschieben"
+                      >
+                        <ArrowUp className="h-3 w-3" />
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (activePage >= activeWs.pageCount) return;
+                          updateWs((ws) => swapWorksheetPages(ws, activePage, activePage + 1));
+                          setActivePage((p) => p + 1);
+                        }}
+                        disabled={activePage >= activeWs.pageCount}
+                        className="rounded-md p-0.5 text-slate-600 hover:bg-white/60 disabled:opacity-30 dark:text-slate-300"
+                        title="Seite nach hinten verschieben"
+                      >
+                        <ArrowDown className="h-3 w-3" />
+                      </button>
+                      <button
+                        onClick={() => {
+                          const target = activePage;
+                          updateWs((ws) => ({
+                            ...ws,
+                            pageCount: Math.max(1, ws.pageCount - 1),
+                            elements: ws.elements
+                              .filter((e) => e.page !== target)
+                              .map((e) => (e.page > target ? { ...e, page: e.page - 1 } : e)),
+                          }));
+                          setActivePage((p) => Math.max(1, p - 1));
+                        }}
+                        className="rounded-md px-1.5 py-0.5 text-[11px] text-red-500 hover:bg-white/60"
+                        title="Aktuelle Seite löschen"
+                      >
+                        - S.
+                      </button>
+                    </>
                   )}
                 </div>
 
                 <button
-                  onClick={() => {
-                    setSelectedElIds([]);
-                    setInspectorTab('sheet');
-                  }}
+                  onClick={() => setDesignStudioOpen(true)}
                   className="flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                 >
-                  <Palette className="h-3 w-3 text-[var(--accent)]" /> Designs (10)
+                  <Palette className="h-3 w-3 text-[var(--accent)]" /> Designs ({SHEET_DESIGN_PRESETS.length})
                 </button>
               </div>
             </div>
@@ -2190,6 +2346,68 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                             pageRefs.current[pageIdx] = el;
                           }}
                           onMouseDown={(e) => startMarquee(pageNum, e)}
+                          onDragOver={(ev) => {
+                            if (
+                              ev.dataTransfer.types.includes('application/x-ws-element') ||
+                              ev.dataTransfer.types.includes('application/x-ws-extra') ||
+                              ev.dataTransfer.types.includes('application/x-ws-placeholder')
+                            ) {
+                              ev.preventDefault();
+                              ev.dataTransfer.dropEffect = 'copy';
+                            }
+                          }}
+                          onDrop={(ev) => {
+                            ev.preventDefault();
+                            if (!activeWs) return;
+                            const rect = ev.currentTarget.getBoundingClientRect();
+                            const dropX = Math.max(8, Math.round((ev.clientX - rect.left) / zoom));
+                            const dropY = Math.max(8, Math.round((ev.clientY - rect.top) / zoom));
+                            setActivePage(pageNum);
+
+                            const elType = ev.dataTransfer.getData('application/x-ws-element') as WorksheetElementType;
+                            const extraId = ev.dataTransfer.getData('application/x-ws-extra');
+                            const placeholder = ev.dataTransfer.getData('application/x-ws-placeholder');
+
+                            if (elType) {
+                              addElement(elType, { page: pageNum, x: dropX, y: dropY });
+                            } else if (extraId) {
+                              const preset = EXTRA_BAUSTEINE.find((b) => b.id === extraId);
+                              if (preset) {
+                                const nextTaskNum =
+                                  activeWs.elements.filter((e) => e.taskNumber || e.showTaskNumber).length + 1;
+                                const created = preset.build({
+                                  page: pageNum,
+                                  x: Math.min(pageWidth - 220, dropX),
+                                  y: Math.min(pageHeight - 80, dropY),
+                                  fullW: Math.min(pageWidth - dropX - 40, pageWidth - 88),
+                                  nextTaskNum,
+                                });
+                                updateWs((ws) => ({ ...ws, elements: [...ws.elements, created] }));
+                                setSelectedElIds([created.id]);
+                              }
+                            } else if (placeholder === 'image') {
+                              const created: WorksheetElement = {
+                                id: uid('wse'),
+                                type: 'image',
+                                page: pageNum,
+                                x: Math.min(pageWidth - 280, dropX),
+                                y: Math.min(pageHeight - 160, dropY),
+                                width: 280,
+                                height: 170,
+                                title: 'Platzhalter für Bild / Skizze',
+                                content: 'Hier Bild einfügen oder einkleben',
+                                imageUrl: '',
+                                bgColor: '#f8fafc',
+                                borderColor: '#94a3b8',
+                                borderWidth: 1.5,
+                                borderStyle: 'dashed',
+                                borderRadius: 8,
+                                paddingPx: 10,
+                              };
+                              updateWs((ws) => ({ ...ws, elements: [...ws.elements, created] }));
+                              setSelectedElIds([created.id]);
+                            }
+                          }}
                           style={{
                             width: `${pageWidth}px`,
                             height: `${pageHeight}px`,
@@ -2310,6 +2528,29 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
                               </div>
                             );
                           })}
+
+                          {/* Live Alignment Snap Guides (Hilfslinien) */}
+                          {snapGuides &&
+                            snapGuides.pageNum === pageNum &&
+                            snapGuides.guides.map((g, gIdx) =>
+                              g.axis === 'x' ? (
+                                <div
+                                  key={`gx-${gIdx}`}
+                                  className={`no-print pointer-events-none absolute bottom-0 top-0 z-30 border-l border-dashed ${
+                                    g.kind === 'center' ? 'border-rose-500' : 'border-sky-500'
+                                  }`}
+                                  style={{ left: `${g.position}px` }}
+                                />
+                              ) : (
+                                <div
+                                  key={`gy-${gIdx}`}
+                                  className={`no-print pointer-events-none absolute left-0 right-0 z-30 border-t border-dashed ${
+                                    g.kind === 'center' ? 'border-rose-500' : 'border-sky-500'
+                                  }`}
+                                  style={{ top: `${g.position}px` }}
+                                />
+                              )
+                            )}
 
                           {/* Marquee Selection Rectangle */}
                           {marquee && marquee.pageNum === pageNum && (
@@ -3794,7 +4035,18 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
 
                   {(!selectedEl || inspectorTab === 'sheet') && (
                     <div className="space-y-4">
-                      <h3 className="font-display text-xs font-semibold">Arbeitsblatt-Design (10 Stile)</h3>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-display text-xs font-semibold">
+                          Arbeitsblatt-Design ({SHEET_DESIGN_PRESETS.length} Stile)
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setDesignStudioOpen(true)}
+                          className="text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                        >
+                          Große Vorschau
+                        </button>
+                      </div>
 
                       <div className="grid grid-cols-2 gap-1.5">
                         {SHEET_DESIGN_PRESETS.map((preset) => {
@@ -4186,6 +4438,7 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
           selectedElement={selectedEl}
           initialAction={aiInitialAction}
           activePage={activePage}
+          settings={settings}
           onAppendTasks={(newEls, suggestedTitle, objectives) => {
             updateWs((ws) => ({
               ...ws,
@@ -4494,6 +4747,51 @@ export const WorksheetDesignerModule: React.FC<WorksheetDesignerModuleProps> = (
             setSelectedElIds(newEls.map((e) => e.id));
             setInspectorTab('content');
           }}
+        />
+      )}
+
+      {/* Design & Gestaltung Studio Modal */}
+      {activeWs && (
+        <WorksheetDesignStudioModal
+          open={designStudioOpen}
+          onClose={() => setDesignStudioOpen(false)}
+          worksheet={activeWs}
+          activePage={activePage}
+          suggestedY={suggestedNextY}
+          pageWidth={pageWidth}
+          onApplyPreset={applyDesignPreset}
+          onUpdateWorksheet={updateWs}
+          onInsertElement={(el) => {
+            updateWs((ws) => ({ ...ws, elements: [...ws.elements, el] }));
+            setSelectedElIds([el.id]);
+            setInspectorTab('content');
+          }}
+          onBeautify={() => {
+            updateWs((ws) => beautifyWorksheet(ws, pageWidth));
+          }}
+        />
+      )}
+
+      {/* Intelligent Smart Tools Modal */}
+      {activeWs && (
+        <WorksheetSmartToolsModal
+          open={smartToolsOpen}
+          onClose={() => setSmartToolsOpen(false)}
+          worksheet={activeWs}
+          activePage={activePage}
+          suggestedY={suggestedNextY}
+          pageWidth={pageWidth}
+          onUpdateWorksheet={updateWs}
+          onInsertElements={(newEls) => {
+            if (newEls.length === 0) return;
+            updateWs((ws) => ({ ...ws, elements: [...ws.elements, ...newEls] }));
+            setSelectedElIds(newEls.map((e) => e.id));
+            setInspectorTab('content');
+          }}
+          onBeautify={() => {
+            updateWs((ws) => beautifyWorksheet(ws, pageWidth));
+          }}
+          onCreateVariantB={createVariantB}
         />
       )}
     </div>

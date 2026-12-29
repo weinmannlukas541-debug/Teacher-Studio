@@ -1,8 +1,9 @@
 import React, { useRef } from 'react';
-import { Sun, Moon, Download, Upload, RotateCcw } from 'lucide-react';
+import { Sun, Moon, Download, Upload, RotateCcw, Cpu } from 'lucide-react';
 import { TeacherSettings, TeacherWorkspace } from '../types/studio';
 import { createInitialWorkspace } from '../services/storage';
 import { downloadBlob } from '../services/exportService';
+import { LlamaCppSettingsSection } from '../components/LlamaCppSettingsSection';
 
 interface SettingsModuleProps {
   workspace: TeacherWorkspace;
@@ -161,6 +162,20 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             </select>
           </div>
         </div>
+      </div>
+
+      {/* KI-Assistent & llama.cpp */}
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#141720]">
+        <div className="flex items-center gap-2">
+          <Cpu className="h-4 w-4 text-[var(--accent)]" />
+          <div>
+            <h2 className="font-display text-sm font-semibold">KI-Assistent &amp; llama.cpp</h2>
+            <p className="text-xs text-slate-500">
+              Verbinde deinen eigenen llama.cpp-Server und erkenne geladene Modelle automatisch
+            </p>
+          </div>
+        </div>
+        <LlamaCppSettingsSection settings={settings} onChangeSettings={onChangeSettings} />
       </div>
 
       {/* Data Backup */}

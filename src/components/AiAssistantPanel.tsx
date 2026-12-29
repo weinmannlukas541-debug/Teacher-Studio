@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { X, Wand2, Copy, Check, ArrowDownToLine, Loader2, AlertCircle } from 'lucide-react';
-import { ModuleId } from '../types/studio';
+import { X, Wand2, Copy, Check, ArrowDownToLine, Loader2, AlertCircle, Settings2 } from 'lucide-react';
+import { ModuleId, TeacherSettings } from '../types/studio';
+import { callLlamaAssist, getLlamaConfigFromSettings } from '../services/llamaCppClient';
+import { LlamaCppSettingsSection } from './LlamaCppSettingsSection';
 
 interface AiAssistantPanelProps {
   open: boolean;
@@ -8,6 +10,8 @@ interface AiAssistantPanelProps {
   activeModule: ModuleId;
   defaultSubject: string;
   contextPreview?: string;
+  settings?: TeacherSettings;
+  onChangeSettings?: (s: TeacherSettings) => void;
   onApplySuggestion: (text: string) => void;
 }
 
@@ -29,6 +33,8 @@ export const AiAssistantPanel: React.FC<AiAssistantPanelProps> = ({
   activeModule,
   defaultSubject,
   contextPreview,
+  settings,
+  onChangeSettings,
   onApplySuggestion,
 }) => {
   const [taskType, setTaskType] = useState(PRESET_TASKS[0]);
@@ -40,13 +46,29 @@ export const AiAssistantPanel: React.FC<AiAssistantPanelProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState('');
   const [copied, setCopied] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   if (!open) return null;
+
+  const llamaConfig = getLlamaConfigFromSettings(settings);
 
   const handleGenerate = async () => {
     setLoading(true);
     setError(null);
     try {
+      if (llamaConfig) {
+        const suggestion = await callLlamaAssist(llamaConfig, {
+          taskType,
+          subject,
+          gradeLevel,
+          topic,
+          instructions,
+          contextText: contextPreview,
+        });
+        setResult(suggestion || '');
+        return;
+      }
+
       const res = await fetch('/api/ai/assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -81,20 +103,50 @@ export const AiAssistantPanel: React.FC<AiAssistantPanelProps> = ({
               KI-Unterrichtsassistent
             </h2>
             <p className="text-xs text-slate-500">
-              Vorschläge auf Abruf · Ändert Inhalte nie ungefragt
+              {llamaConfig
+                ? `llama.cpp · ${llamaConfig.model || 'Standardmodell'}`
+                : 'Standard-KI · Ändert Inhalte nie ungefragt'}
             </p>
           </div>
         </div>
-        <button
-          onClick={onClose}
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-          aria-label="Assistent schließen"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          {settings && onChangeSettings && (
+            <button
+              onClick={() => setShowSettings((v) => !v)}
+              className={`rounded-lg p-1.5 transition-colors ${
+                showSettings
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+              title="KI-Anbieter & llama.cpp Einstellungen"
+              aria-label="KI-Einstellungen"
+            >
+              <Settings2 className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Assistent schließen"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        {showSettings && settings && onChangeSettings && (
+          <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+            <div className="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              KI-Verbindung (llama.cpp)
+            </div>
+            <LlamaCppSettingsSection
+              settings={settings}
+              onChangeSettings={onChangeSettings}
+              compact
+            />
+          </div>
+        )}
         <div>
           <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
             Aufgabentyp

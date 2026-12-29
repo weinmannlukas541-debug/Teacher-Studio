@@ -36,6 +36,10 @@ export interface TeacherSettings {
   theme: ThemeMode;
   accentColor: string;
   gradingSystem: '1-6' | '0-15' | 'percent';
+  aiProvider?: 'default' | 'llama_cpp';
+  llamaBaseUrl?: string;
+  llamaModel?: string;
+  llamaTemperature?: number;
 }
 
 export interface StudioFolder {

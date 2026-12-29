@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X, Wand2, Loader2, AlertCircle, Check, Plus, RefreshCw, Sparkles } from 'lucide-react';
-import { WorksheetElement, WorksheetElementType, WorksheetProject } from '../types/studio';
+import { TeacherSettings, WorksheetElement, WorksheetElementType, WorksheetProject } from '../types/studio';
 import { uid } from '../services/storage';
+import { callLlamaWorksheet, getLlamaConfigFromSettings } from '../services/llamaCppClient';
 
 export interface AiWorksheetTaskPayload {
   targetElementId?: string;
@@ -41,6 +42,7 @@ interface WorksheetAiModalProps {
   onReplaceElement: (targetId: string, updated: Partial<WorksheetElement>) => void;
   onApplySolutions: (patches: { targetElementId: string; solutionText: string }[]) => void;
   onCreateNewWorksheet: (ws: WorksheetProject) => void;
+  settings?: TeacherSettings;
 }
 
 const AI_ACTIONS = [
@@ -81,7 +83,9 @@ export const WorksheetAiModal: React.FC<WorksheetAiModalProps> = ({
   onReplaceElement,
   onApplySolutions,
   onCreateNewWorksheet,
+  settings,
 }) => {
+  const llamaConfig = getLlamaConfigFromSettings(settings);
   const [action, setAction] = useState(initialAction);
   const [topic, setTopic] = useState(worksheet.title || '');
   const [subject, setSubject] = useState(worksheet.subject || 'Allgemein');
@@ -172,38 +176,51 @@ export const WorksheetAiModal: React.FC<WorksheetAiModalProps> = ({
         action === 'make_easier' || action === 'make_harder' ? 'adjust_difficulty' : action;
       const direction = action === 'make_easier' ? 'einfacher' : action === 'make_harder' ? 'schwieriger' : undefined;
 
+      const payload = {
+        action: apiAction,
+        subject,
+        gradeLevel,
+        topic,
+        learningLevel,
+        direction,
+        taskCount,
+        instructions,
+        worksheetTitle: worksheet.title,
+        elementsSummary: worksheet.elements.map((e) => ({
+          id: e.id,
+          type: e.type,
+          title: e.title,
+          content: e.content,
+          taskNumber: e.taskNumber,
+          points: e.points,
+        })),
+        targetElement: selectedElement
+          ? {
+              id: selectedElement.id,
+              type: selectedElement.type,
+              title: selectedElement.title,
+              content: selectedElement.content,
+              latex: selectedElement.latex,
+              points: selectedElement.points,
+            }
+          : undefined,
+      };
+
+      if (llamaConfig) {
+        const llamaRes = (await callLlamaWorksheet(llamaConfig, payload)) as AiWorksheetResponse;
+        setPreview({
+          summary: llamaRes.summary || 'Vorschlag von lokalem llama.cpp-Modell',
+          suggestedTitle: llamaRes.suggestedTitle,
+          learningObjectives: llamaRes.learningObjectives,
+          tasks: Array.isArray(llamaRes.tasks) ? llamaRes.tasks : [],
+        });
+        return;
+      }
+
       const res = await fetch('/api/ai/worksheet', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: apiAction,
-          subject,
-          gradeLevel,
-          topic,
-          learningLevel,
-          direction,
-          taskCount,
-          instructions,
-          worksheetTitle: worksheet.title,
-          elementsSummary: worksheet.elements.map((e) => ({
-            id: e.id,
-            type: e.type,
-            title: e.title,
-            content: e.content,
-            taskNumber: e.taskNumber,
-            points: e.points,
-          })),
-          targetElement: selectedElement
-            ? {
-                id: selectedElement.id,
-                type: selectedElement.type,
-                title: selectedElement.title,
-                content: selectedElement.content,
-                latex: selectedElement.latex,
-                points: selectedElement.points,
-              }
-            : undefined,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -234,7 +251,7 @@ export const WorksheetAiModal: React.FC<WorksheetAiModalProps> = ({
             <div>
               <h2 className="font-display text-base font-semibold">KI-Arbeitsblatt-Assistent</h2>
               <p className="text-xs text-slate-500">
-                Vorschau vor Übernahme · Bestehende Inhalte werden niemals ungefragt überschrieben
+                {llamaConfig ? `llama.cpp · ${llamaConfig.model || 'Standardmodell'}` : 'Standard-KI'} · Vorschau vor Übernahme · Bestehende Inhalte werden niemals ungefragt überschrieben
               </p>
             </div>
           </div>

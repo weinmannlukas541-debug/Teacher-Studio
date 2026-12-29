@@ -27,6 +27,7 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
   onOpenPrintSetup,
 }) => {
   const [scope, setScope] = useState<'student' | 'solutions' | 'both'>('student');
+  const [inkSaver, setInkSaver] = useState(false);
   const [exporting, setExporting] = useState(false);
   const previewRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -34,6 +35,7 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
   const pageWidth = orientation === 'landscape' ? 1123 : 794;
   const pageHeight = orientation === 'landscape' ? 794 : 1123;
   const grayscale = Boolean(worksheet.grayscaleMode);
+  const colorPreviewClass = inkSaver ? 'ws-ink-saver' : grayscale ? 'ws-grayscale' : '';
   const margins = worksheet.marginsMm || { top: 12, right: 12, bottom: 12, left: 12 };
 
   const solvableElements = useMemo(
@@ -148,15 +150,41 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
             <option value={18}>Rand: Breit (18 mm)</option>
           </select>
 
-          <label className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5">
-            <input
-              type="checkbox"
-              checked={grayscale}
-              onChange={(e) => onUpdateWorksheet((ws) => ({ ...ws, grayscaleMode: e.target.checked }))}
-              className="rounded accent-[var(--accent)]"
-            />
-            Schwarz-Weiß
-          </label>
+          <div className="flex items-center rounded-lg border border-slate-700 bg-slate-800 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => {
+                setInkSaver(false);
+                onUpdateWorksheet((ws) => ({ ...ws, grayscaleMode: false }));
+              }}
+              className={`rounded-md px-2 py-1 font-medium ${
+                !grayscale && !inkSaver ? 'bg-[var(--accent)] text-white' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Farbe
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setInkSaver(false);
+                onUpdateWorksheet((ws) => ({ ...ws, grayscaleMode: true }));
+              }}
+              className={`rounded-md px-2 py-1 font-medium ${
+                grayscale && !inkSaver ? 'bg-[var(--accent)] text-white' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Schwarz-Weiß
+            </button>
+            <button
+              type="button"
+              onClick={() => setInkSaver(true)}
+              className={`rounded-md px-2 py-1 font-medium ${
+                inkSaver ? 'bg-[var(--accent)] text-white' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Tintenspar
+            </button>
+          </div>
 
           <label className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5">
             <input
@@ -230,9 +258,7 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
                       backgroundColor: worksheet.pageBgColor || '#ffffff',
                       ...getPagePatternStyle(worksheet.pagePattern),
                     }}
-                    className={`print-only-page print-clean relative overflow-hidden text-slate-900 shadow-2xl ${
-                      grayscale ? 'ws-grayscale' : ''
-                    }`}
+                    className={`print-only-page print-clean relative overflow-hidden text-slate-900 shadow-2xl ${colorPreviewClass}`}
                   >
                     <WorksheetSheetDecorations worksheet={worksheet} />
 
@@ -319,9 +345,7 @@ export const WorksheetPrintPreviewModal: React.FC<WorksheetPrintPreviewModalProp
                     transformOrigin: 'top left',
                     padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
                   }}
-                  className={`print-only-page print-clean bg-white text-slate-900 shadow-2xl ${
-                    grayscale ? 'ws-grayscale' : ''
-                  }`}
+                  className={`print-only-page print-clean bg-white text-slate-900 shadow-2xl ${colorPreviewClass}`}
                 >
                   <div className="mb-5 flex items-start justify-between border-b-2 border-slate-800 pb-3">
                     <div>

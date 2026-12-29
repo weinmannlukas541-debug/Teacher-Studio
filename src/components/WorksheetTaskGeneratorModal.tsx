@@ -5,6 +5,8 @@ import { uid } from '../services/storage';
 import { ClozeTextBuilder } from './ClozeTextBuilder';
 import { WorksheetElementRenderer } from './WorksheetElementRenderer';
 
+import { buildMiniCrosswordSvg } from '../data/worksheetToolGenerators';
+
 interface WorksheetTaskGeneratorModalProps {
   open: boolean;
   onClose: () => void;
@@ -16,24 +18,43 @@ interface WorksheetTaskGeneratorModalProps {
   onInsertElement: (el: WorksheetElement) => void;
 }
 
+type GeneratorPresetKey =
+  | WorksheetElementType
+  | 'defineTerms'
+  | 'analyzeText'
+  | 'labelDiagram'
+  | 'crossword'
+  | 'errorHunt'
+  | 'customTask';
+
 const GENERATOR_TYPES: {
+  id: GeneratorPresetKey;
   type: WorksheetElementType;
   label: string;
   hint: string;
 }[] = [
-  { type: 'multipleChoice', label: 'Multiple Choice', hint: 'Einfach- oder Mehrfachauswahl mit Lösung' },
-  { type: 'fillBlank', label: 'Lückentext', hint: 'Wortkasten + Lücken per Klick' },
-  { type: 'trueFalse', label: 'Richtig oder Falsch', hint: 'Aussagenliste zum Ankreuzen' },
-  { type: 'calcBox', label: 'Rechenaufgabe', hint: 'Mathe-/Sachrechnen mit Kästchen/Formel' },
-  { type: 'wordProblem', label: 'Textaufgabe', hint: 'Sachtext + Formel + Antwortlinien' },
-  { type: 'freeAnswer', label: 'Freitextaufgabe', hint: 'Offene Frage mit Schreiblinien' },
-  { type: 'matching', label: 'Zuordnungsaufgabe', hint: 'Begriffe & Definitionen verknüpfen' },
-  { type: 'table', label: 'Tabellenaufgabe', hint: 'Ausfüll- oder Auswertungstabelle' },
-  { type: 'labeling', label: 'Beschriftungsaufgabe', hint: 'Bild mit Nummernpunkten beschriften' },
-  { type: 'image', label: 'Bild mit Aufgabe', hint: 'Abbildung + Arbeitsauftrag' },
-  { type: 'ordering', label: 'Reihenfolge bestimmen', hint: 'Schritte gemischt darstellen & ordnen' },
-  { type: 'sentenceBuilder', label: 'Satzbauaufgabe', hint: 'Satzbausteine zum Zusammensetzen' },
-  { type: 'vocabList', label: 'Vokabelaufgabe', hint: 'Begriff- und Übersetzungstabelle' },
+  { id: 'multipleChoice', type: 'multipleChoice', label: 'Multiple Choice', hint: 'Einfach- oder Mehrfachauswahl mit Lösung' },
+  { id: 'trueFalse', type: 'trueFalse', label: 'Richtig oder Falsch', hint: 'Aussagenliste zum Ankreuzen' },
+  { id: 'fillBlank', type: 'fillBlank', label: 'Lückentext', hint: 'Wortkasten + Lücken per Klick' },
+  { id: 'matching', type: 'matching', label: 'Zuordnungsaufgabe', hint: 'Begriffe & Definitionen verknüpfen' },
+  { id: 'defineTerms', type: 'freeAnswer', label: 'Begriffe erklären', hint: 'Fachbegriffe in eigenen Worten definieren' },
+  { id: 'table', type: 'table', label: 'Tabelle ausfüllen', hint: 'Ausfüll- oder Auswertungstabelle' },
+  { id: 'analyzeText', type: 'freeAnswer', label: 'Texte analysieren', hint: 'Quellentext + Leitfragen & Linien' },
+  { id: 'calcBox', type: 'calcBox', label: 'Rechenaufgaben', hint: 'Mathe-/Sachrechnen mit Kästchen/Formel' },
+  { id: 'wordProblem', type: 'wordProblem', label: 'Textaufgaben', hint: 'Sachtext + Formel + Antwortlinien' },
+  { id: 'labelDiagram', type: 'labeling', label: 'Schaubilder beschriften', hint: 'Grafik/Schema mit Nummernpunkten' },
+  { id: 'labeling', type: 'labeling', label: 'Bilder beschriften', hint: 'Bild mit Nummernpunkten beschriften' },
+  { id: 'ordering', type: 'ordering', label: 'Reihenfolgen sortieren', hint: 'Schritte gemischt darstellen & ordnen' },
+  { id: 'mindmap', type: 'mindmap', label: 'Mindmaps vervollständigen', hint: 'Zentralbegriff + Äste zum Ausfüllen' },
+  { id: 'crossword', type: 'image', label: 'Kreuzworträtsel', hint: 'Automatisches SVG-Rätsel mit Hinweisen' },
+  { id: 'wordSearch', type: 'wordSearch', label: 'Wortsuchrätsel', hint: 'Suchsel mit eigenen Begriffen' },
+  { id: 'errorHunt', type: 'taskBox', label: 'Fehlersuche', hint: 'Fehler im Text finden & korrigieren' },
+  { id: 'sentenceBuilder', type: 'sentenceBuilder', label: 'Satzbau-Aufgaben', hint: 'Satzbausteine zum Zusammensetzen' },
+  { id: 'chart', type: 'chart', label: 'Diagramme auswerten', hint: 'Balkendiagramm mit eigenen Werten' },
+  { id: 'freeAnswer', type: 'freeAnswer', label: 'Freie Schreibaufgaben', hint: 'Offene Frage mit Schreiblinien' },
+  { id: 'customTask', type: 'taskBox', label: 'Eigene Aufgabe erstellen', hint: 'Frei gestaltbarer Aufgabenrahmen' },
+  { id: 'image', type: 'image', label: 'Bild mit Aufgabe', hint: 'Abbildung + Arbeitsauftrag' },
+  { id: 'vocabList', type: 'vocabList', label: 'Vokabelaufgabe', hint: 'Begriff- und Übersetzungstabelle' },
 ];
 
 export const WorksheetTaskGeneratorModal: React.FC<WorksheetTaskGeneratorModalProps> = ({
@@ -46,6 +67,7 @@ export const WorksheetTaskGeneratorModal: React.FC<WorksheetTaskGeneratorModalPr
   media,
   onInsertElement,
 }) => {
+  const [activePreset, setActivePreset] = useState<GeneratorPresetKey>('multipleChoice');
   const [taskType, setTaskType] = useState<WorksheetElementType>('multipleChoice');
   const [title, setTitle] = useState('Aufgabe');
   const [content, setContent] = useState('Wähle die richtige Antwort aus.');
@@ -94,6 +116,11 @@ export const WorksheetTaskGeneratorModal: React.FC<WorksheetTaskGeneratorModalPr
     { term: 'discover', translation: 'entdecken' },
   ]);
   const [tableCsv, setTableCsv] = useState('Merkmal;Beispiel;Begründung\nPunkt 1;;\nPunkt 2;;');
+  const [mindmapCenter, setMindmapCenter] = useState('Hauptthema');
+  const [mindmapBranchesText, setMindmapBranchesText] = useState('Ursachen\nMerkmale\nBeispiele\nFolgen');
+  const [wordSearchText, setWordSearchText] = useState('SONNE\nMONAT\nSTERN\nPLANET\nWOLKE');
+  const [crosswordText, setCrosswordText] = useState('SONNE;Unser nächster Stern\nMOND;Begleiter der Erde\nERDE;Unser Heimatplanet\nSTERN;Leuchtet nachts am Himmel');
+  const [chartDataText, setChartDataText] = useState('Montag;12\nDienstag;18\nMittwoch;9\nDonnerstag;22');
 
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -110,9 +137,44 @@ export const WorksheetTaskGeneratorModal: React.FC<WorksheetTaskGeneratorModalPr
 
   if (!open) return null;
 
-  const selectType = (t: WorksheetElementType) => {
+  const selectType = (presetId: GeneratorPresetKey, t: WorksheetElementType) => {
+    setActivePreset(presetId);
     setTaskType(t);
-    if (t === 'multipleChoice') {
+    if (presetId === 'defineTerms') {
+      setTitle('Begriffe erklären');
+      setContent('Erkläre folgende Fachbegriffe kurz und verständlich in eigenen Worten:\n1. Begriff A: \n2. Begriff B: \n3. Begriff C: ');
+      setLineCount(5);
+      setSolutionText('Fachlich korrekte Definitionen zu Begriff A, B und C.');
+    } else if (presetId === 'analyzeText') {
+      setTitle('Texte analysieren');
+      setContent('Lies den Text genau. 1) Fasse die Kernaussage in 2 Sätzen zusammen. 2) Unterstreiche drei wichtige Fachbegriffe. 3) Notiere deine Meinung:');
+      setLineCount(6);
+      setSolutionText('Kernaussage treffen, Fachbegriffe markieren, begründete Stellungnahme.');
+    } else if (presetId === 'labelDiagram') {
+      setTitle('Schaubild beschriften');
+      setContent('Beschrifte alle nummerierten Teile des Schaubilds mit den richtigen Fachbegriffen:');
+      setLabelingImageUrl(
+        `data:image/svg+xml;utf8,${encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 220"><rect x="8" y="8" width="404" height="204" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><circle cx="150" cy="110" r="56" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><rect x="245" y="70" width="110" height="80" rx="8" fill="#dcfce7" stroke="#059669" stroke-width="3"/><line x1="206" y1="110" x2="245" y2="110" stroke="#334155" stroke-width="3"/></svg>`
+        )}`
+      );
+      setLabelingPoints([
+        { id: uid('lp'), num: 1, xPct: 36, yPct: 50, answer: 'Teil 1' },
+        { id: uid('lp'), num: 2, xPct: 71, yPct: 50, answer: 'Teil 2' },
+      ]);
+    } else if (presetId === 'crossword') {
+      setTitle('Kreuzworträtsel');
+      setContent('Löse das Kreuzworträtsel mithilfe der Hinweise:');
+    } else if (presetId === 'errorHunt') {
+      setTitle('Fehlersuche');
+      setContent('In diesem Text haben sich 4 Fehler eingeschlichen. Finde sie, streiche sie an und schreibe die richtige Form darunter:\n„Gestern haben wir im Untericht über die planenten geredet. die erde dreht sich um die Sone.“');
+      setSolutionText('Unterricht · Planeten · Die Erde · Sonne');
+      setLineCount(3);
+    } else if (presetId === 'customTask') {
+      setTitle('Eigene Aufgabe');
+      setContent('Trage hier deine individuelle Aufgabenstellung ein:');
+      setSolutionText('');
+    } else if (t === 'multipleChoice') {
       setTitle('Multiple Choice');
       setContent('Kreuze die richtige Aussage an:');
     } else if (t === 'fillBlank') {
@@ -152,6 +214,15 @@ export const WorksheetTaskGeneratorModal: React.FC<WorksheetTaskGeneratorModalPr
     } else if (t === 'table') {
       setTitle('Tabelle vervollständigen');
       setContent('');
+    } else if (t === 'mindmap') {
+      setTitle('Mindmap vervollständigen');
+      setContent('Ergänze zu jedem Ast mindestens zwei passende Begriffe:');
+    } else if (t === 'wordSearch') {
+      setTitle('Wortsuchrätsel (Suchsel)');
+      setContent('Finde alle versteckten Begriffe im Buchstabengitter:');
+    } else if (t === 'chart') {
+      setTitle('Diagramm auswerten');
+      setContent('Lies die Werte ab, bestimme Maximum/Minimum und formuliere eine Aussage:');
     }
   };
 
@@ -163,17 +234,43 @@ export const WorksheetTaskGeneratorModal: React.FC<WorksheetTaskGeneratorModalPr
       trueFalse: 165,
       calcBox: 145,
       wordProblem: 205,
-      freeAnswer: 165,
+      freeAnswer: 165 + Math.max(0, (lineCount - 4) * 18),
       matching: 170,
       table: 170,
       labeling: 260,
-      image: 240,
+      image: activePreset === 'crossword' ? 320 : 240,
       ordering: 180,
       sentenceBuilder: 155,
       vocabList: 165,
+      mindmap: 235,
+      wordSearch: 255,
+      chart: 220,
+      taskBox: 160,
     };
 
     const options = optionsText.split('\n').map((s) => s.trim()).filter(Boolean);
+    const crosswordEntries = crosswordText
+      .split('\n')
+      .map((line) => {
+        const [w, ...rest] = line.split(';');
+        return { word: (w || '').trim(), clue: rest.join(';').trim() };
+      })
+      .filter((e) => e.word.length >= 2);
+    const cwBuilt = activePreset === 'crossword' ? buildMiniCrosswordSvg(crosswordEntries, false) : null;
+    const cwDataUrl = cwBuilt
+      ? `data:image/svg+xml;utf8,${encodeURIComponent(cwBuilt.svg)}`
+      : undefined;
+
+    const chartData =
+      taskType === 'chart'
+        ? chartDataText
+            .split('\n')
+            .map((row) => {
+              const [label, val] = row.split(';');
+              return { label: (label || '').trim(), value: Number(val) || 0 };
+            })
+            .filter((d) => d.label)
+        : undefined;
 
     return {
       id: uid('wse'),
@@ -212,12 +309,35 @@ export const WorksheetTaskGeneratorModal: React.FC<WorksheetTaskGeneratorModalPr
       sentenceWords: taskType === 'sentenceBuilder' ? shuffledWordsForSentence : undefined,
       sentenceSolution: taskType === 'sentenceBuilder' ? sentenceTarget : undefined,
       labelingPoints: taskType === 'labeling' ? labelingPoints : undefined,
-      imageUrl: taskType === 'labeling' || taskType === 'image' ? labelingImageUrl || undefined : undefined,
+      imageUrl:
+        activePreset === 'crossword'
+          ? cwDataUrl
+          : taskType === 'labeling' || taskType === 'image'
+          ? labelingImageUrl || undefined
+          : undefined,
+      imageFit: activePreset === 'crossword' ? 'contain' : undefined,
       vocabPairs: taskType === 'vocabList' ? vocabPairs : undefined,
       tableData: taskType === 'table' ? tableCsv.split('\n').map((r) => r.split(';')) : undefined,
+      mindmapCenter: taskType === 'mindmap' ? mindmapCenter : undefined,
+      mindmapBranches:
+        taskType === 'mindmap'
+          ? mindmapBranchesText.split('\n').map((s) => s.trim()).filter(Boolean)
+          : undefined,
+      wordSearchWords:
+        taskType === 'wordSearch'
+          ? wordSearchText.split('\n').map((s) => s.trim().toUpperCase()).filter(Boolean)
+          : undefined,
+      wordSearchSize: taskType === 'wordSearch' ? 10 : undefined,
+      chartData,
       latex: taskType === 'wordProblem' || taskType === 'calcBox' ? latex || undefined : undefined,
-      lineCount: taskType === 'freeAnswer' || taskType === 'wordProblem' || taskType === 'sentenceBuilder' ? lineCount : undefined,
-      solutionText: solutionText.trim() || undefined,
+      lineCount:
+        taskType === 'freeAnswer' || taskType === 'wordProblem' || taskType === 'sentenceBuilder' || activePreset === 'errorHunt'
+          ? lineCount
+          : undefined,
+      solutionText:
+        activePreset === 'crossword' && cwBuilt?.solutionText
+          ? cwBuilt.solutionText
+          : solutionText.trim() || undefined,
     };
   };
 
@@ -260,10 +380,10 @@ export const WorksheetTaskGeneratorModal: React.FC<WorksheetTaskGeneratorModalPr
             <div className="space-y-1">
               {GENERATOR_TYPES.map((gt) => (
                 <button
-                  key={gt.type}
-                  onClick={() => selectType(gt.type)}
+                  key={gt.id}
+                  onClick={() => selectType(gt.id, gt.type)}
                   className={`w-full rounded-xl px-3 py-2 text-left transition-colors ${
-                    taskType === gt.type
+                    activePreset === gt.id
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'hover:bg-white dark:hover:bg-slate-800'
                   }`}
@@ -622,6 +742,64 @@ export const WorksheetTaskGeneratorModal: React.FC<WorksheetTaskGeneratorModalPr
                   rows={4}
                   value={tableCsv}
                   onChange={(e) => setTableCsv(e.target.value)}
+                  className="font-mono-tabular w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            )}
+
+            {taskType === 'mindmap' && (
+              <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-500">Zentralbegriff</label>
+                  <input
+                    value={mindmapCenter}
+                    onChange={(e) => setMindmapCenter(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-500">Äste (eine Zeile pro Ast)</label>
+                  <textarea
+                    rows={4}
+                    value={mindmapBranchesText}
+                    onChange={(e) => setMindmapBranchesText(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  />
+                </div>
+              </div>
+            )}
+
+            {taskType === 'wordSearch' && (
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-500">Gesuchte Wörter (ein Wort pro Zeile)</label>
+                <textarea
+                  rows={5}
+                  value={wordSearchText}
+                  onChange={(e) => setWordSearchText(e.target.value)}
+                  className="font-mono-tabular w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs uppercase dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            )}
+
+            {activePreset === 'crossword' && (
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-500">Begriffe &amp; Hinweise (WORT;Hinweis pro Zeile)</label>
+                <textarea
+                  rows={5}
+                  value={crosswordText}
+                  onChange={(e) => setCrosswordText(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                />
+              </div>
+            )}
+
+            {taskType === 'chart' && (
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-500">Diagrammwerte (Bezeichnung;Wert pro Zeile)</label>
+                <textarea
+                  rows={4}
+                  value={chartDataText}
+                  onChange={(e) => setChartDataText(e.target.value)}
                   className="font-mono-tabular w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
                 />
               </div>
