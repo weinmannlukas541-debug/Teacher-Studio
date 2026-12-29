@@ -75,6 +75,23 @@ function barcodeSvg(seedText: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.ceil(x)} 28" width="142" height="24" style="display:block;">${bars.join('')}</svg>`;
 }
 
+function handwrittenSignatureSvg(inkColor: string, variant: 'hr' | 'equipment' = 'hr'): string {
+  const path =
+    variant === 'hr'
+      ? `M 8 36 C 14 14, 24 6, 22 24 C 20 35, 16 40, 26 26 C 32 18, 36 22, 34 30 C 33 34, 42 20, 48 22 C 51 23, 46 34, 54 27 C 60 22, 66 10, 63 29 C 61 36, 70 23, 76 26 C 81 28, 86 18, 92 24 C 96 28, 102 22, 109 25 C 118 29, 128 19, 142 23 C 154 26, 168 20, 184 24`
+      : `M 10 34 C 18 10, 28 8, 25 25 C 23 36, 32 19, 40 24 C 45 27, 48 16, 52 28 C 55 36, 62 18, 70 23 C 76 27, 84 14, 82 30 C 81 36, 94 21, 104 25 C 116 29, 134 20, 152 24 C 164 26, 174 22, 182 23`;
+  const underline =
+    variant === 'hr'
+      ? `M 14 40 Q 95 32 178 36`
+      : `M 18 39 Q 98 33 172 35`;
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 46" width="168" height="39" style="display:block;overflow:visible;margin-bottom:-4px;">
+      <path d="${path}" fill="none" stroke="${inkColor}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${underline}" fill="none" stroke="${inkColor}" stroke-width="1.25" stroke-linecap="round" opacity="0.82"/>
+    </svg>
+  `;
+}
+
 function baseCss(bw: boolean): string {
   const primary = bw ? '#0f172a' : '#4c1d95';
   const soft = bw ? '#f8fafc' : '#f5f3ff';
@@ -241,9 +258,14 @@ function baseCss(bw: boolean): string {
       background: #fff;
     }
     .ng-sig-line {
-      height: 40px;
+      height: 44px;
       border-bottom: 1.5px solid #0f172a;
       margin-bottom: 4px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      padding-left: 6px;
+      overflow: visible;
     }
     .ng-sig-meta {
       font-size: 8.6px;
@@ -298,6 +320,7 @@ export function renderNightGuardAppHtml(
 ): string {
   const sealColor = opts.bw ? '#0f172a' : '#1e3a8a';
   const stampColor = opts.bw ? '#111827' : '#b91c1c';
+  const sigInk = opts.bw ? '#0f172a' : '#1e3a8a';
   const today = new Date().toLocaleDateString('de-DE');
 
   const statusText =
@@ -391,11 +414,11 @@ export function renderNightGuardAppHtml(
             </div>
           </div>
           <div class="ng-sig-box">
-            <div class="ng-sig-line"></div>
+            <div class="ng-sig-line">${handwrittenSignatureSvg(sigInk, 'hr')}</div>
             <div class="ng-sig-meta">
               <strong>Unterschrift Personalstelle / Filialleitung</strong><br/>
               ${esc(form.branchName)} (${esc(form.branchCode)})<br/>
-              Ort, Datum: ________________________
+              Ort, Datum: Zentrale, ${today}
             </div>
           </div>
         </div>
@@ -502,10 +525,10 @@ export function renderNightGuardAppHtml(
             </div>
           </div>
           <div class="ng-sig-box">
-            <div class="ng-sig-line"></div>
+            <div class="ng-sig-line">${handwrittenSignatureSvg(sigInk, 'equipment')}</div>
             <div class="ng-sig-meta">
               <strong>Ausgegeben durch (Personal- / Filialleitung)</strong><br/>
-              Stempel/Kürzel · Datum: _______________
+              Stempel/Kürzel · Datum: ${today}
             </div>
           </div>
         </div>
