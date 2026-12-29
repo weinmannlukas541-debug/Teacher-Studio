@@ -20,8 +20,12 @@ import {
   FazbearDocId,
   renderFazbearAuditHtml,
 } from '../data/fazbearAuditDocs';
+import {
+  NightGuardAppForm,
+  renderNightGuardAppHtml,
+} from '../data/nightGuardApplicationDoc';
 
-type ExtrasTab = 'bills' | 'coins' | 'custom' | 'fazbearAudit' | HomeTemplateId;
+type ExtrasTab = 'bills' | 'coins' | 'custom' | 'fazbearAudit' | 'nightGuardApp' | HomeTemplateId;
 type BillLayout = 'grid8' | 'grid10' | 'fold4';
 type CoinGridSize = 'large' | 'medium' | 'compact';
 
@@ -291,6 +295,25 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
   );
   const [fazbearPreviewDoc, setFazbearPreviewDoc] = useState<FazbearDocId>('cover');
 
+  // Night guard official job application states
+  const [ngForm, setNgForm] = useState<NightGuardAppForm>({
+    applicantName: 'Mike Schmidt',
+    birthDate: '14.05.1995',
+    address: 'Musterstraße 12, 84763 Hurricane',
+    phone: '0151 / 5550192',
+    branchName: "Freddy Fazbear's Pizza",
+    branchCode: 'Filiale #04',
+    employeeId: 'NW-0419',
+    caseNumber: `FE-NW-${new Date().getFullYear()}-042`,
+    startDate: new Date().toLocaleDateString('de-DE'),
+    shiftTime: '00:00 – 06:00 Uhr (Nachtschicht)',
+    hourlyWage: '12,50 € / Std. (zzgl. Nachtzuschlag)',
+    emergencyContact: 'Familie / Notfallkontakt · Tel.: 0170 / 5550100',
+    sealStatus: 'approved',
+    notes: '',
+  });
+  const [ngIncludeBadgePage, setNgIncludeBadgePage] = useState(true);
+
   const effectiveBw = inkSaver || bwMode;
   const activeHomeMeta = useMemo(
     () => HOME_TEMPLATES.find((t) => t.id === tab) || null,
@@ -302,7 +325,15 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
     [fazbearSelectedDocs, fazbearForm, effectiveBw]
   );
 
+  const nightGuardPrintHtml = useMemo(
+    () => renderNightGuardAppHtml(ngForm, { bw: effectiveBw, includeBadgePage: ngIncludeBadgePage }),
+    [ngForm, effectiveBw, ngIncludeBadgePage]
+  );
+
   const previewHtml = useMemo(() => {
+    if (tab === 'nightGuardApp') {
+      return renderNightGuardAppHtml(ngForm, { bw: effectiveBw, includeBadgePage: false });
+    }
     if (tab === 'fazbearAudit') {
       return renderFazbearAuditHtml([fazbearPreviewDoc], fazbearForm, { bw: effectiveBw });
     }
@@ -371,6 +402,7 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
     cityCols,
     fazbearForm,
     fazbearPreviewDoc,
+    ngForm,
   ]);
 
   const handlePrintStarterPack = () => {
@@ -487,6 +519,22 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
                   </div>
                 </div>
               </button>
+              <button
+                onClick={() => setTab('nightGuardApp')}
+                className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${
+                  tab === 'nightGuardApp'
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold">Nachtwächter Anmeldung</div>
+                  <div className={`mt-0.5 truncate text-[10.5px] ${tab === 'nightGuardApp' ? 'text-white/80' : 'text-slate-400'}`}>
+                    Mit Siegel, Stempel &amp; Ausweis
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
         </nav>
@@ -515,6 +563,7 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               { id: 'coins' as const, label: 'Münzen' },
               { id: 'custom' as const, label: 'Eigenes' },
               { id: 'fazbearAudit' as const, label: 'FNAF Prüfmappe' },
+              { id: 'nightGuardApp' as const, label: 'Nachtwächter' },
               ...HOME_TEMPLATES.map((t) => ({ id: t.id, label: t.label })),
             ].map((t) => (
               <button
@@ -531,7 +580,9 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
 
           <div className="hidden md:block">
             <div className="text-sm font-semibold text-slate-900 dark:text-white">
-              {tab === 'fazbearAudit'
+              {tab === 'nightGuardApp'
+                ? 'Offizielle Job-Anmeldung (Nachtwächter)'
+                : tab === 'fazbearAudit'
                 ? 'FNAF Filial-Prüfmappe (Freigabe-Dokumente)'
                 : activeHomeMeta
                 ? activeHomeMeta.label
@@ -542,7 +593,9 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
                 : 'Eigenes Spielgeld'}
             </div>
             <div className="text-[11px] text-slate-500">
-              {tab === 'fazbearAudit'
+              {tab === 'nightGuardApp'
+                ? `A4 Hochformat · Inkl. offiziellem Prüfsiegel, Stempel & Barcode (${ngIncludeBadgePage ? '2 Seiten inkl. Dienstausweis' : '1 Seite'})`
+                : tab === 'fazbearAudit'
                 ? `Mehrseitige A4-Prüfmappe · ${fazbearSelectedDocs.length} von ${FAZBEAR_DOCS.length} Dokumenten ausgewählt`
                 : activeHomeMeta
                 ? `A4 Hochformat · ${activeHomeMeta.sub}`
@@ -575,8 +628,14 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
             <button
               onClick={() =>
                 openPrintDoc(
-                  tab === 'fazbearAudit' ? fazbearPrintHtml : previewHtml,
-                  tab === 'fazbearAudit'
+                  tab === 'nightGuardApp'
+                    ? nightGuardPrintHtml
+                    : tab === 'fazbearAudit'
+                    ? fazbearPrintHtml
+                    : previewHtml,
+                  tab === 'nightGuardApp'
+                    ? `Nachtwächter Job-Anmeldung – ${ngForm.applicantName}`
+                    : tab === 'fazbearAudit'
                     ? `FNAF Prüfmappe – ${fazbearForm.branchName} (${fazbearSelectedDocs.length} Seiten)`
                     : activeHomeMeta
                     ? activeHomeMeta.label
@@ -590,7 +649,9 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-hover)]"
             >
               <Printer className="h-3.5 w-3.5" />
-              {tab === 'fazbearAudit'
+              {tab === 'nightGuardApp'
+                ? `Anmeldung drucken (${ngIncludeBadgePage ? '2 S.' : '1 S.'})`
+                : tab === 'fazbearAudit'
                 ? `Prüfmappe drucken (${fazbearSelectedDocs.length} S.)`
                 : 'A4 drucken'}
             </button>
@@ -1036,7 +1097,159 @@ export const ExtrasModule: React.FC<ExtrasModuleProps> = ({ inkSaver = false }) 
               </div>
             )}
 
-            {!activeHomeMeta && tab !== 'fazbearAudit' && (
+            {tab === 'nightGuardApp' && (
+              <div className="space-y-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  Offizielle <strong>Nachtwächter Job-Anmeldung</strong> mit fertig aufgedrucktem <strong>Rundsiegel, Registrierungs-Stempel &amp; Barcode</strong>. Auf Wunsch direkt mit ausschneidbarem Dienstausweis (Seite 2).
+                </div>
+
+                <div className="space-y-2">
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Stempel-Status (bereits aufgedruckt)</label>
+                    <select
+                      value={ngForm.sealStatus}
+                      onChange={(e) =>
+                        setNgForm((f) => ({
+                          ...f,
+                          sealStatus: e.target.value as NightGuardAppForm['sealStatus'],
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <option value="approved">GENEHMIGT / EINSTELLUNG FREIGEGEBEN</option>
+                      <option value="received">EINGEGANGEN / AKTE REGISTRIERT</option>
+                      <option value="pending">IN PRÜFUNG / PRÜFUNG LÄUFT</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Name Bewerber</label>
+                      <input
+                        value={ngForm.applicantName}
+                        onChange={(e) => setNgForm((f) => ({ ...f, applicantName: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Geburtsdatum</label>
+                      <input
+                        value={ngForm.birthDate}
+                        onChange={(e) => setNgForm((f) => ({ ...f, birthDate: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Wohnanschrift</label>
+                    <input
+                      value={ngForm.address}
+                      onChange={(e) => setNgForm((f) => ({ ...f, address: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Telefon</label>
+                      <input
+                        value={ngForm.phone}
+                        onChange={(e) => setNgForm((f) => ({ ...f, phone: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Personal-Nr.</label>
+                      <input
+                        value={ngForm.employeeId}
+                        onChange={(e) => setNgForm((f) => ({ ...f, employeeId: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono-tabular dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Filiale</label>
+                      <input
+                        value={ngForm.branchName}
+                        onChange={(e) => setNgForm((f) => ({ ...f, branchName: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Filial-Nr.</label>
+                      <input
+                        value={ngForm.branchCode}
+                        onChange={(e) => setNgForm((f) => ({ ...f, branchCode: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Aktenzeichen</label>
+                      <input
+                        value={ngForm.caseNumber}
+                        onChange={(e) => setNgForm((f) => ({ ...f, caseNumber: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono-tabular dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Dienstbeginn</label>
+                      <input
+                        value={ngForm.startDate}
+                        onChange={(e) => setNgForm((f) => ({ ...f, startDate: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Schichtzeit</label>
+                    <input
+                      value={ngForm.shiftTime}
+                      onChange={(e) => setNgForm((f) => ({ ...f, shiftTime: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Vergütung</label>
+                    <input
+                      value={ngForm.hourlyWage}
+                      onChange={(e) => setNgForm((f) => ({ ...f, hourlyWage: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Notfallkontakt</label>
+                    <input
+                      value={ngForm.emergencyContact}
+                      onChange={(e) => setNgForm((f) => ({ ...f, emergencyContact: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-slate-700 dark:text-slate-200">Vermerk beim Stempel</label>
+                    <textarea
+                      rows={2}
+                      value={ngForm.notes}
+                      onChange={(e) => setNgForm((f) => ({ ...f, notes: e.target.value }))}
+                      placeholder="Optionaler Vermerk neben dem offiziellen Siegel"
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 border-t border-slate-200 pt-2.5 dark:border-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={ngIncludeBadgePage}
+                    onChange={(e) => setNgIncludeBadgePage(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--accent)]"
+                  />
+                  <span>Seite 2 (Dienstausweis &amp; Übergabeprotokoll) mitdrucken</span>
+                </label>
+              </div>
+            )}
+
+            {!activeHomeMeta && tab !== 'fazbearAudit' && tab !== 'nightGuardApp' && (
               <label className="flex items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
                 <input
                   type="checkbox"
